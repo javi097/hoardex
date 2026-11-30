@@ -27,7 +27,7 @@
   - Crear `src/features/social/core/friendships.test.ts` y `src/features/social/core/feed.test.ts` cubriendo todos los casos límite (cero `any`).
   - Hecho cuando: `npm run test src/features/social/core/friendships.test.ts src/features/social/core/feed.test.ts` pase al 100%.
 
-- [ ] **T3. Store social (`social.store.ts`) y hooks de datos (`useFriendships`, `useSocialFeed`) con tests.** RF-03.1, RF-03.2, RF-03.3, RF-04.3, RF-04.5, RNF-01, RNF-02
+- [x] **T3. Store social (`social.store.ts`) y hooks de datos (`useFriendships`, `useSocialFeed`) con tests.** RF-03.1, RF-03.2, RF-03.3, RF-04.3, RF-04.5, RNF-01, RNF-02
   - Crear `src/features/social/store/social.store.ts` (+ `social.store.test.ts`):
     - Store Zustand inmutable con `friendships: Friendship[]`, `friendProfiles: Record<string, UserSearchResult>`, `feedEvents: SocialFeedEvent[]`, `isLoadingFriendships: boolean`, `isLoadingFeed: boolean` y acciones para hidratar, actualizar y limpiar con `clearSocialState()`.
   - Crear `src/features/social/hooks/useFriendships.ts` (+ `useFriendships.test.ts`):
@@ -38,7 +38,7 @@
     - Consultar `profiles` (`is_public = true`) y `gamification_state` (`user_id, unlocked_achievements`), invocando `buildSocialFeed` con `limit = 30`.
   - Hecho cuando: `npm run test src/features/social/store/ src/features/social/hooks/` pase al 100%.
 
-- [ ] **T4. Componentes sociales (`UserSearchPanel`, `FriendsManagementPanel`, `SocialFeedCard`) y tests unitarios.** RF-03.1, RF-03.2, RF-03.3, RF-04.3, RF-04.5, RNF-04
+- [x] **T4. Componentes sociales (`UserSearchPanel`, `FriendsManagementPanel`, `SocialFeedCard`) y tests unitarios.** RF-03.1, RF-03.2, RF-03.3, RF-04.3, RF-04.5, RNF-04
   - Crear `src/features/social/components/UserSearchPanel.tsx` (+ `UserSearchPanel.test.tsx`):
     - Buscador accesible por `@username` o `displayName` mostrando `<UserAvatar />`, nombre, `@username`, bio breve y botón contextual (*"Añadir amigo"*, *"Solicitud enviada"*, *"Aceptar / Rechazar"*, *"Amigos"* con enlace a `/u/:username`).
   - Crear `src/features/social/components/FriendsManagementPanel.tsx` (+ `FriendsManagementPanel.test.tsx`):
