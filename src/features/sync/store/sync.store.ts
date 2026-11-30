@@ -11,11 +11,13 @@ export interface PendingDeletions {
 export interface SyncState {
   user: User | null;
   syncStatus: SyncStatus;
+  syncError: string | null;
   lastSyncedAt: string | null;
   pendingDeletionIds: PendingDeletions;
 
   setUser: (user: User | null) => void;
   setSyncStatus: (status: SyncStatus) => void;
+  setSyncError: (error: string | null) => void;
   setLastSyncedAt: (timestamp: string | null) => void;
   trackDeletedCollection: (id: string) => void;
   trackDeletedItem: (id: string) => void;
@@ -33,12 +35,15 @@ export const useSyncStore = create<SyncState>()(
     (set) => ({
       user: null,
       syncStatus: 'local',
+      syncError: null,
       lastSyncedAt: null,
       pendingDeletionIds: INITIAL_DELETIONS,
 
       setUser: (user) => set({ user }),
 
       setSyncStatus: (syncStatus) => set({ syncStatus }),
+
+      setSyncError: (syncError) => set({ syncError }),
 
       setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
 
@@ -71,6 +76,7 @@ export const useSyncStore = create<SyncState>()(
         set({
           user: null,
           syncStatus: 'local',
+          syncError: null,
           lastSyncedAt: null,
           pendingDeletionIds: INITIAL_DELETIONS,
         }),

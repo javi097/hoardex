@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
@@ -24,7 +24,226 @@ import type {
 export interface UseSyncEngineReturn {
   syncNow: () => Promise<void>;
   syncStatus: SyncStatus;
+  syncError: string | null;
   lastSyncedAt: string | null;
+}
+
+/**
+ * Estado de coordinación compartido (singleton) para evitar bucles cuando
+ * varios componentes montan useSyncEngine() simultáneamente (p. ej. App y AccountMenu).
+ */
+const syncRuntime = {
+  isSyncing: false,
+  isHydrating: false,
+  hasPendingChanges: false,
+  debounceTimer: null as ReturnType<typeof setTimeout> | null,
+  hydratingTimer: null as ReturnType<typeof setTimeout> | null,
+  lastAutoSyncedUserId: null as string | null,
+  activeMounts: 0,
+};
+
+function clearDebounceTimer() {
+  if (syncRuntime.debounceTimer) {
+    clearTimeout(syncRuntime.debounceTimer);
+    syncRuntime.debounceTimer = null;
+  }
+}
+
+function resetRuntimeFlags() {
+  syncRuntime.isSyncing = false;
+  syncRuntime.isHydrating = false;
+  syncRuntime.hasPendingChanges = false;
+  syncRuntime.lastAutoSyncedUserId = null;
+  clearDebounceTimer();
+  if (syncRuntime.hydratingTimer) {
+    clearTimeout(syncRuntime.hydratingTimer);
+    syncRuntime.hydratingTimer = null;
+  }
+}
+
+function extractSyncErrorMessage(err: unknown): string {
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'message' in err &&
+    typeof (err as { message: unknown }).message === 'string'
+  ) {
+    return (err as { message: string }).message;
+  }
+  return 'Error inesperado durante la sincronización.';
+}
+
+/**
+ * Ejecuta un ciclo completo de sincronización bidireccional con Supabase.
+ */
+async function executeSyncNow(): Promise<void> {
+  const store = useSyncStore.getState();
+  const currentUser = store.user;
+
+  if (!isSupabaseConfigured || !supabase || !currentUser) {
+    return;
+  }
+
+  if (syncRuntime.isSyncing) {
+    syncRuntime.hasPendingChanges = true;
+    return;
+  }
+
+  syncRuntime.isSyncing = true;
+  store.setSyncError(null);
+  store.setSyncStatus('syncing');
+
+  let hadError = false;
+
+  try {
+    // 1. Procesar eliminaciones pendientes antes de descargar nada
+    const { collectionIds, itemIds } = store.pendingDeletionIds;
+
+    if (collectionIds.length > 0) {
+      const { error: delColError } = await supabase
+        .from('collections')
+        .delete()
+        .in('id', collectionIds)
+        .eq('user_id', currentUser.id);
+
+      if (delColError) throw delColError;
+    }
+
+    if (itemIds.length > 0) {
+      const { error: delItemError } = await supabase
+        .from('items')
+        .delete()
+        .in('id', itemIds)
+        .eq('user_id', currentUser.id);
+
+      if (delItemError) throw delItemError;
+    }
+
+    useSyncStore.getState().clearPendingDeletions();
+
+    // 2. Descargar estado remoto de Supabase en paralelo
+    const [colRes, itemRes, gamRes] = await Promise.all([
+      supabase.from('collections').select('*').eq('user_id', currentUser.id),
+      supabase.from('items').select('*').eq('user_id', currentUser.id),
+      supabase
+        .from('gamification_state')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .maybeSingle(),
+    ]);
+
+    if (colRes.error) throw colRes.error;
+    if (itemRes.error) throw itemRes.error;
+    if (gamRes.error) throw gamRes.error;
+
+    // 3. Mapear datos remotos a contratos de dominio
+    const remoteCols = (colRes.data ?? []).map(mapCollectionRowToCollection);
+    const remoteItems = (itemRes.data ?? []).map(mapItemRowToItem);
+    const remoteGam = gamRes.data
+      ? mapGamificationRowToState(gamRes.data)
+      : null;
+
+    // 4. Leer estado local actual
+    const localCols = useCollectionsStore.getState().collections;
+    const localItems = useItemsStore.getState().items;
+    const currentGam = useGamificationStore.getState();
+    const localGam: PersistedGamificationData = {
+      totalXp: currentGam.totalXp,
+      streak: currentGam.streak,
+      unlockedAchievements: currentGam.unlockedAchievements,
+      claimedChallengeIds: currentGam.claimedChallengeIds,
+      rewardedCollectionIds: currentGam.rewardedCollectionIds,
+      xpHistory: currentGam.xpHistory,
+    };
+
+    // 5. Conciliar deterministamente mediante LWW y unión idempotente
+    const reconciledCols = reconcileEntitiesLWW(localCols, remoteCols);
+    const reconciledItems = reconcileEntitiesLWW(localItems, remoteItems);
+    const reconciledGam = remoteGam
+      ? reconcileGamification(localGam, remoteGam)
+      : localGam;
+
+    // 6. Hidratar stores locales sin disparar el listener de mutaciones
+    syncRuntime.isHydrating = true;
+    try {
+      useCollectionsStore.getState().hydrateCollections(reconciledCols);
+      useItemsStore.getState().hydrateItems(reconciledItems);
+      useGamificationStore.getState().hydrateGamification(reconciledGam);
+    } finally {
+      if (syncRuntime.hydratingTimer) {
+        clearTimeout(syncRuntime.hydratingTimer);
+      }
+      syncRuntime.hydratingTimer = setTimeout(() => {
+        syncRuntime.isHydrating = false;
+        syncRuntime.hydratingTimer = null;
+      }, 100);
+    }
+
+    // 7. Subir datos consolidados a Supabase (upsert)
+    const now = new Date().toISOString();
+
+    if (reconciledCols.length > 0) {
+      const rows = reconciledCols.map((col) =>
+        mapCollectionToRow(col, currentUser.id, now)
+      );
+      const { error: upsertColError } = await supabase
+        .from('collections')
+        .upsert(rows);
+      if (upsertColError) throw upsertColError;
+    }
+
+    if (reconciledItems.length > 0) {
+      const rows = reconciledItems.map((item) =>
+        mapItemToRow(item, currentUser.id, now)
+      );
+      const { error: upsertItemError } = await supabase
+        .from('items')
+        .upsert(rows);
+      if (upsertItemError) throw upsertItemError;
+    }
+
+    const gamRow = mapGamificationStateToRow(
+      reconciledGam,
+      currentUser.id,
+      now
+    );
+    const { error: upsertGamError } = await supabase
+      .from('gamification_state')
+      .upsert(gamRow);
+    if (upsertGamError) throw upsertGamError;
+
+    // 8. Actualizar estado de sincronización con éxito
+    const latestStore = useSyncStore.getState();
+    latestStore.setLastSyncedAt(now);
+    latestStore.setSyncError(null);
+    latestStore.setSyncStatus('synced');
+  } catch (err: unknown) {
+    hadError = true;
+    const message = extractSyncErrorMessage(err);
+    console.error('Error during synchronization:', err);
+    const latestStore = useSyncStore.getState();
+    latestStore.setSyncError(message);
+    latestStore.setSyncStatus('error');
+    syncRuntime.hasPendingChanges = false;
+  } finally {
+    syncRuntime.isSyncing = false;
+
+    // Solo reprogramar si no hubo error y llegaron mutaciones locales mientras sincronizaba
+    if (
+      !hadError &&
+      syncRuntime.hasPendingChanges &&
+      useSyncStore.getState().user
+    ) {
+      syncRuntime.hasPendingChanges = false;
+      clearDebounceTimer();
+      syncRuntime.debounceTimer = setTimeout(() => {
+        void executeSyncNow();
+      }, 1500);
+    }
+  }
 }
 
 /**
@@ -33,260 +252,80 @@ export interface UseSyncEngineReturn {
 export function useSyncEngine(): UseSyncEngineReturn {
   const user = useSyncStore((state) => state.user);
   const syncStatus = useSyncStore((state) => state.syncStatus);
+  const syncError = useSyncStore((state) => state.syncError);
   const lastSyncedAt = useSyncStore((state) => state.lastSyncedAt);
-  const setSyncStatus = useSyncStore((state) => state.setSyncStatus);
-  const setLastSyncedAt = useSyncStore((state) => state.setLastSyncedAt);
-  const clearPendingDeletions = useSyncStore(
-    (state) => state.clearPendingDeletions
-  );
-
-  const isSyncingRef = useRef(false);
-  const isHydratingRef = useRef(false);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasPendingChangesRef = useRef(false);
-  const userRef = useRef(user);
-
-  useEffect(() => {
-    userRef.current = user;
-  }, [user]);
-
-  const syncNow = async (): Promise<void> => {
-    const currentUser = userRef.current;
-    if (!isSupabaseConfigured || !supabase || !currentUser) {
-      return;
-    }
-
-    if (isSyncingRef.current) {
-      hasPendingChangesRef.current = true;
-      return;
-    }
-
-    isSyncingRef.current = true;
-    setSyncStatus('syncing');
-
-    try {
-      // 1. Procesar eliminaciones pendientes antes de descargar nada
-      const { collectionIds, itemIds } =
-        useSyncStore.getState().pendingDeletionIds;
-
-      if (collectionIds.length > 0) {
-        const { error: delColError } = await supabase
-          .from('collections')
-          .delete()
-          .in('id', collectionIds)
-          .eq('user_id', currentUser.id);
-
-        if (delColError) throw delColError;
-      }
-
-      if (itemIds.length > 0) {
-        const { error: delItemError } = await supabase
-          .from('items')
-          .delete()
-          .in('id', itemIds)
-          .eq('user_id', currentUser.id);
-
-        if (delItemError) throw delItemError;
-      }
-
-      clearPendingDeletions();
-
-      // 2. Descargar estado remoto de Supabase en paralelo
-      const [colRes, itemRes, gamRes] = await Promise.all([
-        supabase.from('collections').select('*').eq('user_id', currentUser.id),
-        supabase.from('items').select('*').eq('user_id', currentUser.id),
-        supabase
-          .from('gamification_state')
-          .select('*')
-          .eq('user_id', currentUser.id)
-          .maybeSingle(),
-      ]);
-
-      if (colRes.error) throw colRes.error;
-      if (itemRes.error) throw itemRes.error;
-      if (gamRes.error) throw gamRes.error;
-
-      // 3. Mapear datos remotos a contratos de dominio
-      const remoteCols = (colRes.data ?? []).map(mapCollectionRowToCollection);
-      const remoteItems = (itemRes.data ?? []).map(mapItemRowToItem);
-      const remoteGam = gamRes.data
-        ? mapGamificationRowToState(gamRes.data)
-        : null;
-
-      // 4. Leer estado local actual
-      const localCols = useCollectionsStore.getState().collections;
-      const localItems = useItemsStore.getState().items;
-      const currentGam = useGamificationStore.getState();
-      const localGam: PersistedGamificationData = {
-        totalXp: currentGam.totalXp,
-        streak: currentGam.streak,
-        unlockedAchievements: currentGam.unlockedAchievements,
-        claimedChallengeIds: currentGam.claimedChallengeIds,
-        rewardedCollectionIds: currentGam.rewardedCollectionIds,
-        xpHistory: currentGam.xpHistory,
-      };
-
-      // 5. Conciliar deterministamente mediante LWW y unión idempotente
-      const reconciledCols = reconcileEntitiesLWW(localCols, remoteCols);
-      const reconciledItems = reconcileEntitiesLWW(localItems, remoteItems);
-      const reconciledGam = remoteGam
-        ? reconcileGamification(localGam, remoteGam)
-        : localGam;
-
-      // 6. Hidratar stores locales sin disparar el listener de mutaciones
-      isHydratingRef.current = true;
-      try {
-        useCollectionsStore.getState().hydrateCollections(reconciledCols);
-        useItemsStore.getState().hydrateItems(reconciledItems);
-        useGamificationStore.getState().hydrateGamification(reconciledGam);
-      } finally {
-        setTimeout(() => {
-          isHydratingRef.current = false;
-        }, 100);
-      }
-
-      // 7. Subir datos consolidados a Supabase (upsert)
-      const now = new Date().toISOString();
-
-      if (reconciledCols.length > 0) {
-        const rows = reconciledCols.map((col) =>
-          mapCollectionToRow(col, currentUser.id, now)
-        );
-        const { error: upsertColError } = await supabase
-          .from('collections')
-          .upsert(rows);
-        if (upsertColError) throw upsertColError;
-      }
-
-      if (reconciledItems.length > 0) {
-        const rows = reconciledItems.map((item) =>
-          mapItemToRow(item, currentUser.id, now)
-        );
-        const { error: upsertItemError } = await supabase
-          .from('items')
-          .upsert(rows);
-        if (upsertItemError) throw upsertItemError;
-      }
-
-      const gamRow = mapGamificationStateToRow(
-        reconciledGam,
-        currentUser.id,
-        now
-      );
-      const { error: upsertGamError } = await supabase
-        .from('gamification_state')
-        .upsert(gamRow);
-      if (upsertGamError) throw upsertGamError;
-
-      // 8. Actualizar estado de sincronización con éxito
-      setLastSyncedAt(now);
-      setSyncStatus('synced');
-    } catch (err: unknown) {
-      console.error('Error during synchronization:', err);
-      setSyncStatus('error');
-    } finally {
-      isSyncingRef.current = false;
-
-      // Si llegaron cambios mientras se sincronizaba, programar nuevo ciclo debounced
-      if (hasPendingChangesRef.current && userRef.current) {
-        hasPendingChangesRef.current = false;
-        if (debounceTimerRef.current) {
-          clearTimeout(debounceTimerRef.current);
-        }
-        debounceTimerRef.current = setTimeout(() => {
-          void syncNow();
-        }, 1500);
-      }
-    }
-  };
-
-  const syncNowRef = useRef(syncNow);
-  useEffect(() => {
-    syncNowRef.current = syncNow;
-  });
 
   // Sincronización inicial automática al autenticarse o cambiar de usuario
-  const prevUserRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (user && user.id !== prevUserRef.current) {
-      prevUserRef.current = user.id;
-      void syncNowRef.current();
+    if (user && user.id !== syncRuntime.lastAutoSyncedUserId) {
+      syncRuntime.lastAutoSyncedUserId = user.id;
+      void executeSyncNow();
     } else if (!user) {
-      prevUserRef.current = null;
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
+      resetRuntimeFlags();
     }
   }, [user]);
 
-  // Suscripción con debounce (1500 ms) ante mutaciones locales cuando el usuario está autenticado
+  // Suscripción con debounce (1500 ms) y eventos de foco/red (registrados una sola vez)
   useEffect(() => {
-    if (!user) {
-      return;
+    syncRuntime.activeMounts += 1;
+
+    if (syncRuntime.activeMounts > 1) {
+      return () => {
+        syncRuntime.activeMounts = Math.max(0, syncRuntime.activeMounts - 1);
+      };
     }
 
     const triggerDebouncedSync = () => {
-      if (isHydratingRef.current || !userRef.current) {
+      if (syncRuntime.isHydrating || !useSyncStore.getState().user) {
         return;
       }
 
-      if (isSyncingRef.current) {
-        hasPendingChangesRef.current = true;
+      if (syncRuntime.isSyncing) {
+        syncRuntime.hasPendingChanges = true;
         return;
       }
 
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-
-      debounceTimerRef.current = setTimeout(() => {
-        void syncNowRef.current();
+      clearDebounceTimer();
+      syncRuntime.debounceTimer = setTimeout(() => {
+        void executeSyncNow();
       }, 1500);
+    };
+
+    const handleReFocus = () => {
+      if (
+        useSyncStore.getState().user &&
+        !syncRuntime.isSyncing &&
+        !syncRuntime.isHydrating &&
+        isSupabaseConfigured &&
+        supabase
+      ) {
+        void executeSyncNow();
+      }
     };
 
     const unsubCols = useCollectionsStore.subscribe(triggerDebouncedSync);
     const unsubItems = useItemsStore.subscribe(triggerDebouncedSync);
     const unsubGam = useGamificationStore.subscribe(triggerDebouncedSync);
-
-    return () => {
-      unsubCols();
-      unsubItems();
-      unsubGam();
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
-  }, [user]);
-
-  // Sincronización en foco de ventana o reconexión de red
-  useEffect(() => {
-    const handleReFocus = () => {
-      if (
-        userRef.current &&
-        !isSyncingRef.current &&
-        !isHydratingRef.current &&
-        isSupabaseConfigured &&
-        supabase
-      ) {
-        void syncNowRef.current();
-      }
-    };
-
     window.addEventListener('focus', handleReFocus);
     window.addEventListener('online', handleReFocus);
 
     return () => {
+      syncRuntime.activeMounts = Math.max(0, syncRuntime.activeMounts - 1);
+      unsubCols();
+      unsubItems();
+      unsubGam();
       window.removeEventListener('focus', handleReFocus);
       window.removeEventListener('online', handleReFocus);
+      if (syncRuntime.activeMounts === 0) {
+        resetRuntimeFlags();
+      }
     };
   }, []);
 
   return {
-    syncNow,
+    syncNow: executeSyncNow,
     syncStatus,
+    syncError,
     lastSyncedAt,
   };
 }

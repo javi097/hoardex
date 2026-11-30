@@ -4,30 +4,17 @@ import {
   AlertCircle,
   CheckCircle2,
   CloudOff,
-  Download,
   ExternalLink,
-  FileSpreadsheet,
   LogOut,
   RefreshCw,
-  Sparkles,
-  Upload,
   UserCog,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/features/sync/hooks/useAuth';
 import { useSyncEngine } from '@/features/sync/hooks/useSyncEngine';
 import { useProfileStore } from '@/features/users/store/profile.store';
-import { useCollectionsStore } from '@/features/collections/store/collections.store';
-import { useItemsStore } from '@/features/items/store/items.store';
-import { useGamificationStore } from '@/features/gamification/store/gamification.store';
-import { generateBackup } from '@/features/sync/core/backup';
-import { downloadCatalogCsv } from '@/features/sync/core/csv';
-import type { PersistedGamificationData } from '@/interfaces/sync.interface';
-import { ImportBackupDialog } from './ImportBackupDialog';
-import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 
@@ -37,13 +24,11 @@ export interface Props {
 
 export function AccountMenu({ className }: Props) {
   const { user, signOut } = useAuth();
-  const { syncNow, syncStatus, lastSyncedAt } = useSyncEngine();
+  const { syncNow, syncStatus, syncError, lastSyncedAt } = useSyncEngine();
   const profile = useProfileStore((state) => state.profile);
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [isImportOpen, setIsImportOpen] = useState(false);
-  const [isWrappedOpen, setIsWrappedOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -75,53 +60,6 @@ export function AccountMenu({ className }: Props) {
   if (!user) {
     return null;
   }
-
-  const handleExportBackup = () => {
-    try {
-      const collections = useCollectionsStore.getState().collections;
-      const items = useItemsStore.getState().items;
-      const gam = useGamificationStore.getState();
-
-      const gamData: PersistedGamificationData = {
-        totalXp: gam.totalXp,
-        streak: gam.streak,
-        unlockedAchievements: gam.unlockedAchievements,
-        claimedChallengeIds: gam.claimedChallengeIds,
-        rewardedCollectionIds: gam.rewardedCollectionIds,
-        xpHistory: gam.xpHistory,
-      };
-
-      const now = new Date().toISOString();
-      const backup = generateBackup(collections, items, gamData, now);
-
-      const blob = new Blob([JSON.stringify(backup, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const dateStr = now.slice(0, 10);
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `hoardex-backup-${dateStr}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      toast.success('Copia de seguridad descargada.');
-      setIsOpen(false);
-    } catch (err: unknown) {
-      console.error('Error al exportar copia de seguridad:', err);
-      toast.error('No se pudo generar la copia de seguridad.');
-    }
-  };
-
-  const handleExportCsv = () => {
-    setIsOpen(false);
-    const collections = useCollectionsStore.getState().collections;
-    const items = useItemsStore.getState().items;
-    downloadCatalogCsv(collections, items);
-  };
 
   const handleSyncClick = () => {
     void syncNow();
@@ -200,15 +138,24 @@ export function AccountMenu({ className }: Props) {
                 size="md"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate" title={displayName}>
+                <p
+                  className="text-sm font-semibold text-foreground truncate"
+                  title={displayName}
+                >
                   {displayName}
                 </p>
                 {username ? (
-                  <p className="text-xs text-muted-foreground truncate" title={`@${username}`}>
+                  <p
+                    className="text-xs text-muted-foreground truncate"
+                    title={`@${username}`}
+                  >
                     @{username}
                   </p>
                 ) : (
-                  <p className="text-xs text-muted-foreground truncate" title={user.email}>
+                  <p
+                    className="text-xs text-muted-foreground truncate"
+                    title={user.email}
+                  >
                     {user.email}
                   </p>
                 )}
@@ -239,6 +186,7 @@ export function AccountMenu({ className }: Props) {
               {syncStatus === 'error' && (
                 <Badge
                   variant="outline"
+                  title={syncError ?? undefined}
                   className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-2xs gap-1 py-0.5"
                 >
                   <AlertCircle className="h-3 w-3 shrink-0" />
@@ -256,7 +204,7 @@ export function AccountMenu({ className }: Props) {
 
           <Separator className="my-1.5" />
 
-          {/* Opciones de perfil social */}
+          {/* Opciones de perfil social y sincronización */}
           <div className="space-y-0.5">
             {username && (
               <button
@@ -285,12 +233,7 @@ export function AccountMenu({ className }: Props) {
               <UserCog className="h-4 w-4 text-primary" />
               <span>Editar perfil</span>
             </button>
-          </div>
 
-          <Separator className="my-1.5" />
-
-          {/* Acciones de catálogo y backup */}
-          <div className="space-y-0.5">
             <button
               type="button"
               role="menuitem"
@@ -304,52 +247,6 @@ export function AccountMenu({ className }: Props) {
                 }`}
               />
               <span>Sincronizar ahora</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsOpen(false);
-                setIsWrappedOpen(true);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              <Sparkles className="h-4 w-4 text-indigo-400" />
-              <span>Hoardex Wrapped</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={handleExportCsv}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              <FileSpreadsheet className="h-4 w-4 text-primary" />
-              <span>Exportar catálogo CSV</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={handleExportBackup}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              <Download className="h-4 w-4 text-primary" />
-              <span>Exportar copia de seguridad</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsOpen(false);
-                setIsImportOpen(true);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              <Upload className="h-4 w-4 text-primary" />
-              <span>Restaurar copia de seguridad</span>
             </button>
           </div>
 
@@ -372,18 +269,6 @@ export function AccountMenu({ className }: Props) {
       <ProfileSettingsDialog
         open={isProfileSettingsOpen}
         onOpenChange={setIsProfileSettingsOpen}
-      />
-
-      {/* Modal de importación de backup */}
-      <ImportBackupDialog
-        open={isImportOpen}
-        onOpenChange={setIsImportOpen}
-      />
-
-      {/* Modal de Hoardex Wrapped */}
-      <WrappedDialog
-        open={isWrappedOpen}
-        onOpenChange={setIsWrappedOpen}
       />
     </div>
   );

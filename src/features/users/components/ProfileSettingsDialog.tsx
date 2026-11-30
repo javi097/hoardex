@@ -1,5 +1,11 @@
-import { useState, type FormEvent } from 'react';
-import { Loader2, UserCog } from 'lucide-react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  type FormEvent,
+  type ChangeEvent,
+} from 'react';
+import { Loader2, Pencil, Trash2, Upload, UserCog } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useProfile } from '../hooks/useProfile';
 import { validateUsername } from '../core/profiles';
+import { uploadUserAvatar, validateAvatarFile } from '../core/avatarUpload';
 import { UserAvatar } from './UserAvatar';
 import { cn } from '@/lib/utils';
 import type { Profile, UpdateProfileParams } from '@/interfaces/user.interface';
@@ -23,26 +30,76 @@ export interface Props {
 
 interface FormProps {
   profile: Profile | null;
-  onSave: (params: UpdateProfileParams) => Promise<{ success: boolean; error?: string }>;
+  onSave: (
+    params: UpdateProfileParams
+  ) => Promise<{ success: boolean; error?: string }>;
   onClose: () => void;
 }
 
 function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
   const [username, setUsername] = useState(profile?.username ?? '');
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl ?? '');
+  const [savedAvatarUrl, setSavedAvatarUrl] = useState<string | null>(
+    profile?.avatarUrl ?? null
+  );
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [isPublic, setIsPublic] = useState(profile?.isPublic ?? true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Limpiar ObjectURL al desmontar o al cambiar la previsualización
+  useEffect(() => {
+    return () => {
+      if (previewUrl && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
   // Validación reactiva de username
   const usernameValidation = validateUsername(username);
+  const displayedAvatarUrl = previewUrl ?? savedAvatarUrl;
+  const hasAvatar = Boolean(displayedAvatarUrl);
 
-  // Validación de URL de avatar si no está vacía
-  const isAvatarUrlValid =
-    !avatarUrl.trim() || /^https?:\/\/.+/i.test(avatarUrl.trim());
+  const handleTriggerFilePicker = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateAvatarFile(file);
+    if (!validation.isValid) {
+      setFormError(validation.error ?? 'Archivo de imagen no válido.');
+      e.target.value = '';
+      return;
+    }
+
+    const nextPreview =
+      typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : null;
+
+    setPendingFile(file);
+    setPreviewUrl(nextPreview);
+    setFormError(null);
+  };
+
+  const handleRemovePhoto = () => {
+    setPendingFile(null);
+    setPreviewUrl(null);
+    setSavedAvatarUrl(null);
+    setFormError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -54,12 +111,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
 
     const trimmedDisplayName = displayName.trim();
     if (!trimmedDisplayName || trimmedDisplayName.length > 50) {
-      setFormError('El nombre para mostrar debe tener entre 1 y 50 caracteres.');
-      return;
-    }
-
-    if (!isAvatarUrlValid) {
-      setFormError('La URL del avatar debe comenzar con http:// o https://.');
+      setFormError(
+        'El nombre para mostrar debe tener entre 1 y 50 caracteres.'
+      );
       return;
     }
 
@@ -72,10 +126,21 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
     setFormError(null);
 
     try {
+      let finalAvatarUrl = savedAvatarUrl;
+
+      if (pendingFile) {
+        if (!profile?.id) {
+          throw new Error(
+            'No se pudo identificar tu cuenta para subir la foto de perfil.'
+          );
+        }
+        finalAvatarUrl = await uploadUserAvatar(profile.id, pendingFile);
+      }
+
       const result = await onSave({
         username: username.trim().toLowerCase(),
         displayName: trimmedDisplayName,
-        avatarUrl: avatarUrl.trim() || undefined,
+        avatarUrl: finalAvatarUrl,
         bio: bio.trim() || undefined,
         isPublic,
       });
@@ -87,7 +152,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
       }
     } catch (err: unknown) {
       setFormError(
-        err instanceof Error ? err.message : 'Error inesperado al guardar el perfil.'
+        err instanceof Error
+          ? err.message
+          : 'Error inesperado al guardar el perfil.'
       );
     } finally {
       setIsSubmitting(false);
@@ -96,22 +163,78 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-      {/* Previsualización en vivo */}
+      {/* Input oculto de selección de avatar */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={handleFileChange}
+        disabled={isSubmitting}
+        aria-label="Seleccionar archivo de foto de perfil"
+        className="hidden"
+      />
+
+      {/* Cabecera interactiva con avatar, lápiz flotante y controles de foto */}
       <div className="flex items-center gap-4 rounded-xl border border-border/60 bg-muted/30 p-3.5">
-        <UserAvatar
-          avatarUrl={avatarUrl}
-          displayName={displayName || 'Usuario'}
-          username={username}
-          size="lg"
-        />
-        <div className="space-y-1 min-w-0 flex-1">
-          <p className="truncate font-heading text-sm font-bold text-foreground">
-            {displayName || 'Tu nombre'}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            @{username || 'usuario'}
-          </p>
-          <p className="text-2xs font-medium text-primary">Previsualización en vivo</p>
+        <button
+          type="button"
+          onClick={handleTriggerFilePicker}
+          disabled={isSubmitting}
+          aria-label="Cambiar foto de perfil"
+          className="group relative shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <UserAvatar
+            avatarUrl={displayedAvatarUrl}
+            displayName={displayName || 'Usuario'}
+            username={username}
+            size="lg"
+            className="transition-opacity group-hover:opacity-85"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-105"
+          >
+            <Pencil className="h-3 w-3" />
+          </span>
+        </button>
+
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <div>
+            <p className="truncate font-heading text-sm font-bold text-foreground">
+              {displayName || 'Tu nombre'}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              @{username || 'usuario'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={handleTriggerFilePicker}
+              disabled={isSubmitting}
+              className="gap-1.5"
+            >
+              <Upload className="h-3 w-3" />
+              <span>Cambiar foto</span>
+            </Button>
+
+            {hasAvatar && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={handleRemovePhoto}
+                disabled={isSubmitting}
+                className="gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>Quitar foto</span>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -143,7 +266,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
 
       {/* Identificador @username */}
       <div className="space-y-1.5">
-        <Label htmlFor="profile-username">Identificador único (@username) *</Label>
+        <Label htmlFor="profile-username">
+          Identificador único (@username) *
+        </Label>
         <div className="relative flex items-center">
           <span className="absolute left-3 text-sm font-semibold text-muted-foreground select-none">
             @
@@ -169,30 +294,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
           </p>
         )}
         <p id="username-hint" className="text-2xs text-muted-foreground">
-          Nota: Si cambias tu nombre de usuario, los enlaces anteriores a tu perfil
-          dejarán de funcionar.
+          Nota: Si cambias tu nombre de usuario, los enlaces anteriores a tu
+          perfil dejarán de funcionar.
         </p>
-      </div>
-
-      {/* Foto de perfil (URL) */}
-      <div className="space-y-1.5">
-        <Label htmlFor="profile-avatar-url">URL de foto de perfil (opcional)</Label>
-        <Input
-          id="profile-avatar-url"
-          type="url"
-          value={avatarUrl}
-          onChange={(e) => {
-            setAvatarUrl(e.target.value);
-            if (formError) setFormError(null);
-          }}
-          placeholder="https://ejemplo.com/tu-foto.jpg"
-          disabled={isSubmitting}
-        />
-        {!isAvatarUrlValid && (
-          <p role="alert" className="text-xs text-destructive">
-            La URL del avatar debe comenzar con http:// o https://.
-          </p>
-        )}
       </div>
 
       {/* Biografía */}
@@ -202,7 +306,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
           <span
             className={cn(
               'text-2xs',
-              bio.length > 260 ? 'text-amber-500 font-semibold' : 'text-muted-foreground'
+              bio.length > 260
+                ? 'text-amber-500 font-semibold'
+                : 'text-muted-foreground'
             )}
           >
             {bio.length}/280
@@ -245,7 +351,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
           id="profile-public-switch"
           role="switch"
           aria-checked={isPublic}
-          aria-label={isPublic ? 'Cambiar a perfil privado' : 'Cambiar a perfil público'}
+          aria-label={
+            isPublic ? 'Cambiar a perfil privado' : 'Cambiar a perfil público'
+          }
           onClick={() => setIsPublic(!isPublic)}
           disabled={isSubmitting}
           className={cn(
@@ -274,7 +382,7 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
         </Button>
         <Button
           type="submit"
-          disabled={isSubmitting || !usernameValidation.isValid || !isAvatarUrlValid}
+          disabled={isSubmitting || !usernameValidation.isValid}
           className="gap-2 font-medium"
         >
           {isSubmitting ? (
@@ -316,7 +424,8 @@ export function ProfileSettingsDialog({ open, onOpenChange }: Props) {
             </DialogTitle>
           </div>
           <DialogDescription className="text-sm text-muted-foreground">
-            Personaliza tu identidad de coleccionista y la visibilidad de tu biblioteca.
+            Personaliza tu identidad de coleccionista y la visibilidad de tu
+            biblioteca.
           </DialogDescription>
         </DialogHeader>
 

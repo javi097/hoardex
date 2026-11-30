@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { toast } from 'sonner';
 import { AccountMenu } from './AccountMenu';
 import { useProfileStore } from '@/features/users/store/profile.store';
 import type { User } from '@supabase/supabase-js';
@@ -12,6 +11,7 @@ const mockSyncNow = vi.fn();
 const mockNavigate = vi.fn();
 let mockUser: User | null = null;
 let mockSyncStatus = 'synced';
+let mockSyncError: string | null = null;
 
 vi.mock('react-router', async () => {
   const actual = await vi.importActual('react-router');
@@ -35,16 +35,9 @@ vi.mock('@/features/sync/hooks/useSyncEngine', () => ({
   useSyncEngine: () => ({
     syncNow: mockSyncNow,
     syncStatus: mockSyncStatus,
+    syncError: mockSyncError,
     lastSyncedAt: '2026-01-01T15:30:00Z',
   }),
-}));
-
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-  },
 }));
 
 const sampleUser: User = {
@@ -68,6 +61,7 @@ describe('AccountMenu', () => {
     vi.clearAllMocks();
     mockUser = sampleUser;
     mockSyncStatus = 'synced';
+    mockSyncError = null;
     useProfileStore.getState().clearProfile();
   });
 
@@ -103,7 +97,7 @@ describe('AccountMenu', () => {
     expect(screen.getByText('Gamer Pro')).toBeDefined();
   });
 
-  it('toggles dropdown menu on click displaying actions and badges', async () => {
+  it('toggles dropdown menu on click displaying only clean profile and sync actions', async () => {
     const user = userEvent.setup();
     renderWithRouter(<AccountMenu />);
 
@@ -113,10 +107,29 @@ describe('AccountMenu', () => {
     await user.click(trigger);
 
     expect(screen.getByRole('menu')).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: /Sincronizar ahora/i })).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: /Hoardex Wrapped/i })).toBeDefined();
     expect(screen.getByRole('menuitem', { name: /Editar perfil/i })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: /Sincronizar ahora/i })).toBeDefined();
     expect(screen.getByRole('menuitem', { name: /Cerrar sesión/i })).toBeDefined();
+
+    // Opciones retiradas no deben existir
+    expect(screen.queryByRole('menuitem', { name: /Hoardex Wrapped/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Exportar catálogo CSV/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Exportar copia de seguridad/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Restaurar copia de seguridad/i })).toBeNull();
+  });
+
+  it('shows sync error badge when syncStatus is error', async () => {
+    mockSyncStatus = 'error';
+    mockSyncError = 'permission denied for table collections';
+    const user = userEvent.setup();
+    renderWithRouter(<AccountMenu />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
+    );
+
+    const errorBadge = screen.getByText('Error de sincronización');
+    expect(errorBadge).toBeDefined();
   });
 
   it('navigates to /u/:username when clicking Ver mi perfil público', async () => {
@@ -219,43 +232,5 @@ describe('AccountMenu', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
-  });
-
-  it('opens WrappedDialog when clicking Hoardex Wrapped in menu', async () => {
-    const user = userEvent.setup();
-    renderWithRouter(<AccountMenu />);
-
-    await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
-    );
-    await user.click(
-      screen.getByRole('menuitem', { name: /Hoardex Wrapped/i })
-    );
-
-    expect(screen.getByRole('dialog', { name: /Hoardex Wrapped/i })).toBeDefined();
-  });
-
-  it('exports catalog to CSV when clicking Exportar catálogo CSV in menu', async () => {
-    const user = userEvent.setup();
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
-    const mockCreateObjectURL = vi.fn().mockReturnValue('blob:mock-csv-url');
-    const mockRevokeObjectURL = vi.fn();
-    globalThis.URL.createObjectURL = mockCreateObjectURL;
-    globalThis.URL.revokeObjectURL = mockRevokeObjectURL;
-
-    renderWithRouter(<AccountMenu />);
-
-    await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
-    );
-    await user.click(
-      screen.getByRole('menuitem', { name: /Exportar catálogo CSV/i })
-    );
-
-    expect(mockCreateObjectURL).toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith('Catálogo exportado a CSV correctamente');
-    clickSpy.mockRestore();
   });
 });

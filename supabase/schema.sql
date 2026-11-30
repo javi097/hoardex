@@ -234,3 +234,62 @@ create index if not exists idx_collections_is_public on public.collections(is_pu
 create index if not exists idx_items_user_id on public.items(user_id);
 create index if not exists idx_items_collection_id on public.items(collection_id);
 create index if not exists idx_items_updated_at on public.items(updated_at desc);
+
+-- ==============================================================================
+-- PERMISOS EXPLÍCITOS DE ESQUEMA Y TABLAS (GRANTS)
+-- ==============================================================================
+
+grant usage on schema public to anon, authenticated;
+
+grant select on public.profiles, public.collections, public.items, public.gamification_state to anon, authenticated;
+grant insert, update, delete on public.profiles, public.collections, public.items, public.gamification_state to authenticated;
+
+-- ==============================================================================
+-- SUPABASE STORAGE: BUCKET PÚBLICO DE AVATARES Y POLÍTICAS RLS
+-- ==============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'avatars',
+  'avatars',
+  true,
+  2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "avatars_public_select_policy" on storage.objects;
+create policy "avatars_public_select_policy" on storage.objects
+  for select to public
+  using (bucket_id = 'avatars');
+
+drop policy if exists "avatars_authenticated_insert_policy" on storage.objects;
+create policy "avatars_authenticated_insert_policy" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars_authenticated_update_policy" on storage.objects;
+create policy "avatars_authenticated_update_policy" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars_authenticated_delete_policy" on storage.objects;
+create policy "avatars_authenticated_delete_policy" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

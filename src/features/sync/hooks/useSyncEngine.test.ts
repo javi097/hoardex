@@ -312,6 +312,7 @@ describe('useSyncEngine', () => {
     });
 
     expect(result.current.syncStatus).toBe('error');
+    expect(result.current.syncError).toBe('Network error on query');
     // Los datos locales siguen íntegros sin mutaciones corruptas
     expect(useCollectionsStore.getState().collections).toEqual([]);
     expect(consoleSpy).toHaveBeenCalled();
