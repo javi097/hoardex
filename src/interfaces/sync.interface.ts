@@ -6,7 +6,11 @@ import type {
   XpEvent,
 } from './gamification.interface';
 import type { ProfileRow } from './user.interface';
-import type { FriendshipRow } from './social.interface';
+import type {
+  FeedCommentRow,
+  FeedLikeRow,
+  FriendshipRow,
+} from './social.interface';
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
@@ -104,6 +108,24 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<FriendshipRow>;
+        Relationships: [];
+      };
+      feed_likes: {
+        Row: FeedLikeRow;
+        Insert: Omit<FeedLikeRow, 'id' | 'created_at'> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<FeedLikeRow>;
+        Relationships: [];
+      };
+      feed_comments: {
+        Row: FeedCommentRow;
+        Insert: Omit<FeedCommentRow, 'id' | 'created_at'> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<FeedCommentRow>;
         Relationships: [];
       };
     };

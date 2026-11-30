@@ -95,3 +95,59 @@ export interface SocialFeedEvent {
     tier: AchievementTier;
   };
 }
+
+/**
+ * Fila relacional en PostgreSQL para la tabla feed_likes (Supabase snake_case).
+ */
+export type FeedLikeRow = {
+  id: string;
+  target_event_id: string;
+  target_owner_id: string;
+  user_id: string;
+  created_at: string;
+};
+
+/**
+ * Entidad de dominio que representa un "Me gusta" sobre un evento del feed social.
+ */
+export interface FeedLike {
+  id: string;
+  targetEventId: string;
+  targetOwnerId: string;
+  userId: string;
+  createdAt: string;
+}
+
+/**
+ * Fila relacional en PostgreSQL para la tabla feed_comments (Supabase snake_case).
+ */
+export type FeedCommentRow = {
+  id: string;
+  target_event_id: string;
+  target_owner_id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+};
+
+/**
+ * Entidad de dominio que representa un comentario corto sobre un evento del feed social.
+ */
+export interface FeedComment {
+  id: string;
+  targetEventId: string;
+  targetOwnerId: string;
+  userId: string;
+  content: string;
+  createdAt: string;
+  author?: UserSearchResult;
+}
+
+/**
+ * Resumen agrupado de interacciones (reacciones y comentarios) para una tarjeta del feed.
+ */
+export interface FeedEventInteractions {
+  likeCount: number;
+  likedByMe: boolean;
+  comments: FeedComment[];
+}

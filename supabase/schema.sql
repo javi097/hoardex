@@ -378,3 +378,116 @@ drop policy if exists "friendships_delete_policy" on public.friendships;
 create policy "friendships_delete_policy" on public.friendships
   for delete to authenticated
   using (auth.uid() = requester_id or auth.uid() = addressee_id);
+
+-- ==============================================================================
+-- SPEC 010: INTERACCIONES EN EL FEED SOCIAL (public.feed_likes y public.feed_comments)
+-- ==============================================================================
+
+create table if not exists public.feed_likes (
+  id uuid primary key default gen_random_uuid(),
+  target_event_id text not null,
+  target_owner_id uuid not null references public.profiles(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (target_event_id, user_id)
+);
+
+create table if not exists public.feed_comments (
+  id uuid primary key default gen_random_uuid(),
+  target_event_id text not null,
+  target_owner_id uuid not null references public.profiles(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  content text not null check (char_length(trim(content)) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+
+-- Índices auxiliares de consulta
+create index if not exists idx_feed_likes_target_event_id on public.feed_likes(target_event_id);
+create index if not exists idx_feed_likes_target_owner_id on public.feed_likes(target_owner_id);
+create index if not exists idx_feed_comments_target_event_id on public.feed_comments(target_event_id);
+create index if not exists idx_feed_comments_target_owner_id on public.feed_comments(target_owner_id);
+
+-- Permisos explícitos
+grant select, insert, delete on public.feed_likes, public.feed_comments to authenticated;
+
+-- Políticas RLS estrictas para public.feed_likes
+alter table public.feed_likes enable row level security;
+
+drop policy if exists "feed_likes_select_policy" on public.feed_likes;
+create policy "feed_likes_select_policy" on public.feed_likes
+  for select to authenticated
+  using (
+    auth.uid() = target_owner_id
+    or exists (
+      select 1 from public.friendships
+      where status = 'accepted'
+        and (
+          (requester_id = auth.uid() and addressee_id = feed_likes.target_owner_id)
+          or (addressee_id = auth.uid() and requester_id = feed_likes.target_owner_id)
+        )
+    )
+  );
+
+drop policy if exists "feed_likes_insert_policy" on public.feed_likes;
+create policy "feed_likes_insert_policy" on public.feed_likes
+  for insert to authenticated
+  with check (
+    auth.uid() = user_id
+    and (
+      auth.uid() = target_owner_id
+      or exists (
+        select 1 from public.friendships
+        where status = 'accepted'
+          and (
+            (requester_id = auth.uid() and addressee_id = feed_likes.target_owner_id)
+            or (addressee_id = auth.uid() and requester_id = feed_likes.target_owner_id)
+          )
+      )
+    )
+  );
+
+drop policy if exists "feed_likes_delete_policy" on public.feed_likes;
+create policy "feed_likes_delete_policy" on public.feed_likes
+  for delete to authenticated
+  using (auth.uid() = user_id);
+
+-- Políticas RLS estrictas para public.feed_comments
+alter table public.feed_comments enable row level security;
+
+drop policy if exists "feed_comments_select_policy" on public.feed_comments;
+create policy "feed_comments_select_policy" on public.feed_comments
+  for select to authenticated
+  using (
+    auth.uid() = target_owner_id
+    or exists (
+      select 1 from public.friendships
+      where status = 'accepted'
+        and (
+          (requester_id = auth.uid() and addressee_id = feed_comments.target_owner_id)
+          or (addressee_id = auth.uid() and requester_id = feed_comments.target_owner_id)
+        )
+    )
+  );
+
+drop policy if exists "feed_comments_insert_policy" on public.feed_comments;
+create policy "feed_comments_insert_policy" on public.feed_comments
+  for insert to authenticated
+  with check (
+    auth.uid() = user_id
+    and (
+      auth.uid() = target_owner_id
+      or exists (
+        select 1 from public.friendships
+        where status = 'accepted'
+          and (
+            (requester_id = auth.uid() and addressee_id = feed_comments.target_owner_id)
+            or (addressee_id = auth.uid() and requester_id = feed_comments.target_owner_id)
+          )
+      )
+    )
+  );
+
+drop policy if exists "feed_comments_delete_policy" on public.feed_comments;
+create policy "feed_comments_delete_policy" on public.feed_comments
+  for delete to authenticated
+  using (auth.uid() = user_id);
