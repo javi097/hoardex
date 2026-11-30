@@ -18,7 +18,7 @@
     - Crear `src/features/social/core/interactions.test.ts` cubriendo mappers, validación (vacío, espacios, 1..280 caracteres, > 280), deduplicación de likes, `likedByMe`, orden cronológico ascendente y fallback cuando falta perfil de autor.
   - Hecho cuando: `npm run test -- src/features/social/core/interactions.test.ts` pasa al 100% y `npx tsc --noEmit` no reporta errores.
 
-- [ ] **T3. Ampliación de `social.store.ts` y creación del hook `useFeedInteractions.ts` con sus tests unitarios.** RF-03.1, RF-03.2, RF-03.3, RF-03.4, RNF-01, CL-01, CL-02, CL-03, CL-04
+- [x] **T3. Ampliación de `social.store.ts` y creación del hook `useFeedInteractions.ts` con sus tests unitarios.** RF-03.1, RF-03.2, RF-03.3, RF-03.4, RNF-01, CL-01, CL-02, CL-03, CL-04
   - **Alcance:**
     - Ampliar `src/features/social/store/social.store.ts` (+ `social.store.test.ts`) añadiendo `interactionsByEvent: Record<string, FeedEventInteractions>`, `isLoadingInteractions: boolean`, acciones inmutables (`setInteractionsByEvent`, `setEventInteractions`, `setIsLoadingInteractions`) y limpieza en `clearSocialState()`.
     - Crear `src/features/social/hooks/useFeedInteractions.ts` (+ `useFeedInteractions.test.ts`) con carga en lote de likes y comentarios por `target_event_id`, resolución de perfiles faltantes de comentaristas en `profiles`, `toggleLike` optimista con bloqueo anti-concurrencia por `eventId` y reversión + `toast.error` ante fallo remoto, `addComment` validado y `deleteComment` con `toast.success('Comentario eliminado')`.

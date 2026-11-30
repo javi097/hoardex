@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  FeedEventInteractions,
   Friendship,
   SocialFeedEvent,
   UserSearchResult,
@@ -10,8 +11,10 @@ export interface SocialState {
   friendProfiles: Record<string, UserSearchResult>;
   feedEvents: SocialFeedEvent[];
   feedError: string | null;
+  interactionsByEvent: Record<string, FeedEventInteractions>;
   isLoadingFriendships: boolean;
   isLoadingFeed: boolean;
+  isLoadingInteractions: boolean;
 
   setFriendships: (friendships: Friendship[]) => void;
   upsertFriendship: (friendship: Friendship) => void;
@@ -20,8 +23,16 @@ export interface SocialState {
   mergeFriendProfiles: (profiles: UserSearchResult[]) => void;
   setFeedEvents: (events: SocialFeedEvent[]) => void;
   setFeedError: (error: string | null) => void;
+  setInteractionsByEvent: (
+    interactions: Record<string, FeedEventInteractions>
+  ) => void;
+  setEventInteractions: (
+    eventId: string,
+    interactions: FeedEventInteractions
+  ) => void;
   setIsLoadingFriendships: (loading: boolean) => void;
   setIsLoadingFeed: (loading: boolean) => void;
+  setIsLoadingInteractions: (loading: boolean) => void;
   clearSocialState: () => void;
 }
 
@@ -30,8 +41,10 @@ export const useSocialStore = create<SocialState>()((set) => ({
   friendProfiles: {},
   feedEvents: [],
   feedError: null,
+  interactionsByEvent: {},
   isLoadingFriendships: false,
   isLoadingFeed: false,
+  isLoadingInteractions: false,
 
   setFriendships: (friendships) => set({ friendships: [...friendships] }),
 
@@ -72,10 +85,28 @@ export const useSocialStore = create<SocialState>()((set) => ({
 
   setFeedError: (feedError) => set({ feedError }),
 
+  setInteractionsByEvent: (interactionsByEvent) =>
+    set({ interactionsByEvent: { ...interactionsByEvent } }),
+
+  setEventInteractions: (eventId, interactions) =>
+    set((state) => ({
+      interactionsByEvent: {
+        ...state.interactionsByEvent,
+        [eventId]: {
+          likeCount: interactions.likeCount,
+          likedByMe: interactions.likedByMe,
+          comments: [...interactions.comments],
+        },
+      },
+    })),
+
   setIsLoadingFriendships: (isLoadingFriendships) =>
     set({ isLoadingFriendships }),
 
   setIsLoadingFeed: (isLoadingFeed) => set({ isLoadingFeed }),
+
+  setIsLoadingInteractions: (isLoadingInteractions) =>
+    set({ isLoadingInteractions }),
 
   clearSocialState: () =>
     set({
@@ -83,7 +114,9 @@ export const useSocialStore = create<SocialState>()((set) => ({
       friendProfiles: {},
       feedEvents: [],
       feedError: null,
+      interactionsByEvent: {},
       isLoadingFriendships: false,
       isLoadingFeed: false,
+      isLoadingInteractions: false,
     }),
 }));

@@ -44,8 +44,10 @@ describe('social.store', () => {
     expect(state.friendships).toEqual([]);
     expect(state.friendProfiles).toEqual({});
     expect(state.feedEvents).toEqual([]);
+    expect(state.interactionsByEvent).toEqual({});
     expect(state.isLoadingFriendships).toBe(false);
     expect(state.isLoadingFeed).toBe(false);
+    expect(state.isLoadingInteractions).toBe(false);
   });
 
   it('upserts and removes friendships immutably', () => {
@@ -91,17 +93,74 @@ describe('social.store', () => {
     useSocialStore.getState().setFeedEvents([sampleEvent]);
     useSocialStore.getState().setIsLoadingFriendships(true);
     useSocialStore.getState().setIsLoadingFeed(true);
+    useSocialStore.getState().setIsLoadingInteractions(true);
     useSocialStore.getState().setFriendships([sampleFriendship]);
     useSocialStore.getState().setFriendProfiles({ 'usr-2': sampleProfile });
+    useSocialStore.getState().setInteractionsByEvent({
+      'item_added:itm-1': {
+        likeCount: 1,
+        likedByMe: true,
+        comments: [],
+      },
+    });
 
     expect(useSocialStore.getState().feedEvents).toHaveLength(1);
+    expect(
+      useSocialStore.getState().interactionsByEvent['item_added:itm-1']
+        ?.likeCount
+    ).toBe(1);
 
     useSocialStore.getState().clearSocialState();
     const cleared = useSocialStore.getState();
     expect(cleared.friendships).toEqual([]);
     expect(cleared.friendProfiles).toEqual({});
     expect(cleared.feedEvents).toEqual([]);
+    expect(cleared.interactionsByEvent).toEqual({});
     expect(cleared.isLoadingFriendships).toBe(false);
     expect(cleared.isLoadingFeed).toBe(false);
+    expect(cleared.isLoadingInteractions).toBe(false);
+  });
+
+  it('updates a single event interaction immutably with setEventInteractions', () => {
+    useSocialStore.getState().setInteractionsByEvent({
+      'event-1': { likeCount: 0, likedByMe: false, comments: [] },
+      'event-2': { likeCount: 3, likedByMe: false, comments: [] },
+    });
+
+    const prevMap = useSocialStore.getState().interactionsByEvent;
+    const prevEvent2 = prevMap['event-2'];
+
+    useSocialStore.getState().setEventInteractions('event-1', {
+      likeCount: 1,
+      likedByMe: true,
+      comments: [
+        {
+          id: 'c-1',
+          targetEventId: 'event-1',
+          targetOwnerId: 'usr-2',
+          userId: 'usr-1',
+          content: '¡Genial!',
+          createdAt: '2026-06-02T12:10:00Z',
+        },
+      ],
+    });
+
+    const nextMap = useSocialStore.getState().interactionsByEvent;
+    expect(nextMap).not.toBe(prevMap);
+    expect(nextMap['event-1']).toEqual({
+      likeCount: 1,
+      likedByMe: true,
+      comments: [
+        {
+          id: 'c-1',
+          targetEventId: 'event-1',
+          targetOwnerId: 'usr-2',
+          userId: 'usr-1',
+          content: '¡Genial!',
+          createdAt: '2026-06-02T12:10:00Z',
+        },
+      ],
+    });
+    expect(nextMap['event-2']).toBe(prevEvent2);
   });
 });
