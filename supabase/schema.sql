@@ -293,3 +293,52 @@ create policy "avatars_authenticated_delete_policy" on storage.objects
     bucket_id = 'avatars'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ==============================================================================
+-- SPEC 009: SISTEMA DE AMISTADES (public.friendships) Y RLS
+-- ==============================================================================
+
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (requester_id <> addressee_id)
+);
+
+-- Índice único funcional para evitar solicitudes duplicadas en ambas direcciones
+create unique index if not exists idx_friendships_unique_pair
+  on public.friendships (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+
+-- Índices auxiliares de consulta
+create index if not exists idx_friendships_requester_id on public.friendships(requester_id);
+create index if not exists idx_friendships_addressee_id on public.friendships(addressee_id);
+create index if not exists idx_friendships_status on public.friendships(status);
+
+-- Permisos explícitos y RLS
+grant select, insert, update, delete on public.friendships to authenticated;
+
+alter table public.friendships enable row level security;
+
+drop policy if exists "friendships_select_policy" on public.friendships;
+create policy "friendships_select_policy" on public.friendships
+  for select to authenticated
+  using (auth.uid() = requester_id or auth.uid() = addressee_id);
+
+drop policy if exists "friendships_insert_policy" on public.friendships;
+create policy "friendships_insert_policy" on public.friendships
+  for insert to authenticated
+  with check (auth.uid() = requester_id and status = 'pending');
+
+drop policy if exists "friendships_update_policy" on public.friendships;
+create policy "friendships_update_policy" on public.friendships
+  for update to authenticated
+  using (auth.uid() = addressee_id)
+  with check (auth.uid() = addressee_id and status = 'accepted');
+
+drop policy if exists "friendships_delete_policy" on public.friendships;
+create policy "friendships_delete_policy" on public.friendships
+  for delete to authenticated
+  using (auth.uid() = requester_id or auth.uid() = addressee_id);

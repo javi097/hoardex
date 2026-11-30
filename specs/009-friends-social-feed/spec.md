@@ -1,5 +1,5 @@
 # Spec 009 — Buscador de Usuarios, Sistema de Amistades y Feed de Actividad estilo Letterboxd
-Estado: borrador
+Estado: aprobada
 
 ---
 
@@ -72,7 +72,7 @@ Todo ello manteniendo intactos los principios innegociables de la constitución:
 - **RF-02.1** El sistema debe definir contratos explícitos en `src/interfaces/social.interface.ts` (con cero `any`): `FriendshipStatus`, `FriendshipRow`, `Friendship`, `RelationshipStatus`, `UserSearchResult`, `SocialFeedEventType` y `SocialFeedEvent`.
 - **RF-02.2** El sistema debe implementar mappers puros bidireccionales `mapFriendshipRowToFriendship` y `mapFriendshipToRow` en `core/` con tests unitarios en Vitest.
 - **RF-02.3** El sistema debe implementar funciones puras para derivar el estado de relación (`getRelationshipStatus(friendships, currentUserId, targetUserId)`), separar solicitudes recibidas pendientes, enviadas pendientes y amigos aceptados.
-- **RF-02.4** El sistema debe implementar un constructor puro del feed social (`buildSocialFeed(params)`) que reciba los perfiles de amigos, sus colecciones públicas (`isPublic !== false`), sus ítems públicos y sus logros desbloqueados, y devuelva una lista ordenada descendentemente por marca temporal (`timestamp`), filtrando cualquier colección privada o ítem huérfano.
+- **RF-02.4** El sistema debe implementar un constructor puro del feed social (`buildSocialFeed(params)`) que reciba exclusivamente los datos públicos de los amigos aceptados (perfiles públicos, colecciones públicas `isPublic !== false`, sus ítems públicos y logros desbloqueados), genere un único evento por ítem (`'item_completed'` con `updatedAt` si `item.xpAwarded === true`, o `'item_added'` con `createdAt` en caso contrario), ordene descendentemente por marca temporal (`timestamp`) y limite el resultado a los últimos `limit = 30` eventos por defecto, filtrando cualquier colección privada o ítem huérfano.
 
 ### RF-03 — Buscador de Usuarios y Gestión de Amistades (`/social`)
 
@@ -137,8 +137,8 @@ Todo ello manteniendo intactos los principios innegociables de la constitución:
 
 ---
 
-## Dudas abiertas
+## Decisiones de diseño acordadas
 
-- [NECESITA ACLARACIÓN] **Duda 1 (Ventana de actividad en el feed):** ¿Limitamos el feed social en `/social` a los últimos **30 eventos** (o últimos **50 eventos**) ordenados del más reciente al más antiguo para mantener la carga rápida y limpia?
-- [NECESITA ACLARACIÓN] **Duda 2 (Actividad propia en el feed):** En `/social`, ¿mostramos exclusivamente la actividad de los amigos aceptados, o también intercalamos la actividad pública propia del usuario?
-- [NECESITA ACLARACIÓN] **Duda 3 (Estado `'item_added'` vs `'item_completed'`):** Si un amigo añade un ítem ya completado directamente (o lo completa el mismo día), ¿mostramos un único evento de actividad por ítem (priorizando `'item_completed'` si `xpAwarded === true`, y `'item_added'` en caso contrario) para evitar duplicar tarjetas del mismo ítem en el feed?
+1. **Ventana del feed (Duda 1):** `buildSocialFeed` limita el resultado a los últimos **30 eventos** ordenados descendentemente por `timestamp` (`limit = 30` por defecto).
+2. **Solo actividad de amigos (Duda 2):** El feed en `/social` muestra exclusivamente la actividad pública de los **amigos aceptados**, sin intercalar la actividad propia del usuario.
+3. **Un único evento por ítem (Duda 3):** Cada ítem público genera un único evento en el feed para evitar duplicados: `'item_completed'` (con fecha `updatedAt`) si `item.xpAwarded === true`, o `'item_added'` (con fecha `createdAt`) en caso contrario.

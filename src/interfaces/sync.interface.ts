@@ -6,6 +6,7 @@ import type {
   XpEvent,
 } from './gamification.interface';
 import type { ProfileRow } from './user.interface';
+import type { FriendshipRow } from './social.interface';
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
@@ -89,6 +90,20 @@ export interface Database {
         Row: ProfileRow;
         Insert: ProfileRow;
         Update: Partial<ProfileRow>;
+        Relationships: [];
+      };
+      friendships: {
+        Row: FriendshipRow;
+        Insert: Omit<
+          FriendshipRow,
+          'id' | 'status' | 'created_at' | 'updated_at'
+        > & {
+          id?: string;
+          status?: FriendshipRow['status'];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<FriendshipRow>;
         Relationships: [];
       };
     };

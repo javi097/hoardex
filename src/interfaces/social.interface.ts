@@ -1,0 +1,97 @@
+import type { AchievementTier } from './gamification.interface';
+
+/**
+ * Estado persistido en base de datos para una relación de amistad.
+ */
+export type FriendshipStatus = 'pending' | 'accepted';
+
+/**
+ * Fila relacional en PostgreSQL para la tabla friendships (Supabase snake_case).
+ */
+export type FriendshipRow = {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+/**
+ * Entidad de dominio que representa una relación de amistad o solicitud entre dos usuarios.
+ */
+export interface Friendship {
+  id: string;
+  requesterId: string;
+  addresseeId: string;
+  status: FriendshipStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Estado derivado de la relación desde la perspectiva del usuario autenticado.
+ */
+export type RelationshipStatus =
+  | 'none'
+  | 'pending_sent'
+  | 'pending_received'
+  | 'accepted';
+
+/**
+ * Resumen público de un perfil de usuario devuelto por el buscador o asociado a un amigo.
+ */
+export interface UserSearchResult {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+}
+
+/**
+ * Relación de amistad enriquecida con el perfil del otro usuario y el estado direccional.
+ */
+export interface FriendRelation {
+  friendship: Friendship;
+  profile: UserSearchResult;
+  relationshipStatus: Exclude<RelationshipStatus, 'none'>;
+}
+
+/**
+ * Tipos de eventos soportados en el feed social cronológico.
+ */
+export type SocialFeedEventType =
+  | 'item_added'
+  | 'item_completed'
+  | 'achievement_unlocked';
+
+/**
+ * Evento normalizado del feed de actividad social estilo Letterboxd.
+ */
+export interface SocialFeedEvent {
+  id: string;
+  type: SocialFeedEventType;
+  timestamp: string;
+  author: UserSearchResult;
+  collection?: {
+    id: string;
+    name: string;
+    icon: string;
+    accentColor: string;
+  };
+  item?: {
+    id: string;
+    title: string;
+    coverUrl?: string;
+    rating?: number;
+    notes?: string;
+  };
+  achievement?: {
+    id: string;
+    title: string;
+    description: string;
+    icon: string;
+    tier: AchievementTier;
+  };
+}
