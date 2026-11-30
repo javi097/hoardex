@@ -12,7 +12,7 @@
     - Añadir en `src/interfaces/sync.interface.ts` las definiciones `Row`, `Insert`, `Update` y `Relationships` de `feed_likes` y `feed_comments` dentro de `Database['public']['Tables']`.
   - Hecho cuando: `supabase/schema.sql` contiene ambas tablas, restricciones, índices, `GRANT` y políticas RLS; `src/interfaces/social.interface.ts` y `src/interfaces/sync.interface.ts` compilan con `npx tsc --noEmit` sin errores ni usos de `any`.
 
-- [ ] **T2. Lógica pura de interacciones (`interactions.ts`) y suite de tests unitarios (`interactions.test.ts`).** RF-02.3, RF-02.4
+- [x] **T2. Lógica pura de interacciones (`interactions.ts`) y suite de tests unitarios (`interactions.test.ts`).** RF-02.3, RF-02.4
   - **Alcance:**
     - Crear `src/features/social/core/interactions.ts` sin dependencias de React, DOM, Zustand ni reloj del sistema: `COMMENT_MAX_LENGTH = 280`, `mapFeedLikeRowToFeedLike`, `mapFeedCommentRowToFeedComment`, `validateCommentContent` y `groupFeedInteractions` (deduplicando likes por usuario dentro del evento, calculando `likedByMe`, adjuntando perfil desde `profilesById` y ordenando comentarios ascendentemente por `createdAt`).
     - Crear `src/features/social/core/interactions.test.ts` cubriendo mappers, validación (vacío, espacios, 1..280 caracteres, > 280), deduplicación de likes, `likedByMe`, orden cronológico ascendente y fallback cuando falta perfil de autor.
