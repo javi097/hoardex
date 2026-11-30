@@ -47,7 +47,7 @@
     - Tarjeta accesible estilo Letterboxd para eventos `'item_added'`, `'item_completed'` (portada `<CoverImage />`, colección con acento, `<StarRating readonly />`, nota/reseña) y `'achievement_unlocked'`, con autor enlazado a `/u/:username` y fecha legible.
   - Hecho cuando: `npm run test src/features/social/components/` pase al 100%.
 
-- [ ] **T5. Página `/social` (`SocialPage.tsx`), enlace con badge en `Header.tsx` y ruta en `App.tsx`.** RF-03.4, RF-04.1, RF-04.2, RF-04.3, RF-04.4, RNF-01, RNF-04
+- [x] **T5. Página `/social` (`SocialPage.tsx`), enlace con badge en `Header.tsx` y ruta en `App.tsx`.** RF-03.4, RF-04.1, RF-04.2, RF-04.3, RF-04.4, RNF-01, RNF-04
   - Actualizar `src/components/custom/Header.tsx` (+ `Header.test.tsx`):
     - Añadir enlace accesible *"Social"* (`to="/social"`, icono `Users`) con badge numérico cuando el usuario autenticado tenga solicitudes recibidas pendientes (`> 0`).
   - Crear `src/pages/SocialPage.tsx` (+ `SocialPage.test.tsx`):

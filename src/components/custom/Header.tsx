@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Layers, LogIn, Moon, Sparkles, Sun } from 'lucide-react';
+import { Layers, LogIn, Moon, Sparkles, Sun, Users } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/button';
 import { GamificationHeaderBar } from '@/features/gamification/components/GamificationHeaderBar';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import { useSocialStore } from '@/features/social/store/social.store';
+import { getPendingReceivedRequests } from '@/features/social/core/friendships';
 import { AccountMenu } from '@/features/sync/components/AccountMenu';
 import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
@@ -16,9 +18,14 @@ export interface Props {
 export function Header({ className }: Props) {
   const { theme, toggleTheme } = useTheme();
   const { user, isSupabaseConfigured } = useAuth();
+  const friendships = useSocialStore((state) => state.friendships);
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
+
+  const pendingReceivedCount = user
+    ? getPendingReceivedRequests(friendships, user.id).length
+    : 0;
 
   return (
     <header
@@ -41,6 +48,32 @@ export function Header({ className }: Props) {
 
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           <GamificationHeaderBar />
+
+          {/* Enlace accesible a Comunidad / Social */}
+          <Link
+            to="/social"
+            aria-label={
+              pendingReceivedCount > 0
+                ? `Social (${pendingReceivedCount} ${
+                    pendingReceivedCount === 1
+                      ? 'solicitud pendiente'
+                      : 'solicitudes pendientes'
+                  })`
+                : 'Social'
+            }
+            className="relative inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-2.5 sm:px-3 h-8 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span className="hidden sm:inline">Social</span>
+            {pendingReceivedCount > 0 && (
+              <span
+                data-testid="social-pending-badge"
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white leading-none"
+              >
+                {pendingReceivedCount}
+              </span>
+            )}
+          </Link>
 
           {/* Botón destacado Hoardex Wrapped */}
           <Button

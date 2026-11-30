@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { Header } from './Header';
+import { useSocialStore } from '@/features/social/store/social.store';
 import type { User } from '@supabase/supabase-js';
 
 let mockUser: User | null = null;
@@ -43,6 +44,7 @@ describe('Header', () => {
     vi.clearAllMocks();
     mockUser = null;
     mockIsConfigured = true;
+    useSocialStore.getState().clearSocialState();
   });
 
   it('renders brand logo and navigation in guest mode', () => {
@@ -55,6 +57,9 @@ describe('Header', () => {
     expect(screen.getByText('Hoardex')).toBeDefined();
     expect(screen.getByRole('button', { name: /Iniciar sesión/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Ver Hoardex Wrapped/i })).toBeDefined();
+    const socialLink = screen.getByRole('link', { name: /Social/i });
+    expect(socialLink.getAttribute('href')).toBe('/social');
+    expect(screen.queryByTestId('social-pending-badge')).toBeNull();
   });
 
   it('opens AuthDialog when clicking Iniciar sesión', async () => {
@@ -116,6 +121,40 @@ describe('Header', () => {
 
     expect(
       screen.getByRole('dialog', { name: /Hoardex Wrapped/i })
+    ).toBeDefined();
+  });
+
+  it('displays pending friend requests badge on Social link when authenticated', () => {
+    mockUser = sampleUser;
+    useSocialStore.getState().setFriendships([
+      {
+        id: 'fr-1',
+        requesterId: 'other-1',
+        addresseeId: 'user-header',
+        status: 'pending',
+        createdAt: '2026-06-01T00:00:00Z',
+        updatedAt: '2026-06-01T00:00:00Z',
+      },
+      {
+        id: 'fr-2',
+        requesterId: 'other-2',
+        addresseeId: 'user-header',
+        status: 'pending',
+        createdAt: '2026-06-02T00:00:00Z',
+        updatedAt: '2026-06-02T00:00:00Z',
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    const badge = screen.getByTestId('social-pending-badge');
+    expect(badge.textContent).toBe('2');
+    expect(
+      screen.getByRole('link', { name: /Social \(2 solicitudes pendientes\)/i })
     ).toBeDefined();
   });
 });
