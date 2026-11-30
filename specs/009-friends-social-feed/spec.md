@@ -1,5 +1,5 @@
 # Spec 009 — Buscador de Usuarios, Sistema de Amistades y Feed de Actividad estilo Letterboxd
-Estado: aprobada
+Estado: implementada
 
 ---
 
@@ -128,12 +128,12 @@ Todo ello manteniendo intactos los principios innegociables de la constitución:
 
 ## Criterios de finalización
 
-- [ ] `supabase/schema.sql` actualizado con tabla `friendships`, índice único funcional, `GRANT` explícitos y políticas RLS.
-- [ ] Contratos en `src/interfaces/social.interface.ts` definidos sin `any`.
-- [ ] Funciones puras de relaciones, mappers y constructor del feed (`buildSocialFeed`) implementadas en `src/features/social/core/` con tests al 100% en Vitest.
-- [ ] Hooks/store de amistades, búsqueda de usuarios y feed social implementados con manejo defensivo de errores y estados de carga.
-- [ ] Página `/social` implementada y accesible desde `Header.tsx` (incluyendo badge de solicitudes pendientes).
-- [ ] Suite completa (`npx tsc --noEmit`, `npm run lint`, `npm run test`, `npm run build`) en verde sin errores ni advertencias.
+- [x] `supabase/schema.sql` actualizado con tabla `friendships`, índice único funcional, `GRANT` explícitos y políticas RLS.
+- [x] Contratos en `src/interfaces/social.interface.ts` definidos sin `any`.
+- [x] Funciones puras de relaciones, mappers y constructor del feed (`buildSocialFeed`) implementadas en `src/features/social/core/` con tests al 100% en Vitest.
+- [x] Hooks/store de amistades, búsqueda de usuarios y feed social implementados con manejo defensivo de errores y estados de carga.
+- [x] Página `/social` implementada y accesible desde `Header.tsx` (incluyendo badge de solicitudes pendientes).
+- [x] Suite completa (`npx tsc --noEmit`, `npm run lint`, `npm run test`, `npm run build`) en verde sin errores ni advertencias.
 
 ---
 

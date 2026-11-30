@@ -143,6 +143,122 @@ describe('usePublicProfile hook', () => {
     expect(result.current.data).toBeNull();
   });
 
+  it('blocks private profile for authenticated non-friend', async () => {
+    mockUser = { id: 'user-stranger' } as User;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { ...sampleProfileRow, is_public: false },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === 'friendships') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              or: vi.fn(() => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: null,
+                  error: null,
+                }),
+              })),
+            })),
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => usePublicProfile('alex'));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.isPrivate).toBe(true);
+    expect(result.current.isOwner).toBe(false);
+    expect(result.current.data).toBeNull();
+  });
+
+  it('allows reading private profile and public collections when viewer is an accepted friend', async () => {
+    mockUser = { id: 'user-friend' } as User;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { ...sampleProfileRow, is_public: false },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === 'friendships') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              or: vi.fn(() => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: { id: 'fr-accepted' },
+                  error: null,
+                }),
+              })),
+            })),
+          })),
+        };
+      }
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ data: [sampleCollectionRow], error: null }),
+            })),
+          })),
+        };
+      }
+      if (table === 'items') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [sampleItemRow], error: null }),
+          })),
+        };
+      }
+      if (table === 'gamification_state') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({ data: sampleGamificationRow, error: null }),
+            })),
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => usePublicProfile('alex'));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.isPrivate).toBe(false);
+    expect(result.current.isOwner).toBe(false);
+    expect(result.current.data).not.toBeNull();
+    expect(result.current.data?.profile.username).toBe('alex');
+    expect(result.current.data?.collections).toHaveLength(1);
+    expect(result.current.data?.items).toHaveLength(1);
+  });
+
   it('allows reading private profile if visitor is the owner (CL-03)', async () => {
     mockUser = { id: 'user-pub-1' } as User;
 

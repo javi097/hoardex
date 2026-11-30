@@ -228,6 +228,31 @@ describe('PublicProfilePage', () => {
     expect(screen.getAllByRole('button', { name: /editar perfil/i }).length).toBeGreaterThan(0);
   });
 
+  it('renders private profile cleanly without owner preview banner when viewer is an accepted friend', () => {
+    mockUsePublicProfileResult = {
+      ...mockUsePublicProfileResult,
+      isLoading: false,
+      isPrivate: false,
+      isOwner: false,
+      data: {
+        ...samplePublicData,
+        profile: {
+          ...samplePublicData.profile,
+          isPublic: false,
+        },
+      },
+    };
+
+    renderProfilePage('/u/alex');
+
+    expect(screen.getByText('Alex Coleccionista')).toBeDefined();
+    expect(screen.getByText('Juegos RPG')).toBeDefined();
+    expect(
+      screen.queryByText(/vista previa de tu perfil/i)
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /editar perfil/i })).toBeNull();
+  });
+
   it('renders full public profile with identity, stats, collections, and achievements', () => {
     renderProfilePage('/u/alex');
 

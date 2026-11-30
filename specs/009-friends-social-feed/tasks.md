@@ -57,7 +57,7 @@
     - Montar `useFriendships()` en `App` y registrar `<Route path="/social" element={<SocialPage />} />`.
   - Hecho cuando: `npm run test src/pages/SocialPage.test.tsx src/components/custom/Header.test.tsx src/App.test.tsx` pase al 100%.
 
-- [ ] **T6. Puerta de calidad, verificación visual en Chrome DevTools MCP y memoria.** RNF-01, RNF-02, RNF-03, RNF-04, RNF-05
+- [x] **T6. Puerta de calidad, verificación visual en Chrome DevTools MCP y memoria.** RNF-01, RNF-02, RNF-03, RNF-04, RNF-05
   - Ejecutar verificación estática completa: `npx tsc --noEmit` (0 errores, 0 `any`), `npm run lint` (0 errores, 0 warnings), `npm run test` (suite completa al 100%) y `npm run build`.
   - Levantar `npm run dev` y validar con Chrome DevTools MCP en `http://localhost:5173/`:
     - Enlace *"Social"* visible en `Header.tsx` navegando a `/social`.

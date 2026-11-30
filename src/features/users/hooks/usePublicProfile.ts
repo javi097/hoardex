@@ -95,14 +95,38 @@ export function usePublicProfile(username: string | undefined): UsePublicProfile
         }
 
         const typedProfileRow = profileRow as ProfileRow;
-        const owner = Boolean(userRef.current && userRef.current.id === typedProfileRow.id);
+        const viewerId = user?.id ?? userRef.current?.id;
+        const owner = Boolean(viewerId && viewerId === typedProfileRow.id);
         setIsOwner(owner);
+        setNotFound(false);
+        setIsPrivate(false);
+        setError(null);
 
+        // 2. Comprobar privacidad estilo cuenta privada: si el perfil es privado y el visitante
+        // no es el dueño, solo permitir acceso si existe una amistad aceptada en friendships.
         if (!typedProfileRow.is_public && !owner) {
-          setIsLoading(false);
-          setIsPrivate(true);
-          setData(null);
-          return;
+          let isAcceptedFriend = false;
+
+          if (viewerId) {
+            const { data: friendshipRow, error: friendshipErr } = await supabase
+              .from('friendships')
+              .select('id')
+              .eq('status', 'accepted')
+              .or(
+                `and(requester_id.eq.${viewerId},addressee_id.eq.${typedProfileRow.id}),and(requester_id.eq.${typedProfileRow.id},addressee_id.eq.${viewerId})`
+              )
+              .maybeSingle();
+
+            if (ignore) return;
+            isAcceptedFriend = Boolean(!friendshipErr && friendshipRow);
+          }
+
+          if (!isAcceptedFriend) {
+            setIsLoading(false);
+            setIsPrivate(true);
+            setData(null);
+            return;
+          }
         }
 
         const { data: colRows, error: colErr } = await supabase
@@ -188,7 +212,7 @@ export function usePublicProfile(username: string | undefined): UsePublicProfile
     return () => {
       ignore = true;
     };
-  }, [username]);
+  }, [username, user?.id]);
 
   const refetch = useCallback(async () => {
     setIsLoading(true);

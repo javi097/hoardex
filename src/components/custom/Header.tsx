@@ -33,20 +33,21 @@ export function Header({ className }: Props) {
         className ?? ''
       }`}
     >
-      <div className="container mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+      <div className="container mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         <Link
           to="/"
-          className="flex items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+          aria-label="Hoardex — Inicio"
+          className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
             <Layers className="h-4 w-4" />
           </div>
-          <span className="font-heading text-lg font-bold tracking-tight text-foreground">
+          <span className="hidden sm:inline font-heading text-lg font-bold tracking-tight text-foreground">
             Hoardex
           </span>
         </Link>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
           <GamificationHeaderBar />
 
           {/* Enlace accesible a Comunidad / Social */}
@@ -61,7 +62,7 @@ export function Header({ className }: Props) {
                   })`
                 : 'Social'
             }
-            className="relative inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-2.5 sm:px-3 h-8 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative inline-flex items-center justify-center gap-1.5 rounded-full border border-border/80 bg-background/80 w-8 sm:w-auto sm:px-3 h-8 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring shrink-0"
           >
             <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             <span className="hidden sm:inline">Social</span>
@@ -80,7 +81,7 @@ export function Header({ className }: Props) {
             variant="outline"
             size="sm"
             onClick={() => setIsWrappedOpen(true)}
-            className="gap-1.5 text-xs sm:text-sm font-semibold rounded-full px-2.5 sm:px-3 h-8 border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300"
+            className="gap-1.5 text-xs sm:text-sm font-semibold rounded-full w-8 px-0 sm:w-auto sm:px-3 h-8 border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300 shrink-0"
             aria-label="Ver Hoardex Wrapped"
           >
             <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
@@ -96,7 +97,8 @@ export function Header({ className }: Props) {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsAuthOpen(true)}
-                className="gap-1.5 text-xs sm:text-sm font-medium rounded-full px-3 h-8 border-border/80"
+                aria-label="Iniciar sesión"
+                className="gap-1.5 text-xs sm:text-sm font-medium rounded-full w-8 px-0 sm:w-auto sm:px-3 h-8 border-border/80 shrink-0"
               >
                 <LogIn className="h-3.5 w-3.5 text-primary" />
                 <span className="hidden sm:inline">Iniciar sesión</span>
@@ -114,7 +116,7 @@ export function Header({ className }: Props) {
                 ? 'Cambiar a modo claro'
                 : 'Cambiar a modo oscuro'
             }
-            className="rounded-full text-foreground/80 hover:text-foreground h-8 w-8"
+            className="rounded-full text-foreground/80 hover:text-foreground h-8 w-8 shrink-0"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4" />

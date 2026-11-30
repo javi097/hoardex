@@ -65,6 +65,18 @@ create table if not exists public.gamification_state (
   updated_at timestamptz not null default now()
 );
 
+-- 5. TABLA: friendships
+-- Almacena solicitudes y relaciones de amistad entre usuarios.
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (requester_id <> addressee_id)
+);
+
 -- ==============================================================================
 -- TRIGGER & FUNCIÓN: handle_new_user()
 -- Crea automáticamente el perfil inicial al registrarse un usuario vía email u OAuth.
@@ -135,9 +147,15 @@ alter table public.items enable row level security;
 alter table public.gamification_state enable row level security;
 
 -- 1. Políticas para profiles
+-- Los usuarios autenticados pueden leer perfiles básicos para buscar por @username o ver amigos;
+-- los visitantes anónimos solo leen perfiles públicos (is_public = true).
 drop policy if exists "profiles_select_policy" on public.profiles;
 create policy "profiles_select_policy" on public.profiles
-  for select using (is_public = true or auth.uid() = id);
+  for select using (
+    is_public = true
+    or auth.uid() = id
+    or auth.uid() is not null
+  );
 
 drop policy if exists "profiles_insert_policy" on public.profiles;
 create policy "profiles_insert_policy" on public.profiles
@@ -156,9 +174,19 @@ drop policy if exists "collections_select_policy" on public.collections;
 create policy "collections_select_policy" on public.collections
   for select using (
     auth.uid() = user_id or (
-      is_public = true and exists (
-        select 1 from public.profiles
-        where profiles.id = collections.user_id and profiles.is_public = true
+      is_public = true and (
+        exists (
+          select 1 from public.profiles
+          where profiles.id = collections.user_id and profiles.is_public = true
+        )
+        or exists (
+          select 1 from public.friendships
+          where status = 'accepted'
+            and (
+              (requester_id = auth.uid() and addressee_id = collections.user_id)
+              or (addressee_id = auth.uid() and requester_id = collections.user_id)
+            )
+        )
       )
     )
   );
@@ -183,9 +211,19 @@ create policy "items_select_policy" on public.items
       select 1 from public.collections
       where collections.id = items.collection_id
         and collections.is_public = true
-        and exists (
-          select 1 from public.profiles
-          where profiles.id = collections.user_id and profiles.is_public = true
+        and (
+          exists (
+            select 1 from public.profiles
+            where profiles.id = collections.user_id and profiles.is_public = true
+          )
+          or exists (
+            select 1 from public.friendships
+            where status = 'accepted'
+              and (
+                (requester_id = auth.uid() and addressee_id = collections.user_id)
+                or (addressee_id = auth.uid() and requester_id = collections.user_id)
+              )
+          )
         )
     )
   );
@@ -209,6 +247,14 @@ create policy "gamification_state_select_policy" on public.gamification_state
     auth.uid() = user_id or exists (
       select 1 from public.profiles
       where profiles.id = gamification_state.user_id and profiles.is_public = true
+    )
+    or exists (
+      select 1 from public.friendships
+      where status = 'accepted'
+        and (
+          (requester_id = auth.uid() and addressee_id = gamification_state.user_id)
+          or (addressee_id = auth.uid() and requester_id = gamification_state.user_id)
+        )
     )
   );
 
@@ -295,18 +341,8 @@ create policy "avatars_authenticated_delete_policy" on storage.objects
   );
 
 -- ==============================================================================
--- SPEC 009: SISTEMA DE AMISTADES (public.friendships) Y RLS
+-- SPEC 009: ÍNDICES Y RLS DE AMISTADES (public.friendships)
 -- ==============================================================================
-
-create table if not exists public.friendships (
-  id uuid primary key default gen_random_uuid(),
-  requester_id uuid not null references public.profiles(id) on delete cascade,
-  addressee_id uuid not null references public.profiles(id) on delete cascade,
-  status text not null default 'pending' check (status in ('pending', 'accepted')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  check (requester_id <> addressee_id)
-);
 
 -- Índice único funcional para evitar solicitudes duplicadas en ambas direcciones
 create unique index if not exists idx_friendships_unique_pair

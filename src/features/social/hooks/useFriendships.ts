@@ -185,7 +185,6 @@ export function useFriendships(): UseFriendshipsReturn {
         const { data, error } = await supabase
           .from('profiles')
           .select('id, username, display_name, avatar_url, bio')
-          .eq('is_public', true)
           .neq('id', currentUser.id)
           .or(`username.ilike.%${sanitized}%,display_name.ilike.%${sanitized}%`)
           .limit(20);

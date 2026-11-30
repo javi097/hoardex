@@ -99,20 +99,18 @@ describe('useSocialFeed hook', () => {
       if (table === 'profiles') {
         return {
           select: vi.fn(() => ({
-            in: vi.fn(() => ({
-              eq: vi.fn().mockResolvedValue({
-                data: [
-                  {
-                    id: 'friend-1',
-                    username: 'alex',
-                    display_name: 'Alex',
-                    avatar_url: null,
-                    bio: null,
-                  },
-                ],
-                error: null,
-              }),
-            })),
+            in: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  id: 'friend-1',
+                  username: 'alex',
+                  display_name: 'Alex',
+                  avatar_url: null,
+                  bio: null,
+                },
+              ],
+              error: null,
+            }),
           })),
         };
       }
@@ -202,20 +200,18 @@ describe('useSocialFeed hook', () => {
       if (table === 'profiles') {
         return {
           select: vi.fn(() => ({
-            in: vi.fn(() => ({
-              eq: vi.fn().mockResolvedValue({
-                data: [
-                  {
-                    id: 'friend-1',
-                    username: 'alex',
-                    display_name: 'Alex',
-                    avatar_url: null,
-                    bio: null,
-                  },
-                ],
-                error: null,
-              }),
-            })),
+            in: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  id: 'friend-1',
+                  username: 'alex',
+                  display_name: 'Alex',
+                  avatar_url: null,
+                  bio: null,
+                },
+              ],
+              error: null,
+            }),
           })),
         };
       }
@@ -269,16 +265,25 @@ describe('useSocialFeed hook', () => {
       },
     ]);
 
-    mockFrom.mockImplementation(() => ({
-      select: vi.fn(() => ({
-        in: vi.fn(() => ({
-          eq: vi.fn().mockResolvedValue({
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+            })),
+          })),
+        };
+      }
+      return {
+        select: vi.fn(() => ({
+          in: vi.fn().mockResolvedValue({
             data: null,
             error: { message: 'permission denied for table profiles' },
           }),
         })),
-      })),
-    }));
+      };
+    });
 
     const { result } = renderHook(() => useSocialFeed());
 
@@ -287,5 +292,117 @@ describe('useSocialFeed hook', () => {
     });
     expect(result.current.isLoading).toBe(false);
     consoleSpy.mockRestore();
+  });
+
+  it('includes activity from accepted friends with private profiles while keeping collections filtered by is_public', async () => {
+    const profileEqSpy = vi.fn();
+    const collectionEqSpy = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'col-pub-priv-prof',
+          user_id: 'friend-private',
+          name: 'Lecturas',
+          description: null,
+          icon: 'BookOpen',
+          accent_color: '#10b981',
+          provider: 'openLibrary',
+          statuses: [],
+          is_public: true,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+      error: null,
+    });
+
+    useSyncStore.getState().setUser(sampleUser);
+    useSocialStore.getState().setFriendships([
+      {
+        id: 'fr-priv',
+        requesterId: 'user-me',
+        addresseeId: 'friend-private',
+        status: 'accepted',
+        createdAt: '2026-05-01T00:00:00Z',
+        updatedAt: '2026-05-01T00:00:00Z',
+      },
+    ]);
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  id: 'friend-private',
+                  username: 'priv_friend',
+                  display_name: 'Amigo Privado',
+                  avatar_url: null,
+                  bio: 'Cuenta privada',
+                },
+              ],
+              error: null,
+            }),
+            eq: profileEqSpy,
+          })),
+        };
+      }
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn(() => ({
+              eq: collectionEqSpy,
+            })),
+          })),
+        };
+      }
+      if (table === 'gamification_state') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+          })),
+        };
+      }
+      if (table === 'items') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  id: 'itm-priv-friend',
+                  user_id: 'friend-private',
+                  collection_id: 'col-pub-priv-prof',
+                  title: 'Dune',
+                  subtitle: null,
+                  release_year: 1965,
+                  cover_url: null,
+                  status_id: 'st-1',
+                  rating: 5,
+                  notes: null,
+                  meta: {},
+                  xp_awarded: true,
+                  review_xp_awarded: false,
+                  created_at: '2026-06-01T10:00:00Z',
+                  updated_at: '2026-06-03T10:00:00Z',
+                },
+              ],
+              error: null,
+            }),
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => useSocialFeed());
+
+    await waitFor(() => {
+      expect(result.current.feedEvents).toHaveLength(1);
+    });
+
+    expect(profileEqSpy).not.toHaveBeenCalled();
+    expect(collectionEqSpy).toHaveBeenCalledWith('is_public', true);
+    expect(result.current.feedEvents[0].author.username).toBe('priv_friend');
+    expect(result.current.feedEvents[0].item?.title).toBe('Dune');
   });
 });

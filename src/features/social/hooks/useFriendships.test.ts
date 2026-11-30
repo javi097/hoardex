@@ -127,10 +127,19 @@ describe('useFriendships hook', () => {
     );
   });
 
-  it('searchUsers queries public profiles excluding current user and sanitizes query', async () => {
+  it('searchUsers queries public and private profiles excluding current user and sanitizes query', async () => {
     const orMock = vi.fn(() => ({
       limit: vi.fn().mockResolvedValue({
-        data: [sampleProfileRow],
+        data: [
+          sampleProfileRow,
+          {
+            id: 'user-private',
+            username: 'private_other',
+            display_name: 'Private Other',
+            avatar_url: null,
+            bio: 'Cuenta privada',
+          },
+        ],
         error: null,
       }),
     }));
@@ -146,10 +155,8 @@ describe('useFriendships hook', () => {
       if (table === 'profiles') {
         return {
           select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              neq: vi.fn(() => ({
-                or: orMock,
-              })),
+            neq: vi.fn(() => ({
+              or: orMock,
             })),
           })),
         };
@@ -172,8 +179,9 @@ describe('useFriendships hook', () => {
     expect(orMock).toHaveBeenCalledWith(
       'username.ilike.%other%,display_name.ilike.%other%'
     );
-    expect(results).toHaveLength(1);
+    expect(results).toHaveLength(2);
     expect(results[0].username).toBe('other_user');
+    expect(results[1].username).toBe('private_other');
   });
 
   it('sendFriendRequest creates pending request and handles 23505 cross-request collision (CL-01)', async () => {

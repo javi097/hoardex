@@ -66,13 +66,13 @@ export function useSocialFeed(): UseSocialFeedReturn {
     store.setFeedError(null);
 
     try {
-      // 1. Consultar perfiles públicos, colecciones públicas y logros públicos en paralelo
+      // 1. Consultar perfiles de amigos aceptados (incluyendo cuentas privadas),
+      // colecciones públicas (is_public = true) y logros públicos en paralelo
       const [profilesRes, collectionsRes, gamRes] = await Promise.all([
         supabase
           .from('profiles')
           .select('id, username, display_name, avatar_url, bio')
-          .in('id', friendIds)
-          .eq('is_public', true),
+          .in('id', friendIds),
         supabase
           .from('collections')
           .select('*')
