@@ -1,5 +1,5 @@
 # Spec 010 — Reacciones ("Me gusta") y Comentarios Cortos en el Feed Social
-Estado: aprobada
+Estado: implementada
 
 ---
 
@@ -126,12 +126,12 @@ Todo ello respetando los principios innegociables de la constitución:
 
 ## Criterios de finalización
 
-- [ ] `supabase/schema.sql` actualizado con `feed_likes`, `feed_comments`, índices, `GRANT` y políticas RLS estrictas.
-- [ ] Contratos en `src/interfaces/social.interface.ts` y `sync.interface.ts` definidos sin `any`.
-- [ ] Funciones puras de mapeo, validación y agrupación (`groupFeedInteractions`) implementadas con tests al 100% en Vitest.
-- [ ] Hook `useFeedInteractions` implementado con carga agrupada, toggle optimista con reversión ante error, alta y borrado de comentarios + tests.
-- [ ] `SocialFeedCard` actualizado con barra de reacciones/comentarios accesible e integrado en `SocialPage` + tests.
-- [ ] Suite completa (`npx tsc --noEmit`, `npm run lint`, `npm run test`, `npm run build`) en verde sin errores ni advertencias.
+- [x] `supabase/schema.sql` actualizado con `feed_likes`, `feed_comments`, índices, `GRANT` y políticas RLS estrictas.
+- [x] Contratos en `src/interfaces/social.interface.ts` y `sync.interface.ts` definidos sin `any`.
+- [x] Funciones puras de mapeo, validación y agrupación (`groupFeedInteractions`) implementadas con tests al 100% en Vitest.
+- [x] Hook `useFeedInteractions` implementado con carga agrupada, toggle optimista con reversión ante error, alta y borrado de comentarios + tests.
+- [x] `SocialFeedCard` actualizado con barra de reacciones/comentarios accesible e integrado en `SocialPage` + tests.
+- [x] Suite completa (`npx tsc --noEmit`, `npm run lint`, `npm run test`, `npm run build`) en verde sin errores ni advertencias.
 
 ---
 

@@ -30,7 +30,7 @@
     - Conectar `useFeedInteractions(feedEvents)` en `src/pages/SocialPage.tsx` (+ `SocialPage.test.tsx`) pasando interacciones, `currentUserId` y callbacks a cada `SocialFeedCard`.
   - Hecho cuando: `SocialFeedCard.test.tsx` y `SocialPage.test.tsx` pasan al 100%, validando accesibilidad (`aria-pressed`, `aria-expanded`), colapso inicial, alta/borrado directo de comentarios y límite de 280 caracteres.
 
-- [ ] **T5. Puerta de calidad, verificación visual en Chrome DevTools MCP y cierre documental.** RNF-02, RNF-03, RNF-04, RNF-05
+- [x] **T5. Puerta de calidad, verificación visual en Chrome DevTools MCP y cierre documental.** RNF-02, RNF-03, RNF-04, RNF-05
   - **Alcance:**
     - Ejecutar `npx tsc --noEmit` (0 errores, 0 `any`), `npm run lint` (0 errores ni warnings), `npm run test` (100% en verde) y `npm run build` (compilación limpia).
     - Levantar `npm run dev` y verificar en Chrome DevTools MCP la ruta `/social` en escritorio y móvil (`375x667`), en tema claro y oscuro, con 0 errores en consola y sin desbordamientos horizontales.
