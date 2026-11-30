@@ -14,7 +14,7 @@
     - Añadir `grant select, insert, update, delete on public.friendships to authenticated;` y políticas RLS estrictas (`SELECT`, `INSERT`, `UPDATE`, `DELETE`).
   - Hecho cuando: `npx tsc --noEmit` compile sin errores y con cero `any`.
 
-- [ ] **T2. Lógica pura de amistades (`friendships.ts`) y constructor del feed (`feed.ts`) con tests unitarios.** RF-02.2, RF-02.3, RF-02.4, RF-04.3, RF-04.5, RNF-02, RNF-03
+- [x] **T2. Lógica pura de amistades (`friendships.ts`) y constructor del feed (`feed.ts`) con tests unitarios.** RF-02.2, RF-02.3, RF-02.4, RF-04.3, RF-04.5, RNF-02, RNF-03
   - Crear `src/features/social/core/friendships.ts`:
     - Implementar mappers puros `mapFriendshipRowToFriendship(row)` y `mapFriendshipToRow(friendship)`.
     - Implementar `getRelationshipStatus(friendships, currentUserId, targetUserId)` y selectores puros `getAcceptedFriendIds`, `getPendingReceivedRequests` y `getPendingSentRequests`.
