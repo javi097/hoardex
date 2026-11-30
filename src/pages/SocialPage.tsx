@@ -18,6 +18,7 @@ import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { useAuth } from '@/features/sync/hooks/useAuth';
 import { useFriendships } from '@/features/social/hooks/useFriendships';
 import { useSocialFeed } from '@/features/social/hooks/useSocialFeed';
+import { useFeedInteractions } from '@/features/social/hooks/useFeedInteractions';
 import { UserSearchPanel } from '@/features/social/components/UserSearchPanel';
 import { FriendsManagementPanel } from '@/features/social/components/FriendsManagementPanel';
 import { SocialFeedCard } from '@/features/social/components/SocialFeedCard';
@@ -48,6 +49,15 @@ export function SocialPage() {
   const [activeTab, setActiveTab] = useState<SocialTab>('feed');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
+  const canUseSocial = Boolean(user && isSupabaseConfigured);
+  const {
+    interactionsByEvent,
+    pendingLikeIds,
+    toggleLike,
+    addComment,
+    deleteComment,
+  } = useFeedInteractions(canUseSocial ? feedEvents : []);
+
   const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const idx = TABS.findIndex((t) => t.key === activeTab);
     if (e.key === 'ArrowRight') {
@@ -58,8 +68,6 @@ export function SocialPage() {
       setActiveTab(TABS[(idx - 1 + TABS.length) % TABS.length].key);
     }
   };
-
-  const canUseSocial = Boolean(user && isSupabaseConfigured);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -285,7 +293,18 @@ export function SocialPage() {
                 {!isLoadingFeed && !feedError && feedEvents.length > 0 && (
                   <div className="space-y-4" aria-label="Feed de actividad social">
                     {feedEvents.map((event) => (
-                      <SocialFeedCard key={event.id} event={event} />
+                      <SocialFeedCard
+                        key={event.id}
+                        event={event}
+                        interactions={interactionsByEvent[event.id]}
+                        currentUserId={user?.id ?? null}
+                        isLikePending={pendingLikeIds.has(event.id)}
+                        onToggleLike={(eventId, targetOwnerId) => {
+                          void toggleLike(eventId, targetOwnerId);
+                        }}
+                        onAddComment={addComment}
+                        onDeleteComment={deleteComment}
+                      />
                     ))}
                   </div>
                 )}

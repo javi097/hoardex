@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { SocialPage } from './SocialPage';
 import type { User } from '@supabase/supabase-js';
 import type {
+  FeedEventInteractions,
   Friendship,
   SocialFeedEvent,
 } from '@/interfaces/social.interface';
@@ -16,6 +17,10 @@ let mockFeedError: string | null = null;
 const mockRefreshFeed = vi.fn();
 let mockAcceptedIds: string[] = [];
 let mockPendingReceived: Friendship[] = [];
+let mockInteractionsByEvent: Record<string, FeedEventInteractions> = {};
+const mockToggleLike = vi.fn();
+const mockAddComment = vi.fn().mockResolvedValue(true);
+const mockDeleteComment = vi.fn().mockResolvedValue(true);
 
 vi.mock('@/features/sync/hooks/useAuth', () => ({
   useAuth: () => ({
@@ -59,6 +64,18 @@ vi.mock('@/features/social/hooks/useSocialFeed', () => ({
     isLoading: mockIsLoadingFeed,
     error: mockFeedError,
     refreshFeed: mockRefreshFeed,
+  }),
+}));
+
+vi.mock('@/features/social/hooks/useFeedInteractions', () => ({
+  useFeedInteractions: () => ({
+    interactionsByEvent: mockInteractionsByEvent,
+    isLoading: false,
+    pendingLikeIds: new Set<string>(),
+    toggleLike: mockToggleLike,
+    addComment: mockAddComment,
+    deleteComment: mockDeleteComment,
+    refreshInteractions: vi.fn(),
   }),
 }));
 
@@ -116,6 +133,7 @@ describe('SocialPage', () => {
     mockFeedError = null;
     mockAcceptedIds = [];
     mockPendingReceived = [];
+    mockInteractionsByEvent = {};
   });
 
   it('renders friendly guest invitation and opens AuthDialog on login click', () => {
@@ -143,16 +161,56 @@ describe('SocialPage', () => {
     ).toBeDefined();
   });
 
-  it('renders feed events and refreshes feed when authenticated', () => {
+  it('renders feed events, passes social interactions and refreshes feed when authenticated', async () => {
     mockUser = sampleUser;
     mockAcceptedIds = ['friend-1'];
     mockFeedEvents = [sampleEvent];
+    mockInteractionsByEvent = {
+      'item_completed:itm-1': {
+        likeCount: 2,
+        likedByMe: false,
+        comments: [
+          {
+            id: 'c-1',
+            targetEventId: 'item_completed:itm-1',
+            targetOwnerId: 'friend-1',
+            userId: 'user-me',
+            content: '¡Brutal juego!',
+            createdAt: '2026-06-05T15:00:00Z',
+            author: {
+              id: 'user-me',
+              username: 'javi',
+              displayName: 'Javi',
+              avatarUrl: null,
+              bio: null,
+            },
+          },
+        ],
+      },
+    };
 
     renderSocialPage();
 
     expect(screen.getByText('Comunidad y Amigos')).toBeDefined();
     expect(screen.getByText('Bloodborne')).toBeDefined();
     expect(screen.getByText('Alex Gamer')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /me gusta \(2\)/i }));
+    expect(mockToggleLike).toHaveBeenCalledWith(
+      'item_completed:itm-1',
+      'friend-1'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /comentar \(1\)/i }));
+    expect(screen.getByText('¡Brutal juego!')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar comentario' }));
+    await waitFor(() => {
+      expect(mockDeleteComment).toHaveBeenCalledWith(
+        'item_completed:itm-1',
+        'c-1'
+      );
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /actualizar/i }));
     expect(mockRefreshFeed).toHaveBeenCalled();

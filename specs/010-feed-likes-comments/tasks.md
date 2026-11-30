@@ -24,7 +24,7 @@
     - Crear `src/features/social/hooks/useFeedInteractions.ts` (+ `useFeedInteractions.test.ts`) con carga en lote de likes y comentarios por `target_event_id`, resolución de perfiles faltantes de comentaristas en `profiles`, `toggleLike` optimista con bloqueo anti-concurrencia por `eventId` y reversión + `toast.error` ante fallo remoto, `addComment` validado y `deleteComment` con `toast.success('Comentario eliminado')`.
   - Hecho cuando: `social.store.test.ts` y `useFeedInteractions.test.ts` pasan al 100% en Vitest y `npx tsc --noEmit` queda limpio.
 
-- [ ] **T4. Barra de reacciones, hilo colapsado y formulario de comentarios en `SocialFeedCard.tsx` + integración en `SocialPage.tsx` con tests.** RF-04.1, RF-04.2, RNF-04
+- [x] **T4. Barra de reacciones, hilo colapsado y formulario de comentarios en `SocialFeedCard.tsx` + integración en `SocialPage.tsx` con tests.** RF-04.1, RF-04.2, RNF-04
   - **Alcance:**
     - Actualizar `src/features/social/components/SocialFeedCard.tsx` (+ `SocialFeedCard.test.tsx`) con barra inferior accesible: botón *"Me gusta"* (`Heart`, `aria-pressed`, contador si `> 0`) y botón *"Comentar"* (`MessageCircle`, `aria-expanded`, contador si `> 0`), hilo colapsado por defecto con listado cronológico (`<UserAvatar size="sm" />`, enlace `@username`, fecha legible, botón de eliminar directo solo si `comment.userId === currentUserId`) y formulario compacto con contador `0/280`, envío con `Enter` (sin `Shift`) o botón *"Publicar"*.
     - Conectar `useFeedInteractions(feedEvents)` en `src/pages/SocialPage.tsx` (+ `SocialPage.test.tsx`) pasando interacciones, `currentUserId` y callbacks a cada `SocialFeedCard`.

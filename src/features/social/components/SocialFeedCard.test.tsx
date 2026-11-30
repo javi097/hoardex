@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { SocialFeedCard } from './SocialFeedCard';
-import type { SocialFeedEvent } from '@/interfaces/social.interface';
+import type {
+  FeedEventInteractions,
+  SocialFeedEvent,
+} from '@/interfaces/social.interface';
 
 function renderWithRouter(ui: React.ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -102,5 +105,144 @@ describe('SocialFeedCard', () => {
     expect(
       screen.getByText('Añade tu primer ítem a cualquier colección.')
     ).toBeDefined();
+  });
+
+  it('renders accessible like/comment buttons with counts only when > 0 and triggers onToggleLike', () => {
+    const onToggleLike = vi.fn();
+    const event: SocialFeedEvent = {
+      id: 'item:itm-10',
+      type: 'item_added',
+      timestamp: '2026-06-05T14:00:00Z',
+      author,
+      item: { id: 'itm-10', title: 'Elden Ring' },
+    };
+
+    const interactions: FeedEventInteractions = {
+      likeCount: 3,
+      likedByMe: true,
+      comments: [],
+    };
+
+    renderWithRouter(
+      <SocialFeedCard
+        event={event}
+        interactions={interactions}
+        currentUserId="usr-me"
+        onToggleLike={onToggleLike}
+      />
+    );
+
+    const likeBtn = screen.getByRole('button', { name: /quitar me gusta/i });
+    expect(likeBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('3')).toBeDefined();
+
+    const commentBtn = screen.getByRole('button', { name: /comentar/i });
+    expect(commentBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: /comentarios/i })).toBeNull();
+
+    fireEvent.click(likeBtn);
+    expect(onToggleLike).toHaveBeenCalledWith('item:itm-10', 'usr-alex');
+  });
+
+  it('keeps comments collapsed by default, toggles thread, submits with Enter or Publish and deletes own comments directly', async () => {
+    const onAddComment = vi.fn().mockResolvedValue(true);
+    const onDeleteComment = vi.fn().mockResolvedValue(true);
+
+    const event: SocialFeedEvent = {
+      id: 'item:itm-20',
+      type: 'item_completed',
+      timestamp: '2026-06-05T14:00:00Z',
+      author,
+      item: { id: 'itm-20', title: 'Celeste' },
+    };
+
+    const interactions: FeedEventInteractions = {
+      likeCount: 0,
+      likedByMe: false,
+      comments: [
+        {
+          id: 'c-other',
+          targetEventId: 'item:itm-20',
+          targetOwnerId: 'usr-alex',
+          userId: 'usr-alex',
+          content: '¡Menuda joya!',
+          createdAt: '2026-06-05T15:00:00Z',
+          author,
+        },
+        {
+          id: 'c-mine',
+          targetEventId: 'item:itm-20',
+          targetOwnerId: 'usr-alex',
+          userId: 'usr-me',
+          content: 'De mis favoritos',
+          createdAt: '2026-06-05T16:00:00Z',
+          author: {
+            id: 'usr-me',
+            username: 'javi',
+            displayName: 'Javi',
+            avatarUrl: null,
+            bio: null,
+          },
+        },
+      ],
+    };
+
+    renderWithRouter(
+      <SocialFeedCard
+        event={event}
+        interactions={interactions}
+        currentUserId="usr-me"
+        onAddComment={onAddComment}
+        onDeleteComment={onDeleteComment}
+      />
+    );
+
+    const commentBtn = screen.getByRole('button', { name: /comentar \(2\)/i });
+    expect(commentBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('¡Menuda joya!')).toBeNull();
+
+    // Desplegar comentarios
+    fireEvent.click(commentBtn);
+    expect(commentBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('¡Menuda joya!')).toBeDefined();
+    expect(screen.getByText('De mis favoritos')).toBeDefined();
+    expect(screen.getByRole('link', { name: '@javi' }).getAttribute('href')).toBe(
+      '/u/javi'
+    );
+
+    // Solo el comentario propio muestra el botón de eliminar
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Eliminar comentario',
+    });
+    expect(deleteButtons).toHaveLength(1);
+    fireEvent.click(deleteButtons[0]);
+    expect(onDeleteComment).toHaveBeenCalledWith('item:itm-20', 'c-mine');
+
+    // Validación de formulario vacío y > 280 chars
+    const input = screen.getByLabelText('Escribe un comentario');
+    const submitBtn = screen.getByRole('button', { name: 'Publicar' });
+    expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('0/280')).toBeDefined();
+
+    fireEvent.change(input, { target: { value: 'a'.repeat(281) } });
+    expect(screen.getByText('281/280')).toBeDefined();
+    expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+
+    // Envío válido con Enter (sin Shift)
+    fireEvent.change(input, { target: { value: '  Gran reseña  ' } });
+    expect(screen.getByText('11/280')).toBeDefined();
+    expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: false });
+    await waitFor(() => {
+      expect(onAddComment).toHaveBeenCalledWith(
+        'item:itm-20',
+        'usr-alex',
+        'Gran reseña'
+      );
+    });
+    await waitFor(() => {
+      expect((input as HTMLTextAreaElement).value).toBe('');
+    });
   });
 });
