@@ -134,12 +134,12 @@ describe('AuthDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('renders OAuth buttons when isSupabaseConfigured is true', () => {
+  it('renders OAuth buttons for Google and GitHub when isSupabaseConfigured is true', () => {
     render(<AuthDialog open={true} onOpenChange={onOpenChange} />);
 
     expect(screen.getByRole('button', { name: /Continuar con Google/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Continuar con Apple/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Continuar con GitHub/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Continuar con Apple/i })).toBeNull();
   });
 
   it('calls signInWithOAuth with correct provider when clicked', async () => {
@@ -148,9 +148,6 @@ describe('AuthDialog', () => {
 
     await user.click(screen.getByRole('button', { name: /Continuar con Google/i }));
     expect(mockSignInWithOAuth).toHaveBeenCalledWith('google');
-
-    await user.click(screen.getByRole('button', { name: /Continuar con Apple/i }));
-    expect(mockSignInWithOAuth).toHaveBeenCalledWith('apple');
 
     await user.click(screen.getByRole('button', { name: /Continuar con GitHub/i }));
     expect(mockSignInWithOAuth).toHaveBeenCalledWith('github');
