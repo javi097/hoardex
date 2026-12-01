@@ -289,6 +289,10 @@ export function AddItemSheet({
         return 'Busca videojuegos por título en la base de datos de RAWG.';
       case 'openLibrary':
         return 'Busca libros por título o autor en Open Library.';
+      case 'tmdb':
+        return 'Busca películas y series por título en TMDB o TVMaze.';
+      case 'musicbrainz':
+        return 'Busca álbumes y artistas en MusicBrainz y Cover Art Archive.';
       case 'bgg':
         return 'Busca juegos de mesa por título en BoardGameGeek.';
       default:

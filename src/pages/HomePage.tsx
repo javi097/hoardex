@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { Plus, Sparkles } from 'lucide-react';
+import { Info, Plus, Sparkles } from 'lucide-react';
 import { Header } from '@/components/custom/Header';
 import { EmptyState } from '@/components/custom/EmptyState';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/sync/hooks/useAuth';
+import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { CollectionCard } from '@/features/collections/components/CollectionCard';
 import { NewCollectionSheet } from '@/features/collections/components/NewCollectionSheet';
 
 export function HomePage() {
+  const { user } = useAuth();
   const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   const collections = useCollectionsStore((state) => state.collections);
   const items = useItemsStore((state) => state.items);
@@ -39,6 +43,35 @@ export function HomePage() {
             <span>Nueva colección</span>
           </Button>
         </div>
+
+        {/* Banner informativo de modo invitado (!user) */}
+        {!user && (
+          <aside
+            role="status"
+            aria-label="Aviso de modo invitado"
+            className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-foreground"
+          >
+            <div className="flex items-start sm:items-center gap-2.5">
+              <Info
+                className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0"
+                aria-hidden="true"
+              />
+              <p className="leading-snug text-foreground/90">
+                Estás en modo invitado: las colecciones e ítems que crees aquí
+                no se guardarán al cerrar o recargar la página.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAuthOpen(true)}
+              className="self-start sm:self-auto shrink-0 border-amber-500/40 bg-background/80 hover:bg-background text-xs font-medium"
+            >
+              Iniciar sesión o registrarse
+            </Button>
+          </aside>
+        )}
 
         {/* Cuadrícula o estado vacío */}
         <div className="mt-8">
@@ -82,6 +115,9 @@ export function HomePage() {
         open={isNewSheetOpen}
         onOpenChange={setIsNewSheetOpen}
       />
+
+      {/* Diálogo de autenticación */}
+      <AuthDialog open={isAuthOpen} onOpenChange={setIsAuthOpen} />
     </div>
   );
 }

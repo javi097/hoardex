@@ -137,6 +137,8 @@ export function CollectionForm({
               <SelectItem value="manual">Manual (sin proveedor externo)</SelectItem>
               <SelectItem value="rawg">RAWG (Videojuegos)</SelectItem>
               <SelectItem value="openLibrary">Open Library (Libros)</SelectItem>
+              <SelectItem value="tmdb">TMDB / TVMaze (Películas y Series)</SelectItem>
+              <SelectItem value="musicbrainz">MusicBrainz (Discos)</SelectItem>
               <SelectItem value="bgg">BoardGameGeek (Juegos de mesa)</SelectItem>
             </SelectContent>
           </Select>

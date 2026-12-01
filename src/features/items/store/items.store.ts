@@ -7,6 +7,7 @@ import {
   type UpdateItemDetailsPatch,
 } from '@/features/items/core/sorting';
 import { useSyncStore } from '@/features/sync/store/sync.store';
+import { createAuthAwareStorage } from '@/lib/authAwareStorage';
 
 export interface ItemsState {
   items: Item[];
@@ -96,6 +97,7 @@ export const useItemsStore = create<ItemsState>()(
     }),
     {
       name: 'hoardex-items',
+      storage: createAuthAwareStorage<{ items: Item[] }>(),
       partialize: (state) => ({ items: state.items }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<ItemsState> | undefined;

@@ -4,8 +4,10 @@ import { bggProvider } from './bgg';
 import { getSearchProvider } from './index';
 import { manualProvider } from './manual';
 import { mockProvider } from './mock';
+import { musicbrainzProvider } from './musicbrainz';
 import { openLibraryProvider } from './openLibrary';
 import { rawgProvider } from './rawg';
+import { tmdbProvider } from './tmdb';
 
 describe('getSearchProvider', () => {
   it('resolves rawgProvider for type "rawg"', () => {
@@ -21,6 +23,16 @@ describe('getSearchProvider', () => {
   it('resolves bggProvider for type "bgg"', () => {
     const provider = getSearchProvider('bgg');
     expect(provider).toBe(bggProvider);
+  });
+
+  it('resolves tmdbProvider for type "tmdb"', () => {
+    const provider = getSearchProvider('tmdb');
+    expect(provider).toBe(tmdbProvider);
+  });
+
+  it('resolves musicbrainzProvider for type "musicbrainz"', () => {
+    const provider = getSearchProvider('musicbrainz');
+    expect(provider).toBe(musicbrainzProvider);
   });
 
   it('resolves manualProvider for type "manual" and returns empty array on search', async () => {

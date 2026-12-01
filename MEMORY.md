@@ -1,21 +1,20 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth, `/u/:username`, cuentas privadas estilo Instagram, Storage `avatars`, `syncRuntime`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed` max 30 eventos, `/social`).
-- **Etapa 3 en progreso — Spec 010 + Notificaciones Sociales + Aislamiento Multi-Cuenta:**
-  - **Spec 010 (`010-feed-likes-comments`) implementada:** Tablas `feed_likes` y `feed_comments` con RLS estricta, núcleo puro `interactions.ts`, `useFeedInteractions`, barra accesible e hilo colapsado en `SocialFeedCard`.
-  - **Feed propio + amigos:** `useSocialFeed` incluye `user.id` junto a `acceptedFriendIds` para ver y responder publicaciones propias en `/social`, con soporte de deep-link `/social?event=...` (apertura automática del hilo y scroll).
-  - **Centro de Notificaciones Sociales (`NotificationsMenu` en `Header`):** Combina solicitudes pendientes, likes y comentarios recibidos (`buildSocialNotifications`, max 25, `hoardex-notifications-last-seen:${userId}`), marcado automático al abrir y enlace **"Ver hilo"** a `/social?event=...` en comentarios.
-  - **Aislamiento multi-cuenta y menú limpio:** `useSyncEngine` usa `hoardex-last-synced-user-id` y filtra `.eq('user_id', user.id)`; `AccountMenu` simplificado sin chrome técnico y limpia datos locales al cerrar sesión.
-- **Métricas globales:** 72 suites, 461 tests pasando (100% verde), 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio en `dist/`.
+- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth Google/GitHub, `/u/:username`, cuentas privadas estilo Instagram, Storage `avatars`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed`, `/social`).
+- **Etapa 3 + Modo Invitado + Proveedores completos:**
+  - **Spec 010 + Notificaciones:** `feed_likes`, `feed_comments`, `useFeedInteractions`, `SocialFeedCard` con hilo colapsable, `useSocialFeed` (propio + amigos), `NotificationsMenu` con deep-link `/social?event=...` y cierre al clic fuera.
+  - **Modo invitado sin persistencia (`authAwareStateStorage`):** Los stores de catálogo y gamificación solo leen/escriben en `localStorage` cuando hay usuario o `hoardex-last-synced-user-id`; en `HomePage` se muestra el banner informativo con acceso a `AuthDialog`.
+  - **Plantillas y proveedores:** Sustituida `"Figuras"` por `"Películas y Series"` (`tmdbProvider` con fallback automático a TVMaze); añadidos `musicbrainzProvider` (MusicBrainz + Cover Art Archive) y `bggProvider` (`search` + `thing?id=...` con fallback seguro).
+- **Métricas globales:** 76 suites y tests al 100%, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio en `dist/`.
 
 ## Decisiones de arquitectura (y su porqué)
-- **Notificaciones derivadas sin tabla adicional:** Se construyen combinando `friendships` del store con consultas acotadas (`limit(20)`) de `feed_likes` y `feed_comments` donde `target_owner_id = user.id`.
-- **Navegación directa al hilo en lugar de respuestas dentro del popover:** Mantiene `NotificationsMenu` compacto y reutiliza el hilo completo de `SocialFeedCard` vía `/social?event=...`.
+- **`StateStorage` condicional para invitado:** Evita contaminar `localStorage` en pruebas efímeras y habilita persistencia + sync al iniciar sesión.
+- **Fallback automático en TMDB y BGG:** Garantiza búsquedas funcionales incluso sin `VITE_TMDB_API_KEY` (TVMaze) o ante bloqueos CORS en `thing?id=...`.
 - **Coordinación singleton en hooks globales:** `useSyncEngine` y `useFriendships` usan control en módulo (`syncRuntime` / `socialRuntime`).
 
 ## Errores a evitar
 - **No llamar a `clearProfile()` si `!isSupabaseConfigured`:** Solo limpiar el store de perfil cuando `!user`.
 - **Evitar `asChild` en `@base-ui/react`:** Envolver `<Button>` en `<Link>` o estilizar enlaces directamente.
-- **Cuidar ancho en móvil (`375px`):** Compactar botones del `Header` (`w-8 sm:w-auto`) y usar popover `fixed inset-x-3` en móvil para evitar desbordamiento horizontal.
+- **Cuidar ancho en móvil (`375px`):** Compactar botones del `Header` (`w-8 sm:w-auto`) y usar popover `fixed inset-x-3` en móvil.
 - **Encadenar en PowerShell Windows:** Usar `;` en lugar de `&&`.

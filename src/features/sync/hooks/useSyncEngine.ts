@@ -20,6 +20,9 @@ import type {
   PersistedGamificationData,
   SyncStatus,
 } from '@/interfaces/sync.interface';
+import { LAST_SYNCED_USER_STORAGE_KEY } from '@/lib/authAwareStorage';
+
+export { LAST_SYNCED_USER_STORAGE_KEY };
 
 export interface UseSyncEngineReturn {
   syncNow: () => Promise<void>;
@@ -27,8 +30,6 @@ export interface UseSyncEngineReturn {
   syncError: string | null;
   lastSyncedAt: string | null;
 }
-
-export const LAST_SYNCED_USER_STORAGE_KEY = 'hoardex-last-synced-user-id';
 
 function getLastSyncedUserId(): string | null {
   try {
@@ -65,6 +66,9 @@ export function clearLocalUserData(): void {
     useItemsStore.getState().hydrateItems([]);
     useGamificationStore.getState().resetGamification();
     useSyncStore.getState().clearPendingDeletions();
+    useCollectionsStore.persist.clearStorage();
+    useItemsStore.persist.clearStorage();
+    useGamificationStore.persist.clearStorage();
   } finally {
     if (syncRuntime.hydratingTimer) {
       clearTimeout(syncRuntime.hydratingTimer);

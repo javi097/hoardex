@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { Collection } from '@/interfaces/collection.interface';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useSyncStore } from '@/features/sync/store/sync.store';
+import { createAuthAwareStorage } from '@/lib/authAwareStorage';
 
 export interface CollectionsState {
   collections: Collection[];
@@ -49,6 +50,7 @@ export const useCollectionsStore = create<CollectionsState>()(
     }),
     {
       name: 'hoardex-collections',
+      storage: createAuthAwareStorage<{ collections: Collection[] }>(),
       partialize: (state) => ({ collections: state.collections }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<CollectionsState> | undefined;

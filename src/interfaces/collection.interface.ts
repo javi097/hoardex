@@ -5,7 +5,13 @@ export interface CollectionStatus {
   order: number;
 }
 
-export type ProviderType = 'manual' | 'rawg' | 'openLibrary' | 'bgg';
+export type ProviderType =
+  | 'manual'
+  | 'rawg'
+  | 'openLibrary'
+  | 'bgg'
+  | 'tmdb'
+  | 'musicbrainz';
 
 export interface Collection {
   id: string;

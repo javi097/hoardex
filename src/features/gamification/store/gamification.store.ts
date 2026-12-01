@@ -12,6 +12,7 @@ import type { PersistedGamificationData } from '@/interfaces/sync.interface';
 import { calculateLevelProgress, XP_RULES } from '../core/levels';
 import { calculateStreak } from '../core/streaks';
 import { evaluateAchievements } from '../core/achievements';
+import { createAuthAwareStorage } from '@/lib/authAwareStorage';
 
 export interface UserActionParams {
   action: XpActionType;
@@ -529,6 +530,7 @@ export const useGamificationStore = create<GamificationState>()(
     }),
     {
       name: 'hoardex-gamification',
+      storage: createAuthAwareStorage<PersistedGamificationData>(),
       partialize: (state) => ({
         totalXp: state.totalXp,
         streak: state.streak,

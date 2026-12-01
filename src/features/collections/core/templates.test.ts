@@ -141,7 +141,7 @@ describe('templates core logic', () => {
         'videogames',
         'books',
         'boardgames',
-        'figures',
+        'movies',
         'music',
         'custom',
       ];
@@ -154,9 +154,14 @@ describe('templates core logic', () => {
         expect(template.description).toBeTruthy();
         expect(template.icon).toBeTruthy();
         expect(template.accentColor).toMatch(/^#[0-9a-fA-F]{6}$/);
-        expect(['manual', 'rawg', 'openLibrary', 'bgg']).toContain(
-          template.provider
-        );
+        expect([
+          'manual',
+          'rawg',
+          'openLibrary',
+          'bgg',
+          'tmdb',
+          'musicbrainz',
+        ]).toContain(template.provider);
         expect(template.defaultStatuses.length).toBeGreaterThanOrEqual(1);
 
         template.defaultStatuses.forEach((status, idx) => {
@@ -166,6 +171,21 @@ describe('templates core logic', () => {
           expect(status.order).toBe(idx);
         });
       });
+
+      const moviesTemplate = COLLECTION_TEMPLATES.find((t) => t.id === 'movies');
+      expect(moviesTemplate).toBeDefined();
+      expect(moviesTemplate?.name).toBe('Películas y Series');
+      expect(moviesTemplate?.icon).toBe('Film');
+      expect(moviesTemplate?.provider).toBe('tmdb');
+      expect(moviesTemplate?.defaultStatuses.map((s) => s.label)).toEqual([
+        'Pendiente',
+        'Viendo',
+        'Vista',
+        'Abandonada',
+      ]);
+
+      const musicTemplate = COLLECTION_TEMPLATES.find((t) => t.id === 'music');
+      expect(musicTemplate?.provider).toBe('musicbrainz');
     });
   });
 });
