@@ -1,0 +1,293 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { Bell, Heart, MessageCircle, RefreshCw, UserPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { useAuth } from '@/features/sync/hooks/useAuth';
+import { useSocialNotifications } from '../hooks/useSocialNotifications';
+import { cn } from '@/lib/utils';
+import type { SocialNotification } from '@/interfaces/social.interface';
+
+export interface Props {
+  className?: string;
+}
+
+function formatRelativeDate(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSeconds < 60) return 'ahora';
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `hace ${diffMinutes} min`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `hace ${diffHours} h`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays <= 7) return `hace ${diffDays} d`;
+
+  return new Date(ms).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+function NotificationTypeBadge({ type }: { type: SocialNotification['type'] }) {
+  if (type === 'friend_request') {
+    return (
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-primary shrink-0">
+        <UserPlus className="h-3 w-3" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (type === 'feed_like') {
+    return (
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-500/15 text-rose-500 shrink-0">
+        <Heart className="h-3 w-3 fill-rose-500" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 shrink-0">
+      <MessageCircle className="h-3 w-3" aria-hidden="true" />
+    </span>
+  );
+}
+
+/**
+ * Centro de Notificaciones Sociales en la cabecera con badge de no leídas,
+ * marcado automático al abrir y enlace directo al hilo en /social?event=...
+ */
+export function NotificationsMenu({ className }: Props) {
+  const { user, isSupabaseConfigured } = useAuth();
+  const {
+    notifications,
+    unreadCount,
+    isLoading,
+    markAllAsRead,
+    refreshNotifications,
+  } = useSocialNotifications();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  if (!user || !isSupabaseConfigured) {
+    return null;
+  }
+
+  const handleToggleMenu = () => {
+    const nextOpen = !isOpen;
+    setIsOpen(nextOpen);
+    if (nextOpen) {
+      markAllAsRead();
+    }
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn('relative inline-block shrink-0', className)}
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleToggleMenu}
+        aria-expanded={isOpen}
+        aria-label={
+          unreadCount > 0
+            ? `Notificaciones (${unreadCount} sin leer)`
+            : 'Notificaciones'
+        }
+        className="relative inline-flex items-center justify-center rounded-full border border-border/80 bg-background/80 w-8 h-8 px-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+      >
+        <Bell className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        {unreadCount > 0 && (
+          <span
+            data-testid="notifications-unread-badge"
+            className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white leading-none shadow-xs"
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </Button>
+
+      {isOpen && (
+        <section
+          aria-label="Notificaciones sociales"
+          className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[75vh] overflow-y-auto rounded-2xl border border-border/80 bg-popover/95 p-3 shadow-xl backdrop-blur-md z-50 text-foreground animate-in fade-in-0 zoom-in-95"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border/60">
+            <h2 className="font-heading text-sm font-bold text-foreground">
+              Notificaciones
+            </h2>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Actualizar notificaciones"
+                disabled={isLoading}
+                onClick={() => void refreshNotifications()}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
+                  aria-hidden="true"
+                />
+              </button>
+              <Link
+                to="/social"
+                onClick={() => setIsOpen(false)}
+                className="rounded-lg px-2 py-1 text-2xs font-medium text-primary hover:bg-muted transition-colors"
+              >
+                Ir a Social
+              </Link>
+            </div>
+          </div>
+
+          {notifications.length === 0 ? (
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              No tienes notificaciones todavía.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {notifications.map((notification) => {
+                const profileUrl = `/u/${notification.actor.username}`;
+                const relativeDate = formatRelativeDate(notification.createdAt);
+                const targetEventId = notification.targetEventId;
+
+                return (
+                  <li
+                    key={notification.id}
+                    className="rounded-xl border border-border/50 bg-muted/25 p-2.5"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <Link
+                        to={profileUrl}
+                        onClick={() => setIsOpen(false)}
+                        aria-label={`Ver perfil de ${notification.actor.displayName}`}
+                        className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <UserAvatar
+                          avatarUrl={notification.actor.avatarUrl}
+                          displayName={notification.actor.displayName}
+                          username={notification.actor.username}
+                          size="sm"
+                        />
+                      </Link>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-xs leading-snug text-foreground/95 break-words">
+                          {notification.type === 'friend_request' && (
+                            <>
+                              <Link
+                                to={profileUrl}
+                                onClick={() => setIsOpen(false)}
+                                className="font-semibold hover:underline"
+                              >
+                                {notification.actor.displayName}
+                              </Link>{' '}
+                              te ha enviado una solicitud de amistad
+                            </>
+                          )}
+                          {notification.type === 'feed_like' && (
+                            <>
+                              A{' '}
+                              <Link
+                                to={profileUrl}
+                                onClick={() => setIsOpen(false)}
+                                className="font-semibold hover:underline"
+                              >
+                                {notification.actor.displayName}
+                              </Link>{' '}
+                              le ha gustado tu actividad
+                              {notification.targetLabel
+                                ? ` en ${notification.targetLabel}`
+                                : ''}
+                            </>
+                          )}
+                          {notification.type === 'feed_comment' && (
+                            <>
+                              <Link
+                                to={profileUrl}
+                                onClick={() => setIsOpen(false)}
+                                className="font-semibold hover:underline"
+                              >
+                                {notification.actor.displayName}
+                              </Link>{' '}
+                              comentó
+                              {notification.targetLabel
+                                ? ` en ${notification.targetLabel}`
+                                : ''}
+                              : &laquo;{notification.commentPreview}&raquo;
+                            </>
+                          )}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-2xs text-muted-foreground">
+                            {relativeDate}
+                          </span>
+
+                          {notification.type === 'friend_request' && (
+                            <Link
+                              to="/social"
+                              onClick={() => setIsOpen(false)}
+                              className="text-2xs font-medium text-primary hover:underline"
+                            >
+                              Ver solicitudes
+                            </Link>
+                          )}
+
+                          {notification.type === 'feed_comment' &&
+                            targetEventId && (
+                              <Link
+                                to={`/social?event=${encodeURIComponent(targetEventId)}`}
+                                onClick={() => setIsOpen(false)}
+                                className="text-2xs font-medium text-primary hover:underline"
+                              >
+                                Ver hilo
+                              </Link>
+                            )}
+                        </div>
+                      </div>
+
+                      <NotificationTypeBadge type={notification.type} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

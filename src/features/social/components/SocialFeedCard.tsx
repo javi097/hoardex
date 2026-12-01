@@ -45,6 +45,8 @@ export interface Props {
   interactions?: FeedEventInteractions;
   currentUserId?: string | null;
   isLikePending?: boolean;
+  defaultCommentsOpen?: boolean;
+  isHighlighted?: boolean;
   onToggleLike?: (eventId: string, targetOwnerId: string) => void;
   onAddComment?: (
     eventId: string,
@@ -136,12 +138,21 @@ export function SocialFeedCard({
   interactions,
   currentUserId = null,
   isLikePending = false,
+  defaultCommentsOpen = false,
+  isHighlighted = false,
   onToggleLike,
   onAddComment,
   onDeleteComment,
   className,
 }: Props) {
-  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [prevHighlighted, setPrevHighlighted] = useState(isHighlighted);
+  const [isCommentsOpen, setIsCommentsOpen] = useState(defaultCommentsOpen);
+
+  if (isHighlighted !== prevHighlighted) {
+    setPrevHighlighted(isHighlighted);
+    setIsCommentsOpen(isHighlighted);
+  }
+
   const [commentDraft, setCommentDraft] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
@@ -205,8 +216,10 @@ export function SocialFeedCard({
 
   return (
     <article
+      id={`event-${event.id}`}
       className={cn(
         'rounded-2xl border border-border/70 bg-card p-4 sm:p-5 shadow-2xs transition-all hover:border-border hover:shadow-sm',
+        isHighlighted && 'ring-2 ring-primary/60 border-primary/60 bg-primary/5',
         className
       )}
     >

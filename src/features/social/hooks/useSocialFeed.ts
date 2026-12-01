@@ -51,7 +51,11 @@ export function useSocialFeed(): UseSocialFeedReturn {
   const isLoading = useSocialStore((state) => state.isLoadingFeed);
 
   const acceptedFriendIds = getAcceptedFriendIds(friendships, user?.id ?? '');
-  const friendIdsKey = acceptedFriendIds.slice().sort().join(',');
+  const participantIdsKey = user
+    ? Array.from(new Set([user.id, ...acceptedFriendIds]))
+        .sort()
+        .join(',')
+    : '';
 
   const loadFeed = useCallback(async (friendIds: string[]) => {
     const store = useSocialStore.getState();
@@ -184,27 +188,30 @@ export function useSocialFeed(): UseSocialFeedReturn {
   }, []);
 
   useEffect(() => {
-    if (!user || !isSupabaseConfigured || !supabase || !friendIdsKey) {
+    if (!user || !isSupabaseConfigured || !supabase || !participantIdsKey) {
       useSocialStore.getState().setFeedEvents([]);
       return;
     }
 
-    const ids = friendIdsKey.split(',').filter(Boolean);
+    const ids = participantIdsKey.split(',').filter(Boolean);
     void loadFeed(ids);
-  }, [user, friendIdsKey, loadFeed]);
+  }, [user, participantIdsKey, loadFeed]);
 
   const refreshFeed = useCallback(async () => {
     const currentUser = useSyncStore.getState().user;
-    const currentFriendships = useSocialStore.getState().friendships;
-    const ids = getAcceptedFriendIds(
-      currentFriendships,
-      currentUser?.id ?? ''
-    );
-    if (!currentUser || ids.length === 0) {
+    if (!currentUser) {
       useSocialStore.getState().setFeedEvents([]);
       return;
     }
-    await loadFeed(ids);
+    const currentFriendships = useSocialStore.getState().friendships;
+    const friendIds = getAcceptedFriendIds(
+      currentFriendships,
+      currentUser.id
+    );
+    const participantIds = Array.from(
+      new Set([currentUser.id, ...friendIds])
+    );
+    await loadFeed(participantIds);
   }, [loadFeed]);
 
   return {

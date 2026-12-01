@@ -28,6 +28,54 @@ export interface UseSyncEngineReturn {
   lastSyncedAt: string | null;
 }
 
+export const LAST_SYNCED_USER_STORAGE_KEY = 'hoardex-last-synced-user-id';
+
+function getLastSyncedUserId(): string | null {
+  try {
+    return localStorage.getItem(LAST_SYNCED_USER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setLastSyncedUserId(userId: string): void {
+  try {
+    localStorage.setItem(LAST_SYNCED_USER_STORAGE_KEY, userId);
+  } catch {
+    // Ignorar errores de acceso a localStorage en entornos restringidos
+  }
+}
+
+export function clearLastSyncedUserId(): void {
+  try {
+    localStorage.removeItem(LAST_SYNCED_USER_STORAGE_KEY);
+  } catch {
+    // Ignorar errores de acceso a localStorage en entornos restringidos
+  }
+}
+
+/**
+ * Limpia los stores locales de catálogo y gamificación sin disparar
+ * el listener de sincronización automática.
+ */
+export function clearLocalUserData(): void {
+  syncRuntime.isHydrating = true;
+  try {
+    useCollectionsStore.getState().hydrateCollections([]);
+    useItemsStore.getState().hydrateItems([]);
+    useGamificationStore.getState().resetGamification();
+    useSyncStore.getState().clearPendingDeletions();
+  } finally {
+    if (syncRuntime.hydratingTimer) {
+      clearTimeout(syncRuntime.hydratingTimer);
+    }
+    syncRuntime.hydratingTimer = setTimeout(() => {
+      syncRuntime.isHydrating = false;
+      syncRuntime.hydratingTimer = null;
+    }, 100);
+  }
+}
+
 /**
  * Estado de coordinación compartido (singleton) para evitar bucles cuando
  * varios componentes montan useSyncEngine() simultáneamente (p. ej. App y AccountMenu).
@@ -99,8 +147,14 @@ async function executeSyncNow(): Promise<void> {
   let hadError = false;
 
   try {
+    // 0. Aislar datos locales si el usuario autenticado cambió respecto al último sincronizado
+    const lastSyncedUserId = getLastSyncedUserId();
+    if (lastSyncedUserId && lastSyncedUserId !== currentUser.id) {
+      clearLocalUserData();
+    }
+
     // 1. Procesar eliminaciones pendientes antes de descargar nada
-    const { collectionIds, itemIds } = store.pendingDeletionIds;
+    const { collectionIds, itemIds } = useSyncStore.getState().pendingDeletionIds;
 
     if (collectionIds.length > 0) {
       const { error: delColError } = await supabase
@@ -215,7 +269,8 @@ async function executeSyncNow(): Promise<void> {
       .upsert(gamRow);
     if (upsertGamError) throw upsertGamError;
 
-    // 8. Actualizar estado de sincronización con éxito
+    // 8. Actualizar estado de sincronización y registrar el último usuario sincronizado
+    setLastSyncedUserId(currentUser.id);
     const latestStore = useSyncStore.getState();
     latestStore.setLastSyncedAt(now);
     latestStore.setSyncError(null);

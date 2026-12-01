@@ -1,21 +1,21 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth, perfiles `/u/:username`, privacidad estilo Instagram, Storage `avatars`, `syncRuntime`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed` max 30 eventos, `/social`, badge en `Header`).
-- **Etapa 3 iniciada — Spec 010 (`010-feed-likes-comments`) implementada:**
-  - Tablas `public.feed_likes` (`UNIQUE (target_event_id, user_id)`) y `public.feed_comments` (`CHECK 1..280` chars) con `GRANT SELECT, INSERT, DELETE` y RLS estricta para dueño o amigos aceptados.
-  - Núcleo puro en `src/features/social/core/interactions.ts` (`validateCommentContent`, `groupFeedInteractions`, orden ascendente y fallback de autor), estado en `useSocialStore` y hook `useFeedInteractions` (carga en lote, `toggleLike` optimista con rollback + bloqueo anti-concurrencia, `addComment` y `deleteComment`).
-  - `SocialFeedCard` conectado en `SocialPage` con barra accesible (`aria-pressed`, `aria-expanded`), hilo colapsado por defecto, borrado directo con `toast.success('Comentario eliminado')` y formulario `0/280`.
-- **Métricas globales:** 69 suites, 450 tests pasando (100% verde), 0 errores `tsc`, 0 `any` o `as any`, 0 warnings lint, build limpio en `dist/`.
+- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth, `/u/:username`, cuentas privadas estilo Instagram, Storage `avatars`, `syncRuntime`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed` max 30 eventos, `/social`).
+- **Etapa 3 en progreso — Spec 010 + Notificaciones Sociales + Aislamiento Multi-Cuenta:**
+  - **Spec 010 (`010-feed-likes-comments`) implementada:** Tablas `feed_likes` y `feed_comments` con RLS estricta, núcleo puro `interactions.ts`, `useFeedInteractions`, barra accesible e hilo colapsado en `SocialFeedCard`.
+  - **Feed propio + amigos:** `useSocialFeed` incluye `user.id` junto a `acceptedFriendIds` para ver y responder publicaciones propias en `/social`, con soporte de deep-link `/social?event=...` (apertura automática del hilo y scroll).
+  - **Centro de Notificaciones Sociales (`NotificationsMenu` en `Header`):** Combina solicitudes pendientes, likes y comentarios recibidos (`buildSocialNotifications`, max 25, `hoardex-notifications-last-seen:${userId}`), marcado automático al abrir y enlace **"Ver hilo"** a `/social?event=...` en comentarios.
+  - **Aislamiento multi-cuenta y menú limpio:** `useSyncEngine` usa `hoardex-last-synced-user-id` y filtra `.eq('user_id', user.id)`; `AccountMenu` simplificado sin chrome técnico y limpia datos locales al cerrar sesión.
+- **Métricas globales:** 72 suites, 461 tests pasando (100% verde), 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio en `dist/`.
 
 ## Decisiones de arquitectura (y su porqué)
-- **Coordinación singleton en hooks globales:** `useSyncEngine` y `useFriendships` usan control en módulo (`syncRuntime` / `socialRuntime`) para evitar bucles o peticiones duplicadas.
-- **Privacidad en red del feed:** `useSocialFeed` consulta primero colecciones con `is_public = true` y filtra `items` por `.in('collection_id', publicCollectionIds)`.
-- **Vínculo polimórfico `target_event_id` + `target_owner_id`:** Desacopla likes/comentarios del esquema de catálogo y permite evaluar RLS de amistad directamente.
-- **Hilo colapsado por defecto y borrado ágil:** Mantiene compacto el feed estilo Letterboxd y agiliza la gestión de comentarios cortos.
+- **Notificaciones derivadas sin tabla adicional:** Se construyen combinando `friendships` del store con consultas acotadas (`limit(20)`) de `feed_likes` y `feed_comments` donde `target_owner_id = user.id`.
+- **Navegación directa al hilo en lugar de respuestas dentro del popover:** Mantiene `NotificationsMenu` compacto y reutiliza el hilo completo de `SocialFeedCard` vía `/social?event=...`.
+- **Coordinación singleton en hooks globales:** `useSyncEngine` y `useFriendships` usan control en módulo (`syncRuntime` / `socialRuntime`).
 
 ## Errores a evitar
 - **No llamar a `clearProfile()` si `!isSupabaseConfigured`:** Solo limpiar el store de perfil cuando `!user`.
 - **Evitar `asChild` en `@base-ui/react`:** Envolver `<Button>` en `<Link>` o estilizar enlaces directamente.
-- **Cuidar ancho en móvil (`375px`):** Compactar botones del `Header` (`w-8 sm:w-auto`) para evitar desbordamiento horizontal.
+- **Cuidar ancho en móvil (`375px`):** Compactar botones del `Header` (`w-8 sm:w-auto`) y usar popover `fixed inset-x-3` en móvil para evitar desbordamiento horizontal.
 - **Encadenar en PowerShell Windows:** Usar `;` en lugar de `&&`.

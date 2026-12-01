@@ -10,6 +10,7 @@ import { getPendingReceivedRequests } from '@/features/social/core/friendships';
 import { AccountMenu } from '@/features/sync/components/AccountMenu';
 import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
+import { NotificationsMenu } from '@/features/social/components/NotificationsMenu';
 
 export interface Props {
   className?: string;
@@ -75,6 +76,9 @@ export function Header({ className }: Props) {
               </span>
             )}
           </Link>
+
+          {/* Centro de Notificaciones Sociales (solo autenticado) */}
+          <NotificationsMenu />
 
           {/* Botón destacado Hoardex Wrapped */}
           <Button

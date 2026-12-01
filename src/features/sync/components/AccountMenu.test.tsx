@@ -4,14 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { AccountMenu } from './AccountMenu';
 import { useProfileStore } from '@/features/users/store/profile.store';
+import { useCollectionsStore } from '@/features/collections/store/collections.store';
+import { useItemsStore } from '@/features/items/store/items.store';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
+import { LAST_SYNCED_USER_STORAGE_KEY } from '@/features/sync/hooks/useSyncEngine';
 import type { User } from '@supabase/supabase-js';
 
-const mockSignOut = vi.fn();
-const mockSyncNow = vi.fn();
+const mockSignOut = vi.fn().mockResolvedValue(undefined);
 const mockNavigate = vi.fn();
 let mockUser: User | null = null;
-let mockSyncStatus = 'synced';
-let mockSyncError: string | null = null;
 
 vi.mock('react-router', async () => {
   const actual = await vi.importActual('react-router');
@@ -28,15 +29,6 @@ vi.mock('@/features/sync/hooks/useAuth', () => ({
     signIn: vi.fn(),
     signUp: vi.fn(),
     isSupabaseConfigured: true,
-  }),
-}));
-
-vi.mock('@/features/sync/hooks/useSyncEngine', () => ({
-  useSyncEngine: () => ({
-    syncNow: mockSyncNow,
-    syncStatus: mockSyncStatus,
-    syncError: mockSyncError,
-    lastSyncedAt: '2026-01-01T15:30:00Z',
   }),
 }));
 
@@ -60,9 +52,11 @@ describe('AccountMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUser = sampleUser;
-    mockSyncStatus = 'synced';
-    mockSyncError = null;
     useProfileStore.getState().clearProfile();
+    useCollectionsStore.setState({ collections: [] });
+    useItemsStore.setState({ items: [] });
+    useGamificationStore.getState().resetGamification();
+    localStorage.removeItem(LAST_SYNCED_USER_STORAGE_KEY);
   });
 
   it('renders nothing when user is null (guest mode)', () => {
@@ -75,7 +69,7 @@ describe('AccountMenu', () => {
     renderWithRouter(<AccountMenu />);
 
     const trigger = screen.getByRole('button', {
-      name: /Menú de cuenta y sincronización/i,
+      name: /Menú de cuenta/i,
     });
     expect(trigger).toBeDefined();
     expect(screen.getByText('collector@hoardex.app')).toBeDefined();
@@ -97,39 +91,46 @@ describe('AccountMenu', () => {
     expect(screen.getByText('Gamer Pro')).toBeDefined();
   });
 
-  it('toggles dropdown menu on click displaying only clean profile and sync actions', async () => {
+  it('toggles dropdown menu displaying only user profile and session actions without sync chrome', async () => {
+    useProfileStore.getState().setProfile({
+      id: 'usr-123',
+      username: 'gamer_pro',
+      displayName: 'Gamer Pro',
+      avatarUrl: null,
+      bio: null,
+      isPublic: true,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+
     const user = userEvent.setup();
     renderWithRouter(<AccountMenu />);
 
     const trigger = screen.getByRole('button', {
-      name: /Menú de cuenta y sincronización/i,
+      name: /Menú de cuenta/i,
     });
     await user.click(trigger);
 
     expect(screen.getByRole('menu')).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: /Editar perfil/i })).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: /Sincronizar ahora/i })).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: /Cerrar sesión/i })).toBeDefined();
+    expect(screen.getByText('@gamer_pro')).toBeDefined();
+    expect(
+      screen.getByRole('menuitem', { name: /Ver mi perfil público/i })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('menuitem', { name: /Editar perfil/i })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('menuitem', { name: /Cerrar sesión/i })
+    ).toBeDefined();
 
-    // Opciones retiradas no deben existir
-    expect(screen.queryByRole('menuitem', { name: /Hoardex Wrapped/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Exportar catálogo CSV/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Exportar copia de seguridad/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Restaurar copia de seguridad/i })).toBeNull();
-  });
-
-  it('shows sync error badge when syncStatus is error', async () => {
-    mockSyncStatus = 'error';
-    mockSyncError = 'permission denied for table collections';
-    const user = userEvent.setup();
-    renderWithRouter(<AccountMenu />);
-
-    await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
-    );
-
-    const errorBadge = screen.getByText('Error de sincronización');
-    expect(errorBadge).toBeDefined();
+    // Opciones técnicas de sincronización retiradas de la UI
+    expect(
+      screen.queryByRole('menuitem', { name: /Sincronizar ahora/i })
+    ).toBeNull();
+    expect(screen.queryByText(/Sincronizado/i)).toBeNull();
+    expect(screen.queryByText(/Sincronizando/i)).toBeNull();
+    expect(screen.queryByText(/Error de sincronización/i)).toBeNull();
+    expect(screen.queryByText(/Modo local/i)).toBeNull();
   });
 
   it('navigates to /u/:username when clicking Ver mi perfil público', async () => {
@@ -148,7 +149,7 @@ describe('AccountMenu', () => {
     renderWithRouter(<AccountMenu />);
 
     await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
+      screen.getByRole('button', { name: /Menú de cuenta/i })
     );
 
     const publicProfileBtn = screen.getByRole('menuitem', {
@@ -164,7 +165,7 @@ describe('AccountMenu', () => {
     renderWithRouter(<AccountMenu />);
 
     await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
+      screen.getByRole('button', { name: /Menú de cuenta/i })
     );
 
     const editProfileBtn = screen.getByRole('menuitem', {
@@ -175,30 +176,50 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('dialog', { name: /Editar perfil/i })).toBeDefined();
   });
 
-  it('triggers manual synchronization on click', async () => {
+  it('triggers sign out and clears local catalog, gamification and last-synced-user-id', async () => {
+    localStorage.setItem(LAST_SYNCED_USER_STORAGE_KEY, 'usr-123');
+    useCollectionsStore.setState({
+      collections: [
+        {
+          id: 'col-1',
+          name: 'Juegos',
+          icon: 'Gamepad2',
+          accentColor: '#6366f1',
+          provider: 'manual',
+          statuses: [],
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    useItemsStore.setState({
+      items: [
+        {
+          id: 'itm-1',
+          collectionId: 'col-1',
+          title: 'Hollow Knight',
+          statusId: 'st-1',
+          meta: {},
+          xpAwarded: true,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    useGamificationStore.setState({ totalXp: 250 });
+
     const user = userEvent.setup();
     renderWithRouter(<AccountMenu />);
 
     await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
-    );
-    await user.click(
-      screen.getByRole('menuitem', { name: /Sincronizar ahora/i })
-    );
-
-    expect(mockSyncNow).toHaveBeenCalled();
-  });
-
-  it('triggers sign out on click', async () => {
-    const user = userEvent.setup();
-    renderWithRouter(<AccountMenu />);
-
-    await user.click(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
+      screen.getByRole('button', { name: /Menú de cuenta/i })
     );
     await user.click(screen.getByRole('menuitem', { name: /Cerrar sesión/i }));
 
     expect(mockSignOut).toHaveBeenCalled();
+    expect(useCollectionsStore.getState().collections).toEqual([]);
+    expect(useItemsStore.getState().items).toEqual([]);
+    expect(useGamificationStore.getState().totalXp).toBe(0);
+    expect(localStorage.getItem(LAST_SYNCED_USER_STORAGE_KEY)).toBeNull();
   });
 
   it('closes dropdown menu when clicking outside', async () => {
@@ -211,7 +232,7 @@ describe('AccountMenu', () => {
     );
 
     const trigger = screen.getByRole('button', {
-      name: /Menú de cuenta y sincronización/i,
+      name: /Menú de cuenta/i,
     });
     await user.click(trigger);
     expect(screen.getByRole('menu')).toBeDefined();
@@ -225,7 +246,7 @@ describe('AccountMenu', () => {
     renderWithRouter(<AccountMenu />);
 
     const trigger = screen.getByRole('button', {
-      name: /Menú de cuenta y sincronización/i,
+      name: /Menú de cuenta/i,
     });
     await user.click(trigger);
     expect(screen.getByRole('menu')).toBeDefined();

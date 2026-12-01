@@ -89,7 +89,7 @@ describe('Header', () => {
 
     expect(screen.queryByRole('button', { name: /Iniciar sesión/i })).toBeNull();
     expect(
-      screen.getByRole('button', { name: /Menú de cuenta y sincronización/i })
+      screen.getByRole('button', { name: /Menú de cuenta/i })
     ).toBeDefined();
     expect(screen.getByText('tester@hoardex.app')).toBeDefined();
   });
@@ -155,6 +155,9 @@ describe('Header', () => {
     expect(badge.textContent).toBe('2');
     expect(
       screen.getByRole('link', { name: /Social \(2 solicitudes pendientes\)/i })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: /Notificaciones/i })
     ).toBeDefined();
   });
 });

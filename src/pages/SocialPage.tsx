@@ -1,5 +1,5 @@
-import { useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
   Activity,
   AlertCircle,
@@ -46,6 +46,9 @@ export function SocialPage() {
     refreshFeed,
   } = useSocialFeed();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightedEventId = searchParams.get('event');
+
   const [activeTab, setActiveTab] = useState<SocialTab>('feed');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
@@ -57,6 +60,58 @@ export function SocialPage() {
     addComment,
     deleteComment,
   } = useFeedInteractions(canUseSocial ? feedEvents : []);
+
+  useEffect(() => {
+    if (
+      activeTab !== 'feed' ||
+      isLoadingFeed ||
+      !highlightedEventId ||
+      feedEvents.length === 0
+    ) {
+      return;
+    }
+
+    const hasEvent = feedEvents.some(
+      (event) => event.id === highlightedEventId
+    );
+    if (!hasEvent) return;
+
+    const el = document.getElementById(`event-${highlightedEventId}`);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeTab, isLoadingFeed, highlightedEventId, feedEvents]);
+
+  useEffect(() => {
+    if (!highlightedEventId) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+
+      const highlightedEl = document.getElementById(
+        `event-${highlightedEventId}`
+      );
+      if (highlightedEl && highlightedEl.contains(target)) {
+        return;
+      }
+
+      if (target.closest('[role="dialog"], [role="menu"]')) {
+        return;
+      }
+
+      setSearchParams({}, { replace: true });
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [highlightedEventId, setSearchParams]);
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const idx = TABS.findIndex((t) => t.key === activeTab);
@@ -299,6 +354,8 @@ export function SocialPage() {
                         interactions={interactionsByEvent[event.id]}
                         currentUserId={user?.id ?? null}
                         isLikePending={pendingLikeIds.has(event.id)}
+                        defaultCommentsOpen={highlightedEventId === event.id}
+                        isHighlighted={highlightedEventId === event.id}
                         onToggleLike={(eventId, targetOwnerId) => {
                           void toggleLike(eventId, targetOwnerId);
                         }}

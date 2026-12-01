@@ -1,19 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import {
-  AlertCircle,
-  CheckCircle2,
-  CloudOff,
-  ExternalLink,
-  LogOut,
-  RefreshCw,
-  UserCog,
-} from 'lucide-react';
+import { ExternalLink, LogOut, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/features/sync/hooks/useAuth';
-import { useSyncEngine } from '@/features/sync/hooks/useSyncEngine';
+import {
+  clearLastSyncedUserId,
+  clearLocalUserData,
+} from '@/features/sync/hooks/useSyncEngine';
 import { useProfileStore } from '@/features/users/store/profile.store';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
@@ -24,7 +18,6 @@ export interface Props {
 
 export function AccountMenu({ className }: Props) {
   const { user, signOut } = useAuth();
-  const { syncNow, syncStatus, syncError, lastSyncedAt } = useSyncEngine();
   const profile = useProfileStore((state) => state.profile);
   const navigate = useNavigate();
 
@@ -61,22 +54,12 @@ export function AccountMenu({ className }: Props) {
     return null;
   }
 
-  const handleSyncClick = () => {
-    void syncNow();
-  };
-
   const handleSignOutClick = async () => {
     setIsOpen(false);
     await signOut();
+    clearLocalUserData();
+    clearLastSyncedUserId();
   };
-
-  // Formato relativo o timestamp amigable
-  const formattedSyncTime = lastSyncedAt
-    ? new Date(lastSyncedAt).toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : null;
 
   const displayName = profile?.displayName || user.email || 'Usuario';
   const username = profile?.username;
@@ -90,31 +73,16 @@ export function AccountMenu({ className }: Props) {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        aria-label="Menú de cuenta y sincronización"
+        aria-label="Menú de cuenta"
         className="relative flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-2 py-1 hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="relative flex items-center justify-center">
-          <UserAvatar
-            avatarUrl={profile?.avatarUrl}
-            displayName={displayName}
-            username={username}
-            size="sm"
-            className="h-6 w-6 text-2xs"
-          />
-
-          {/* Indicador de estado de sincronización */}
-          <span
-            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-background ${
-              syncStatus === 'synced'
-                ? 'bg-emerald-500'
-                : syncStatus === 'syncing'
-                  ? 'bg-blue-500 animate-pulse'
-                  : syncStatus === 'error'
-                    ? 'bg-rose-500'
-                    : 'bg-muted-foreground'
-            }`}
-          />
-        </div>
+        <UserAvatar
+          avatarUrl={profile?.avatarUrl}
+          displayName={displayName}
+          username={username}
+          size="sm"
+          className="h-6 w-6 text-2xs"
+        />
 
         <span className="hidden sm:inline-block max-w-[120px] truncate text-xs font-medium text-foreground">
           {displayName}
@@ -128,8 +96,8 @@ export function AccountMenu({ className }: Props) {
           aria-label="Opciones de cuenta"
           className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-border/80 bg-popover/95 p-2 shadow-xl backdrop-blur-md z-50 text-foreground animate-in fade-in-0 zoom-in-95"
         >
-          {/* Cabecera con avatar, nombre, username y estado de sincronización */}
-          <div className="px-2 py-2 space-y-2">
+          {/* Cabecera con avatar, nombre y username */}
+          <div className="px-2 py-2">
             <div className="flex items-center gap-2.5">
               <UserAvatar
                 avatarUrl={profile?.avatarUrl}
@@ -161,50 +129,11 @@ export function AccountMenu({ className }: Props) {
                 )}
               </div>
             </div>
-
-            <div className="pt-0.5">
-              {syncStatus === 'synced' && (
-                <Badge
-                  variant="outline"
-                  className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-2xs gap-1 py-0.5"
-                >
-                  <CheckCircle2 className="h-3 w-3 shrink-0" />
-                  <span>
-                    Sincronizado {formattedSyncTime ? `a las ${formattedSyncTime}` : ''}
-                  </span>
-                </Badge>
-              )}
-              {syncStatus === 'syncing' && (
-                <Badge
-                  variant="outline"
-                  className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 text-2xs gap-1 py-0.5"
-                >
-                  <RefreshCw className="h-3 w-3 shrink-0 animate-spin" />
-                  <span>Sincronizando...</span>
-                </Badge>
-              )}
-              {syncStatus === 'error' && (
-                <Badge
-                  variant="outline"
-                  title={syncError ?? undefined}
-                  className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-2xs gap-1 py-0.5"
-                >
-                  <AlertCircle className="h-3 w-3 shrink-0" />
-                  <span>Error de sincronización</span>
-                </Badge>
-              )}
-              {syncStatus === 'local' && (
-                <Badge variant="outline" className="text-2xs gap-1 py-0.5">
-                  <CloudOff className="h-3 w-3 shrink-0" />
-                  <span>Modo local</span>
-                </Badge>
-              )}
-            </div>
           </div>
 
           <Separator className="my-1.5" />
 
-          {/* Opciones de perfil social y sincronización */}
+          {/* Opciones de perfil y sesión */}
           <div className="space-y-0.5">
             {username && (
               <button
@@ -232,21 +161,6 @@ export function AccountMenu({ className }: Props) {
             >
               <UserCog className="h-4 w-4 text-primary" />
               <span>Editar perfil</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={handleSyncClick}
-              disabled={syncStatus === 'syncing'}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-4 w-4 text-primary ${
-                  syncStatus === 'syncing' ? 'animate-spin' : ''
-                }`}
-              />
-              <span>Sincronizar ahora</span>
             </button>
           </div>
 

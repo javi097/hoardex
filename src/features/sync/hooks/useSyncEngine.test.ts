@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { User } from '@supabase/supabase-js';
-import { useSyncEngine } from './useSyncEngine';
+import {
+  LAST_SYNCED_USER_STORAGE_KEY,
+  useSyncEngine,
+} from './useSyncEngine';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
@@ -24,6 +27,8 @@ const itemsDeleted: string[][] = [];
 const collectionsUpserted: CollectionRow[][] = [];
 const itemsUpserted: ItemRow[][] = [];
 const gamificationUpserted: GamificationStateRow[] = [];
+const selectEqFilters: Array<{ table: string; column: string; value: string }> =
+  [];
 
 vi.mock('@/lib/supabase', () => ({
   isSupabaseConfigured: true,
@@ -31,6 +36,7 @@ vi.mock('@/lib/supabase', () => ({
     from: (table: string) => {
       let mode: 'select' | 'delete' = 'select';
       let inIds: string[] = [];
+      let filterUserId: string | null = null;
 
       interface QueryBuilder {
         select: () => QueryBuilder;
@@ -63,7 +69,15 @@ vi.mock('@/lib/supabase', () => ({
           inIds = values;
           return builder;
         },
-        eq: () => builder,
+        eq: (column: string, value: string) => {
+          if (mode === 'select') {
+            selectEqFilters.push({ table, column, value });
+          }
+          if (column === 'user_id') {
+            filterUserId = value;
+          }
+          return builder;
+        },
         maybeSingle: async () => {
           if (mockThrowErrorOnQuery) {
             return {
@@ -71,7 +85,12 @@ vi.mock('@/lib/supabase', () => ({
               error: new Error('Network error on gamification'),
             };
           }
-          return { data: mockDbGamification, error: null };
+          const matchingGam =
+            mockDbGamification &&
+            (!filterUserId || mockDbGamification.user_id === filterUserId)
+              ? mockDbGamification
+              : null;
+          return { data: matchingGam, error: null };
         },
         upsert: async (rows: unknown) => {
           if (mockThrowErrorOnQuery) {
@@ -101,11 +120,17 @@ vi.mock('@/lib/supabase', () => ({
             return Promise.resolve(onfulfilled ? onfulfilled(res) : (res as unknown as never));
           }
           if (table === 'collections') {
-            const res = { data: mockDbCollections, error: null };
+            const filteredCols = filterUserId
+              ? mockDbCollections.filter((c) => c.user_id === filterUserId)
+              : mockDbCollections;
+            const res = { data: filteredCols, error: null };
             return Promise.resolve(onfulfilled ? onfulfilled(res) : (res as unknown as never));
           }
           if (table === 'items') {
-            const res = { data: mockDbItems, error: null };
+            const filteredItems = filterUserId
+              ? mockDbItems.filter((i) => i.user_id === filterUserId)
+              : mockDbItems;
+            const res = { data: filteredItems, error: null };
             return Promise.resolve(onfulfilled ? onfulfilled(res) : (res as unknown as never));
           }
           const res = { data: null, error: null };
@@ -142,11 +167,13 @@ describe('useSyncEngine', () => {
     collectionsUpserted.length = 0;
     itemsUpserted.length = 0;
     gamificationUpserted.length = 0;
+    selectEqFilters.length = 0;
 
     useSyncStore.getState().resetSyncState();
     useCollectionsStore.setState({ collections: [] });
     useItemsStore.setState({ items: [] });
     useGamificationStore.getState().resetGamification();
+    localStorage.removeItem(LAST_SYNCED_USER_STORAGE_KEY);
   });
 
   it('does not trigger sync when user is null (guest / local mode)', async () => {
@@ -378,5 +405,177 @@ describe('useSyncEngine', () => {
     expect(gamificationUpserted.length).toBeGreaterThan(0);
     const lastUpsert = gamificationUpserted[gamificationUpserted.length - 1];
     expect(lastUpsert.total_xp).toBe(150);
+  });
+
+  it('isolates local catalog and gamification stores when switching to a different account', async () => {
+    // Simulamos que previamente se sincronizó otra cuenta en este navegador
+    localStorage.setItem(LAST_SYNCED_USER_STORAGE_KEY, 'previous-user-999');
+
+    // Datos residuales de la cuenta anterior en los stores locales
+    useCollectionsStore.setState({
+      collections: [
+        {
+          id: 'col-previous-user',
+          name: 'Colección Ajena',
+          icon: 'Gamepad2',
+          accentColor: '#ef4444',
+          provider: 'manual',
+          statuses: [],
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    useItemsStore.setState({
+      items: [
+        {
+          id: 'itm-previous-user',
+          collectionId: 'col-previous-user',
+          title: 'Ítem Ajeno',
+          statusId: 'st-1',
+          meta: {},
+          xpAwarded: true,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    useGamificationStore.setState({ totalXp: 900 });
+
+    // Datos remotos de la nueva cuenta (user-456)
+    mockDbCollections = [
+      {
+        id: 'col-new-user',
+        user_id: 'user-456',
+        name: 'Libros de Javi',
+        description: null,
+        icon: 'BookOpen',
+        accent_color: '#10b981',
+        provider: 'openLibrary',
+        statuses: [],
+        is_public: true,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+    ];
+    mockDbItems = [];
+    mockDbGamification = null;
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { result } = renderHook(() => useSyncEngine());
+
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    // Los datos de la cuenta anterior fueron limpiados antes de hidratar/subir
+    const cols = useCollectionsStore.getState().collections;
+    expect(cols).toHaveLength(1);
+    expect(cols[0].id).toBe('col-new-user');
+    expect(useItemsStore.getState().items).toEqual([]);
+    expect(useGamificationStore.getState().totalXp).toBe(0);
+
+    // No se subió la colección ajena a la nueva cuenta
+    const uploadedColIds = collectionsUpserted.flat().map((c) => c.id);
+    expect(uploadedColIds).not.toContain('col-previous-user');
+    expect(localStorage.getItem(LAST_SYNCED_USER_STORAGE_KEY)).toBe(
+      'user-456'
+    );
+  });
+
+  it('filters collections, items and gamification_state SELECT queries explicitly by current user_id', async () => {
+    mockDbCollections = [
+      {
+        id: 'col-own',
+        user_id: 'user-456',
+        name: 'Mi Colección',
+        description: null,
+        icon: 'Gamepad2',
+        accent_color: '#6366f1',
+        provider: 'manual',
+        statuses: [],
+        is_public: true,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+      {
+        id: 'col-friend',
+        user_id: 'friend-999',
+        name: 'Colección Pública Amigo',
+        description: null,
+        icon: 'BookOpen',
+        accent_color: '#10b981',
+        provider: 'openLibrary',
+        statuses: [],
+        is_public: true,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+    ];
+    mockDbItems = [
+      {
+        id: 'itm-own',
+        user_id: 'user-456',
+        collection_id: 'col-own',
+        title: 'Mi Ítem',
+        subtitle: null,
+        release_year: null,
+        cover_url: null,
+        status_id: 'st-1',
+        rating: null,
+        notes: null,
+        meta: {},
+        xp_awarded: false,
+        review_xp_awarded: false,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+      {
+        id: 'itm-friend',
+        user_id: 'friend-999',
+        collection_id: 'col-friend',
+        title: 'Ítem Amigo',
+        subtitle: null,
+        release_year: null,
+        cover_url: null,
+        status_id: 'st-1',
+        rating: null,
+        notes: null,
+        meta: {},
+        xp_awarded: false,
+        review_xp_awarded: false,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+    ];
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { result } = renderHook(() => useSyncEngine());
+
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(selectEqFilters).toContainEqual({
+      table: 'collections',
+      column: 'user_id',
+      value: 'user-456',
+    });
+    expect(selectEqFilters).toContainEqual({
+      table: 'items',
+      column: 'user_id',
+      value: 'user-456',
+    });
+    expect(selectEqFilters).toContainEqual({
+      table: 'gamification_state',
+      column: 'user_id',
+      value: 'user-456',
+    });
+
+    expect(useCollectionsStore.getState().collections.map((c) => c.id)).toEqual([
+      'col-own',
+    ]);
+    expect(useItemsStore.getState().items.map((i) => i.id)).toEqual([
+      'itm-own',
+    ]);
   });
 });

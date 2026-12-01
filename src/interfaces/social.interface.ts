@@ -151,3 +151,25 @@ export interface FeedEventInteractions {
   likedByMe: boolean;
   comments: FeedComment[];
 }
+
+/**
+ * Tipos de notificación social generados a partir de amistades, likes y comentarios.
+ */
+export type SocialNotificationType =
+  | 'friend_request'
+  | 'feed_like'
+  | 'feed_comment';
+
+/**
+ * Notificación social normalizada para el Centro de Notificaciones de la cabecera.
+ */
+export interface SocialNotification {
+  id: string;
+  type: SocialNotificationType;
+  actor: UserSearchResult;
+  targetEventId?: string;
+  targetLabel?: string;
+  commentPreview?: string;
+  createdAt: string;
+  isUnread: boolean;
+}

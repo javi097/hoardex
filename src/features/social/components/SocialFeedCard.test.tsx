@@ -245,4 +245,62 @@ describe('SocialFeedCard', () => {
       expect((input as HTMLTextAreaElement).value).toBe('');
     });
   });
+
+  it('opens comments automatically and highlights card when defaultCommentsOpen and isHighlighted are true', () => {
+    const event: SocialFeedEvent = {
+      id: 'item_completed:itm-30',
+      type: 'item_completed',
+      timestamp: '2026-06-05T14:00:00Z',
+      author,
+      item: { id: 'itm-30', title: 'Sekiro' },
+    };
+
+    const interactions: FeedEventInteractions = {
+      likeCount: 1,
+      likedByMe: false,
+      comments: [
+        {
+          id: 'c-auto',
+          targetEventId: 'item_completed:itm-30',
+          targetOwnerId: 'usr-alex',
+          userId: 'usr-alex',
+          content: '¡Juegazo!',
+          createdAt: '2026-06-05T15:00:00Z',
+          author,
+        },
+      ],
+    };
+
+    const { container, rerender } = renderWithRouter(
+      <SocialFeedCard
+        event={event}
+        interactions={interactions}
+        defaultCommentsOpen
+        isHighlighted
+      />
+    );
+
+    const article = container.querySelector('#event-item_completed\\:itm-30');
+    expect(article).not.toBeNull();
+    expect(article?.className).toContain('ring-2');
+
+    const commentBtn = screen.getByRole('button', { name: /comentar \(1\)/i });
+    expect(commentBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('¡Juegazo!')).toBeDefined();
+
+    // Cuando isHighlighted pasa a false, se cierra automáticamente el hilo
+    rerender(
+      <MemoryRouter>
+        <SocialFeedCard
+          event={event}
+          interactions={interactions}
+          defaultCommentsOpen={false}
+          isHighlighted={false}
+        />
+      </MemoryRouter>
+    );
+
+    expect(commentBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('¡Juegazo!')).toBeNull();
+  });
 });

@@ -38,25 +38,163 @@ describe('useSocialFeed hook', () => {
     useSocialStore.getState().clearSocialState();
   });
 
-  it('clears feedEvents without querying Supabase when there are no accepted friends', async () => {
-    useSyncStore.getState().setUser(sampleUser);
-    useSocialStore.getState().setFriendships([
-      {
-        id: 'fr-pending',
-        requesterId: 'user-me',
-        addresseeId: 'user-2',
-        status: 'pending',
-        createdAt: '2026-06-01T00:00:00Z',
-        updatedAt: '2026-06-01T00:00:00Z',
-      },
-    ]);
-
+  it('clears feedEvents without querying Supabase when user is unauthenticated', async () => {
     const { result } = renderHook(() => useSocialFeed());
 
     await waitFor(() => {
       expect(result.current.feedEvents).toEqual([]);
     });
     expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('includes own user.id alongside accepted friends and combines own and friends public activity', async () => {
+    useSyncStore.getState().setUser(sampleUser);
+    useSocialStore.getState().setFriendships([
+      {
+        id: 'fr-1',
+        requesterId: 'user-me',
+        addresseeId: 'friend-1',
+        status: 'accepted',
+        createdAt: '2026-05-01T00:00:00Z',
+        updatedAt: '2026-05-01T00:00:00Z',
+      },
+    ]);
+
+    const mockProfilesIn = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'user-me',
+          username: 'javi',
+          display_name: 'Javi',
+          avatar_url: null,
+          bio: null,
+        },
+        {
+          id: 'friend-1',
+          username: 'alex',
+          display_name: 'Alex',
+          avatar_url: null,
+          bio: null,
+        },
+      ],
+      error: null,
+    });
+
+    mockItemsInSpy.mockResolvedValue({
+      data: [
+        {
+          id: 'itm-own-1',
+          user_id: 'user-me',
+          collection_id: 'col-own-pub',
+          title: 'Cyberpunk 2077',
+          subtitle: null,
+          release_year: 2020,
+          cover_url: null,
+          status_id: 'st-1',
+          rating: 5,
+          notes: 'Increíble.',
+          meta: {},
+          xp_awarded: true,
+          review_xp_awarded: true,
+          created_at: '2026-06-05T10:00:00Z',
+          updated_at: '2026-06-05T18:00:00Z',
+        },
+        {
+          id: 'itm-friend-1',
+          user_id: 'friend-1',
+          collection_id: 'col-friend-pub',
+          title: 'Outer Wilds',
+          subtitle: null,
+          release_year: 2019,
+          cover_url: null,
+          status_id: 'st-1',
+          rating: 5,
+          notes: null,
+          meta: {},
+          xp_awarded: true,
+          review_xp_awarded: false,
+          created_at: '2026-06-04T10:00:00Z',
+          updated_at: '2026-06-04T15:00:00Z',
+        },
+      ],
+      error: null,
+    });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            in: mockProfilesIn,
+          })),
+        };
+      }
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    id: 'col-own-pub',
+                    user_id: 'user-me',
+                    name: 'Mis RPG',
+                    description: null,
+                    icon: 'Gamepad2',
+                    accent_color: '#6366f1',
+                    provider: 'rawg',
+                    statuses: [],
+                    is_public: true,
+                    created_at: '2026-01-01T00:00:00Z',
+                    updated_at: '2026-01-01T00:00:00Z',
+                  },
+                  {
+                    id: 'col-friend-pub',
+                    user_id: 'friend-1',
+                    name: 'Videojuegos',
+                    description: null,
+                    icon: 'Gamepad2',
+                    accent_color: '#10b981',
+                    provider: 'rawg',
+                    statuses: [],
+                    is_public: true,
+                    created_at: '2026-01-01T00:00:00Z',
+                    updated_at: '2026-01-01T00:00:00Z',
+                  },
+                ],
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === 'gamification_state') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+          })),
+        };
+      }
+      if (table === 'items') {
+        return {
+          select: vi.fn(() => ({
+            in: mockItemsInSpy,
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => useSocialFeed());
+
+    await waitFor(() => {
+      expect(result.current.feedEvents).toHaveLength(2);
+    });
+
+    expect(mockProfilesIn).toHaveBeenCalledWith('id', ['friend-1', 'user-me']);
+    expect(result.current.feedEvents[0].author.id).toBe('user-me');
+    expect(result.current.feedEvents[0].item?.title).toBe('Cyberpunk 2077');
+    expect(result.current.feedEvents[1].author.id).toBe('friend-1');
+    expect(result.current.feedEvents[1].item?.title).toBe('Outer Wilds');
   });
 
   it('fetches public collections first and filters items strictly by publicCollectionIds', async () => {

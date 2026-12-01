@@ -79,9 +79,9 @@ vi.mock('@/features/social/hooks/useFeedInteractions', () => ({
   }),
 }));
 
-function renderSocialPage() {
+function renderSocialPage(initialEntry = '/social') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <SocialPage />
     </MemoryRouter>
   );
@@ -255,5 +255,62 @@ describe('SocialPage', () => {
     expect(
       screen.getByLabelText(/buscar usuarios por nombre o @username/i)
     ).toBeDefined();
+  });
+
+  it('auto-opens highlighted comment thread from ?event=... and closes/unhighlights on outside pointerdown', () => {
+    mockUser = sampleUser;
+    mockAcceptedIds = ['friend-1'];
+    mockFeedEvents = [sampleEvent];
+    mockInteractionsByEvent = {
+      'item_completed:itm-1': {
+        likeCount: 0,
+        likedByMe: false,
+        comments: [
+          {
+            id: 'c-deep',
+            targetEventId: 'item_completed:itm-1',
+            targetOwnerId: 'friend-1',
+            userId: 'friend-1',
+            content: 'Comentario enlazado desde notificación',
+            createdAt: '2026-06-05T15:00:00Z',
+            author: sampleEvent.author,
+          },
+        ],
+      },
+    };
+
+    const scrollIntoViewMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const { container } = renderSocialPage(
+      '/social?event=item_completed%3Aitm-1'
+    );
+
+    expect(
+      screen.getByText('Comentario enlazado desde notificación')
+    ).toBeDefined();
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'center',
+    });
+
+    const card = container.querySelector('#event-item_completed\\:itm-1');
+    expect(card?.className).toContain('ring-2');
+
+    // Clic dentro de la tarjeta mantiene el resaltado y el hilo abierto
+    if (card) {
+      fireEvent.pointerDown(card);
+    }
+    expect(card?.className).toContain('ring-2');
+    expect(
+      screen.getByText('Comentario enlazado desde notificación')
+    ).toBeDefined();
+
+    // Clic fuera de la tarjeta quita el resaltado y cierra el hilo
+    fireEvent.pointerDown(document.body);
+    expect(card?.className).not.toContain('ring-2');
+    expect(
+      screen.queryByText('Comentario enlazado desde notificación')
+    ).toBeNull();
   });
 });
