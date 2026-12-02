@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f3f4f6;
+  --background: #eceef2;
   --foreground: #111827;
   --card: #ffffff;
   --card-foreground: #111827;
@@ -143,4 +143,11 @@
 
 .dark .collection-accent-title {
   color: color-mix(in srgb, var(--collection-accent) 90%, #ffffff);
+}
+
+/* Integrar el botón de cierre de Sonner a la derecha dentro de la tarjeta */
+[data-sonner-toast] [data-close-button].hoardex-toast-close {
+  position: static;
+  transform: none;
+  margin-left: auto;
 }

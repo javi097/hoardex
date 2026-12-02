@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { toast } from 'sonner';
 import {
-  ArrowLeft,
   Calendar,
   CloudOff,
   EyeOff,
@@ -15,6 +14,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { Header } from '@/components/custom/Header';
+import { BackToCollectionsLink } from '@/components/custom/BackToCollectionsLink';
 import { EmptyState } from '@/components/custom/EmptyState';
 import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
@@ -91,13 +91,7 @@ export function PublicProfilePage() {
       <main className="container mx-auto max-w-7xl flex-1 px-4 sm:px-6 py-6 sm:py-8">
         {/* Navegación hacia inicio */}
         <div className="mb-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-md py-1 px-2 -ml-2"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Volver a colecciones</span>
-          </Link>
+          <BackToCollectionsLink />
         </div>
 
         {/* 1. Estado de Carga (Skeleton accesible) */}

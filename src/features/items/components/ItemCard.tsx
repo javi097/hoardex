@@ -96,8 +96,8 @@ export function ItemCard({
           } as React.CSSProperties
         }
         className={cn(
-          'group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border/70 bg-card p-2.5 transition-all hover:border-[var(--collection-accent)]/60 hover:shadow-md',
-          isCompleted && 'border-[var(--collection-accent)]/50 bg-[var(--collection-accent)]/5',
+          'group relative flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200/90 dark:border-border/70 bg-white dark:bg-card p-2.5 shadow-sm transition-all hover:border-[var(--collection-accent)]/60 hover:shadow-md',
+          isCompleted && 'border-[var(--collection-accent)]/60 bg-[var(--collection-accent)]/5 dark:bg-[var(--collection-accent)]/10',
           className
         )}
       >
@@ -158,7 +158,7 @@ export function ItemCard({
               {item.title}
             </h4>
 
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground line-clamp-1">
+            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-600 dark:text-muted-foreground line-clamp-1">
               {item.subtitle && <span>{item.subtitle}</span>}
               {item.releaseYear && (
                 <>
@@ -198,7 +198,7 @@ export function ItemCard({
           >
             <SelectTrigger
               aria-label={`Estado actual de ${item.title}`}
-              className="h-7 text-xs bg-muted/40 hover:bg-muted/70 border-border/60"
+              className="h-7 text-xs bg-zinc-100/80 hover:bg-zinc-200/70 border-zinc-200 text-zinc-800 dark:bg-muted/40 dark:hover:bg-muted/70 dark:border-border/60 dark:text-foreground"
             >
               <SelectValue placeholder="Estado" />
             </SelectTrigger>

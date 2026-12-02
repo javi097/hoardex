@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router';
 import {
   Activity,
   AlertCircle,
-  ArrowLeft,
   LogIn,
   RefreshCw,
   Search,
@@ -11,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Header } from '@/components/custom/Header';
+import { BackToCollectionsLink } from '@/components/custom/BackToCollectionsLink';
 import { EmptyState } from '@/components/custom/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -131,13 +131,7 @@ export function SocialPage() {
       <main className="container mx-auto max-w-5xl flex-1 px-4 sm:px-6 py-6 sm:py-8">
         {/* Navegación de vuelta */}
         <div className="mb-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-md py-1 px-2 -ml-2"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Volver a colecciones</span>
-          </Link>
+          <BackToCollectionsLink />
         </div>
 
         {/* Modo invitado o sin Supabase configurado (RNF-01) */}
@@ -183,12 +177,12 @@ export function SocialPage() {
               </p>
             </div>
 
-            {/* Navegación por pestañas (barra segmentada en una fila en móvil) */}
+            {/* Navegación por pestañas (barra segmentada) */}
             <div
               role="tablist"
               aria-label="Secciones sociales"
               onKeyDown={handleTabKeyDown}
-              className="grid grid-cols-3 sm:inline-flex gap-1.5 rounded-2xl border border-zinc-200 dark:border-border/70 bg-card sm:bg-transparent p-1 sm:p-0 sm:border-0 sm:border-b sm:border-border/70 sm:rounded-none sm:pb-3 shadow-2xs sm:shadow-none"
+              className="grid grid-cols-3 sm:inline-flex gap-1 rounded-xl bg-zinc-200/80 dark:bg-muted/40 p-1 border border-zinc-300/60 dark:border-border/60"
             >
               <button
                 type="button"
@@ -198,10 +192,10 @@ export function SocialPage() {
                 aria-controls="panel-feed"
                 onClick={() => setActiveTab('feed')}
                 className={cn(
-                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'feed'
-                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    ? 'bg-zinc-900 text-white shadow-sm dark:bg-primary dark:text-primary-foreground font-semibold'
+                    : 'text-zinc-700 hover:text-zinc-950 hover:bg-white/60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground'
                 )}
               >
                 <Activity className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -216,10 +210,10 @@ export function SocialPage() {
                 aria-controls="panel-friends"
                 onClick={() => setActiveTab('friends')}
                 className={cn(
-                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'friends'
-                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    ? 'bg-zinc-900 text-white shadow-sm dark:bg-primary dark:text-primary-foreground font-semibold'
+                    : 'text-zinc-700 hover:text-zinc-950 hover:bg-white/60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground'
                 )}
               >
                 <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -242,10 +236,10 @@ export function SocialPage() {
                 aria-controls="panel-search"
                 onClick={() => setActiveTab('search')}
                 className={cn(
-                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'search'
-                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    ? 'bg-zinc-900 text-white shadow-sm dark:bg-primary dark:text-primary-foreground font-semibold'
+                    : 'text-zinc-700 hover:text-zinc-950 hover:bg-white/60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground'
                 )}
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />

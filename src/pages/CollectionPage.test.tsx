@@ -1,0 +1,98 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { CollectionPage } from './CollectionPage';
+import { useCollectionsStore } from '@/features/collections/store/collections.store';
+import { useItemsStore } from '@/features/items/store/items.store';
+import type { Collection } from '@/interfaces/collection.interface';
+import type { Item } from '@/interfaces/item.interface';
+
+vi.mock('@/components/custom/Header', () => ({
+  Header: () => <header data-testid="mock-header" />,
+}));
+
+const MOCK_COLLECTION: Collection = {
+  id: 'col-1',
+  name: 'Videojuegos',
+  description: 'Mi catálogo de juegos',
+  icon: 'gamepad',
+  accentColor: '#10b981',
+  provider: 'rawg',
+  statuses: [
+    { id: 'pending', label: 'Pendiente', isCompleted: false, order: 0 },
+    { id: 'done', label: 'Completado', isCompleted: true, order: 1 },
+  ],
+  isPublic: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const MOCK_ITEMS: Item[] = [
+  {
+    id: 'item-1',
+    collectionId: 'col-1',
+    title: 'Hollow Knight',
+    subtitle: 'Team Cherry',
+    statusId: 'pending',
+    xpAwarded: false,
+    meta: {},
+    createdAt: '2026-01-02T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+  },
+  {
+    id: 'item-2',
+    collectionId: 'col-1',
+    title: 'Celeste',
+    subtitle: 'Maddy Makes Games',
+    statusId: 'done',
+    xpAwarded: true,
+    completedAt: '2026-01-03T00:00:00.000Z',
+    meta: {},
+    createdAt: '2026-01-03T00:00:00.000Z',
+    updatedAt: '2026-01-03T00:00:00.000Z',
+  },
+];
+
+describe('CollectionPage', () => {
+  beforeEach(() => {
+    useCollectionsStore.setState({ collections: [MOCK_COLLECTION] });
+    useItemsStore.setState({ items: MOCK_ITEMS });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter initialEntries={['/collections/col-1']}>
+        <Routes>
+          <Route path="/collections/:id" element={<CollectionPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it('renders header actions, accent title, and mobile status filter select', () => {
+    renderPage();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Videojuegos' });
+    expect(heading.className).toContain('collection-accent-title');
+
+    expect(screen.getByRole('link', { name: 'Volver a colecciones' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Editar colección/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Eliminar$/i })).toBeDefined();
+
+    // Mobile status filter select trigger is present alongside sort selector
+    expect(screen.getByRole('combobox', { name: 'Filtrar por estado' })).toBeDefined();
+    expect(screen.getAllByRole('combobox', { name: 'Criterio de ordenación' }).length).toBeGreaterThan(0);
+  });
+
+  it('filters items by status when clicking status filter pills', () => {
+    renderPage();
+
+    expect(screen.getByText('Hollow Knight')).toBeDefined();
+    expect(screen.getByText('Celeste')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Completado/i }));
+
+    expect(screen.queryByText('Hollow Knight')).toBeNull();
+    expect(screen.getByText('Celeste')).toBeDefined();
+    expect(screen.getAllByText(/Mostrando 1 de 2 ítems/i).length).toBeGreaterThan(0);
+  });
+});

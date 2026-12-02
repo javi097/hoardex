@@ -82,7 +82,7 @@ export function Header({ className }: Props) {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full border-b border-zinc-200 dark:border-border/60 bg-white/95 dark:bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-white/85 dark:supports-backdrop-filter:bg-background/80 ${
+      className={`sticky top-0 z-40 w-full border-b border-zinc-200/90 dark:border-border/60 bg-white/95 dark:bg-background/95 shadow-xs backdrop-blur-md supports-backdrop-filter:bg-white/85 dark:supports-backdrop-filter:bg-background/80 ${
         className ?? ''
       }`}
     >
@@ -258,7 +258,7 @@ export function Header({ className }: Props) {
             <Link
               to="/achievements"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block rounded-xl border border-zinc-200 dark:border-border/70 bg-zinc-100/80 dark:bg-muted/40 p-3.5 transition-colors hover:bg-zinc-200/70 dark:hover:bg-muted/70"
+              className="block rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 transition-colors hover:bg-amber-100/60 dark:border-border/70 dark:bg-muted/40 dark:hover:bg-muted/70"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-heading font-bold text-foreground">
@@ -295,19 +295,23 @@ export function Header({ className }: Props) {
               <Link
                 to="/"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-zinc-200 dark:border-border/60 bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50/80 hover:bg-zinc-100 dark:bg-card dark:border-border/60 dark:hover:bg-muted px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors"
               >
-                <FolderKanban className="h-4 w-4 text-primary" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-200/80 text-zinc-800 dark:bg-muted dark:text-foreground">
+                  <FolderKanban className="h-4 w-4" />
+                </span>
                 <span>Mis Colecciones</span>
               </Link>
 
               <Link
                 to="/social"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-border/60 bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/80 hover:bg-zinc-100 dark:bg-card dark:border-border/60 dark:hover:bg-muted px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors"
               >
                 <span className="flex items-center gap-3">
-                  <Users className="h-4 w-4 text-primary" />
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
+                    <Users className="h-4 w-4" />
+                  </span>
                   <span>Social</span>
                 </span>
                 {pendingReceivedCount > 0 && (
@@ -323,9 +327,11 @@ export function Header({ className }: Props) {
                   setIsMobileMenuOpen(false);
                   setIsWrappedOpen(true);
                 }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-zinc-900 bg-zinc-900 text-white dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/80 text-indigo-950 hover:bg-indigo-100/80 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25 px-3.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
               >
-                <Sparkles className="h-4 w-4 text-indigo-300 dark:text-indigo-400" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:bg-indigo-500/25 dark:text-indigo-300">
+                  <Sparkles className="h-4 w-4" />
+                </span>
                 <span>Wrapped</span>
               </button>
             </nav>

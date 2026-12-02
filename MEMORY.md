@@ -6,7 +6,7 @@
   - **Spec 010 + Notificaciones:** `feed_likes`, `feed_comments`, `useFeedInteractions`, `SocialFeedCard` con hilo colapsable, `useSocialFeed` (propio + amigos), `NotificationsMenu` con deep-link `/social?event=...` y cierre al clic fuera.
   - **Modo invitado sin persistencia (`authAwareStateStorage`):** Los stores solo persisten en `localStorage` con sesión o `hoardex-last-synced-user-id`; `HomePage` muestra banner de invitado.
   - **Plantillas y proveedores:** `"Películas y Series"` (`tmdbProvider` + fallback TVMaze), `musicbrainzProvider`, `bggProvider` (Wikidata SPARQL `wd:Q131436` + `wdt:P2339` + token opcional BGG).
-  - **Pulido móvil (`360px–393px`) y contraste claro/oscuro:** `Header` con menú móvil `Sheet` (nivel/racha/logros y acciones grandes `min-h-10`), fondo `#f3f4f6` con tarjetas `#ffffff` y acentos oscuros en modo claro, `CollectionCard` con título junto al icono si `<= 18` chars y `.collection-accent-title`, y pestañas segmentadas en `SocialPage`.
+  - **Pulido móvil (`360px–393px`) y contraste claro/oscuro:** `Header` con menú móvil `Sheet` (tarjeta ámbar en claro y botones con iconos tintados), fondo `#eceef2` con tarjetas blancas (`#ffffff`), `BackToCollectionsLink` táctil en vistas interiores, `CollectionCard` con tinte superior y contador en píldora, y pestañas segmentadas (`bg-zinc-200/80` + activa `bg-zinc-900`) en `SocialPage`.
 - **Métricas globales:** 76 suites, tests 100% verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
 
 ## Decisiones de arquitectura (y su porqué)

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Header } from '@/components/custom/Header';
+import { BackToCollectionsLink } from '@/components/custom/BackToCollectionsLink';
 import { EmptyState } from '@/components/custom/EmptyState';
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -142,95 +143,100 @@ export function CollectionPage() {
 
       <main className="container mx-auto max-w-7xl flex-1 px-4 sm:px-6 py-6 sm:py-8">
         {/* Barra superior de navegación y cabecera de colección */}
-        <div className="flex flex-col gap-5 pb-6 border-b border-border/50">
-          <div className="flex items-center justify-between">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Volver a colecciones</span>
-            </Link>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <BackToCollectionsLink
+              compactOnMobile
+              className="px-3 py-2 text-xs sm:px-3.5 sm:text-sm"
+            />
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setIsEditSheetOpen(true)}
-                className="text-xs gap-1.5"
+                className="h-9 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-100 dark:bg-zinc-900/90 dark:border-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="h-3.5 w-3.5 shrink-0" />
                 <span>Editar colección</span>
               </Button>
 
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
                 onClick={() => setIsDeleteConfirmOpen(true)}
-                className="text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5"
+                className="inline-flex h-9 items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer bg-red-50 text-red-600 border-red-200 hover:bg-red-100 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/25 dark:hover:bg-red-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 <span>Eliminar</span>
-              </Button>
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
-                style={{ backgroundColor: collection.accentColor }}
-              >
-                <CollectionIcon name={collection.icon} className="h-7 w-7" />
-              </div>
-
-              <div>
-                <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  {collection.name}
-                </h1>
-                {collection.description && (
-                  <p className="mt-1 text-sm text-muted-foreground max-w-xl">
-                    {collection.description}
-                  </p>
-                )}
-                <div className="mt-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <span>
-                    {totalCount} {totalCount === 1 ? 'ítem' : 'ítems'}
-                  </span>
-                  <span>•</span>
-                  <span className="text-[var(--collection-accent)] font-semibold">
-                    {completedCount} completados ({Math.round(progressPercent)}%)
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              onClick={() => setIsAddSheetOpen(true)}
-              className="self-start md:self-auto gap-2 bg-[var(--collection-accent)] text-white hover:opacity-90 shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Añadir ítem</span>
-            </Button>
-          </div>
-
-          {/* Barra de progreso global */}
-          <div className="w-full bg-muted rounded-full h-2 overflow-hidden mt-1">
+          <section className="relative overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-white dark:bg-card p-4 sm:p-6 shadow-sm">
+            <div className="absolute inset-x-0 top-0 h-1.5 bg-[var(--collection-accent)] opacity-95" />
             <div
-              className="h-full bg-[var(--collection-accent)] transition-all duration-500 rounded-full"
-              style={{ width: `${progressPercent}%` }}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-1.5 h-20 bg-gradient-to-b from-[var(--collection-accent)]/8 to-transparent dark:from-[var(--collection-accent)]/10"
             />
-          </div>
+
+            <div className="relative flex flex-col gap-4">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div
+                    className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
+                    style={{ backgroundColor: collection.accentColor }}
+                  >
+                    <CollectionIcon name={collection.icon} className="h-7 w-7" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <h1 className="collection-accent-title font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+                      {collection.name}
+                    </h1>
+                    {collection.description && (
+                      <p className="mt-1 text-sm text-zinc-600 dark:text-muted-foreground max-w-xl">
+                        {collection.description}
+                      </p>
+                    )}
+                    <div className="mt-2 flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-muted-foreground">
+                      <span>
+                        {totalCount} {totalCount === 1 ? 'ítem' : 'ítems'}
+                      </span>
+                      <span>•</span>
+                      <span className="collection-accent-title font-semibold">
+                        {completedCount} completados ({Math.round(progressPercent)}%)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={() => setIsAddSheetOpen(true)}
+                  className="self-start md:self-auto gap-2 bg-[var(--collection-accent)] text-white hover:opacity-90 shadow-xs"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Añadir ítem</span>
+                </Button>
+              </div>
+
+              {/* Barra de progreso global */}
+              <div className="w-full bg-zinc-200 dark:bg-muted rounded-full h-2 overflow-hidden mt-1">
+                <div
+                  className="h-full bg-[var(--collection-accent)] transition-all duration-500 rounded-full"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+          </section>
         </div>
 
         {/* Barra de herramientas: búsqueda, filtros de estado y ordenación */}
         {items.length > 0 && (
-          <div className="mt-6 flex flex-col gap-4">
-            {/* Píldoras horizontales de estado con scroll táctil */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <div className="mt-6 flex flex-col gap-3.5">
+            {/* Píldoras horizontales de estado en escritorio */}
+            <div className="hidden md:flex items-center gap-2 overflow-x-auto pb-1">
               <button
                 type="button"
                 onClick={() => setSelectedStatusId('all')}
@@ -238,7 +244,7 @@ export function CollectionPage() {
                   'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all shrink-0',
                   selectedStatusId === 'all'
                     ? 'bg-foreground text-background shadow-xs'
-                    : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    : 'bg-white/80 border border-zinc-200 text-zinc-700 hover:bg-white dark:border-transparent dark:bg-muted/70 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground'
                 )}
               >
                 <span>Todos</span>
@@ -247,7 +253,7 @@ export function CollectionPage() {
                     'rounded-full px-1.5 py-0.2 text-[10px] font-semibold',
                     selectedStatusId === 'all'
                       ? 'bg-background/20 text-background'
-                      : 'bg-background/80 text-foreground'
+                      : 'bg-zinc-200/80 text-zinc-800 dark:bg-background/80 dark:text-foreground'
                   )}
                 >
                   {items.length}
@@ -267,7 +273,7 @@ export function CollectionPage() {
                       'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all shrink-0',
                       isSelected
                         ? 'text-white shadow-xs'
-                        : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                        : 'bg-white/80 border border-zinc-200 text-zinc-700 hover:bg-white dark:border-transparent dark:bg-muted/70 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground'
                     )}
                     style={
                       isSelected
@@ -289,7 +295,7 @@ export function CollectionPage() {
                         'rounded-full px-1.5 py-0.2 text-[10px] font-semibold',
                         isSelected
                           ? 'bg-white/20 text-white'
-                          : 'bg-background/80 text-foreground'
+                          : 'bg-zinc-200/80 text-zinc-800 dark:bg-background/80 dark:text-foreground'
                       )}
                     >
                       {count}
@@ -299,15 +305,15 @@ export function CollectionPage() {
               })}
             </div>
 
-            {/* Fila de búsqueda por texto y selector de ordenación */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div className="relative flex-1 max-w-md">
+            {/* Fila de búsqueda y selectores (móvil: 2 desplegables en fila; escritorio: contador + ordenación) */}
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-3">
+              <div className="relative flex-1 md:max-w-md">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar por título o autor/subtítulo..."
-                  className="pl-9 pr-8 h-9 text-xs"
+                  className="pl-9 pr-8 h-9 text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                 />
                 {searchQuery && (
                   <button
@@ -321,20 +327,77 @@ export function CollectionPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3">
+              {/* Móvil: desplegable de estado + desplegable de ordenación en la misma fila */}
+              <div className="grid grid-cols-2 gap-2.5 md:hidden">
+                <Select
+                  value={selectedStatusId}
+                  onValueChange={setSelectedStatusId}
+                >
+                  <SelectTrigger
+                    aria-label="Filtrar por estado"
+                    className="h-9 w-full text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                  >
+                    <SelectValue placeholder="Estado" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">
+                      Todos ({items.length})
+                    </SelectItem>
+                    {collection.statuses.map((st) => {
+                      const count = items.filter((it) => it.statusId === st.id).length;
+                      return (
+                        <SelectItem key={st.id} value={st.id} className="text-xs">
+                          {st.label} ({count})
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={selectedSortId}
+                  onValueChange={setSelectedSortId}
+                >
+                  <SelectTrigger
+                    aria-label="Criterio de ordenación"
+                    className="h-9 w-full text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                  >
+                    <SelectValue placeholder="Ordenar por" />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {ITEM_SORT_OPTIONS.map((opt) => (
+                      <SelectItem
+                        key={opt.id}
+                        value={opt.id}
+                        className="text-xs"
+                      >
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <span className="text-xs text-zinc-600 dark:text-muted-foreground md:hidden">
+                Mostrando {filteredAndSortedItems.length} de {items.length}{' '}
+                {items.length === 1 ? 'ítem' : 'ítems'}
+              </span>
+
+              {/* Escritorio: contador + selector de ordenación */}
+              <div className="hidden md:flex items-center justify-end gap-3">
                 <span className="text-xs text-muted-foreground whitespace-nowrap">
                   Mostrando {filteredAndSortedItems.length} de {items.length}{' '}
                   {items.length === 1 ? 'ítem' : 'ítems'}
                 </span>
 
-                <div className="w-44 sm:w-48 shrink-0">
+                <div className="w-48 shrink-0">
                   <Select
                     value={selectedSortId}
                     onValueChange={setSelectedSortId}
                   >
                     <SelectTrigger
                       aria-label="Criterio de ordenación"
-                      className="h-9 text-xs"
+                      className="h-9 text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                     >
                       <SelectValue placeholder="Ordenar por" />
                     </SelectTrigger>

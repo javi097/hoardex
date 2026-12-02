@@ -226,7 +226,7 @@ export function SocialFeedCard({
     <article
       id={`event-${event.id}`}
       className={cn(
-        'rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-card p-4 sm:p-5 shadow-sm transition-all hover:border-border hover:shadow-md',
+        'rounded-2xl border border-zinc-200 dark:border-border/80 bg-white dark:bg-card p-4 sm:p-5 shadow-sm transition-all hover:border-zinc-300 dark:hover:border-border hover:shadow-md',
         isHighlighted && 'ring-2 ring-primary/60 border-primary/60 bg-primary/5',
         className
       )}
@@ -288,7 +288,7 @@ export function SocialFeedCard({
 
             <div className="min-w-0 flex-1 space-y-2">
               {event.collection && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-2xs font-medium text-foreground">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100/80 dark:border-border/70 dark:bg-muted/40 px-2.5 py-0.5 text-2xs font-medium text-foreground">
                   <span
                     className="flex h-3.5 w-3.5 items-center justify-center rounded-sm text-white"
                     style={{ backgroundColor: event.collection.accentColor }}
@@ -320,7 +320,7 @@ export function SocialFeedCard({
                 )}
 
               {event.item.notes && (
-                <blockquote className="rounded-lg border-l-3 border-primary/60 bg-zinc-100/90 dark:bg-muted/45 px-3 py-2 text-xs sm:text-sm text-foreground italic leading-relaxed">
+                <blockquote className="rounded-lg border border-zinc-200/80 border-l-3 border-l-primary/70 dark:border-border/50 dark:border-l-primary/60 bg-zinc-50 dark:bg-muted/45 px-3 py-2 text-xs sm:text-sm text-foreground italic leading-relaxed">
                   &ldquo;{event.item.notes}&rdquo;
                 </blockquote>
               )}
@@ -332,7 +332,7 @@ export function SocialFeedCard({
       {event.type === 'achievement_unlocked' && event.achievement && (
         <div
           className={cn(
-            'mt-3.5 flex items-start gap-3.5 rounded-xl border p-3.5',
+            'mt-3.5 flex items-start gap-3.5 rounded-xl border p-3.5 shadow-2xs',
             TIER_STYLES[event.achievement.tier].boxClass
           )}
         >

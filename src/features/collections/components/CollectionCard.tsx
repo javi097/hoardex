@@ -42,14 +42,18 @@ export function CollectionCard({ collection, items, className }: Props) {
         } as React.CSSProperties
       }
       className={cn(
-        'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-card p-5 text-left shadow-sm transition-all hover:border-[var(--collection-accent)] hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--collection-accent)] focus-visible:ring-offset-2',
+        'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-white dark:bg-card p-5 text-left shadow-sm transition-all hover:border-[var(--collection-accent)] hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--collection-accent)] focus-visible:ring-offset-2',
         className
       )}
     >
-      {/* Indicador de acento superior */}
+      {/* Indicador de acento superior y tinte sutil */}
       <div className="absolute inset-x-0 top-0 h-1.5 bg-[var(--collection-accent)] opacity-95 transition-opacity group-hover:opacity-100" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-1.5 h-16 bg-gradient-to-b from-[var(--collection-accent)]/8 to-transparent dark:from-[var(--collection-accent)]/10"
+      />
 
-      <div>
+      <div className="relative">
         {/* Cabecera de la tarjeta */}
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -67,7 +71,7 @@ export function CollectionCard({ collection, items, className }: Props) {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 pt-1 text-xs font-semibold text-muted-foreground group-hover:text-foreground">
+          <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
             {collection.isPublic === false && (
               <span title="Colección privada" className="flex items-center">
                 <Lock
@@ -77,10 +81,12 @@ export function CollectionCard({ collection, items, className }: Props) {
                 />
               </span>
             )}
-            <span>
-              {completedCount} / {totalCount}
+            <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:bg-muted/60 dark:border-border/60 dark:text-foreground">
+              <span>
+                {completedCount} / {totalCount}
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 text-zinc-500 dark:text-muted-foreground" />
             </span>
-            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 text-muted-foreground" />
           </div>
         </div>
 
