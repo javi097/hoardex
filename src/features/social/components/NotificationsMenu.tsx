@@ -127,9 +127,9 @@ export function NotificationsMenu({ className }: Props) {
             ? `Notificaciones (${unreadCount} sin leer)`
             : 'Notificaciones'
         }
-        className="relative inline-flex items-center justify-center rounded-full border border-border/80 bg-background/80 w-8 h-8 px-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+        className="relative inline-flex items-center justify-center rounded-full border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-border/80 dark:bg-background/80 dark:text-foreground dark:hover:bg-muted min-h-10 min-w-10 md:min-h-8 md:min-w-8 w-10 h-10 md:w-8 md:h-8 px-0 focus-visible:ring-2 focus-visible:ring-ring shrink-0"
       >
-        <Bell className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        <Bell className="h-4 w-4 md:h-3.5 md:w-3.5 text-white dark:text-primary" aria-hidden="true" />
         {unreadCount > 0 && (
           <span
             data-testid="notifications-unread-badge"

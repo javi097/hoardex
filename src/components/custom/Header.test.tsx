@@ -160,4 +160,25 @@ describe('Header', () => {
       screen.getByRole('button', { name: /Notificaciones/i })
     ).toBeDefined();
   });
+
+  it('opens mobile navigation sheet with gamification summary and main navigation links', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    const mobileTrigger = screen.getByRole('button', {
+      name: /Abrir menú de navegación/i,
+    });
+    await user.click(mobileTrigger);
+
+    const nav = screen.getByRole('navigation', { name: /Menú móvil/i });
+    expect(nav).toBeDefined();
+    expect(screen.getByText('Mis Colecciones')).toBeDefined();
+    expect(screen.getByText(/Nv\. 1 · Iniciado/i)).toBeDefined();
+    expect(screen.getByText(/Racha:/i)).toBeDefined();
+    expect(screen.getByText(/Logros:/i)).toBeDefined();
+  });
 });

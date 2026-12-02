@@ -183,12 +183,12 @@ export function SocialPage() {
               </p>
             </div>
 
-            {/* Navegación por pestañas */}
+            {/* Navegación por pestañas (barra segmentada en una fila en móvil) */}
             <div
               role="tablist"
               aria-label="Secciones sociales"
               onKeyDown={handleTabKeyDown}
-              className="flex flex-wrap gap-2 border-b border-border/70 pb-3"
+              className="grid grid-cols-3 sm:inline-flex gap-1.5 rounded-2xl border border-zinc-200 dark:border-border/70 bg-card sm:bg-transparent p-1 sm:p-0 sm:border-0 sm:border-b sm:border-border/70 sm:rounded-none sm:pb-3 shadow-2xs sm:shadow-none"
             >
               <button
                 type="button"
@@ -198,13 +198,13 @@ export function SocialPage() {
                 aria-controls="panel-feed"
                 onClick={() => setActiveTab('feed')}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'feed'
                     ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
-                <Activity className="h-4 w-4" aria-hidden="true" />
+                <Activity className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Actividad</span>
               </button>
 
@@ -216,13 +216,13 @@ export function SocialPage() {
                 aria-controls="panel-friends"
                 onClick={() => setActiveTab('friends')}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'friends'
                     ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
-                <Users className="h-4 w-4" aria-hidden="true" />
+                <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Amigos ({acceptedFriendIds.length})</span>
                 {pendingReceivedRequests.length > 0 && (
                   <Badge
@@ -242,13 +242,13 @@ export function SocialPage() {
                 aria-controls="panel-search"
                 onClick={() => setActiveTab('search')}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer',
+                  'inline-flex min-h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap',
                   activeTab === 'search'
                     ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    : 'bg-transparent sm:bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
-                <Search className="h-4 w-4" aria-hidden="true" />
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Buscar</span>
               </button>
             </div>

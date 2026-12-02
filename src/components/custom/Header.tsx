@@ -1,10 +1,42 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { Layers, LogIn, Moon, Sparkles, Sun, Users } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import {
+  ExternalLink,
+  Flame,
+  FolderKanban,
+  Layers,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Sparkles,
+  Sun,
+  Trophy,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Separator } from '@/components/ui/separator';
 import { GamificationHeaderBar } from '@/features/gamification/components/GamificationHeaderBar';
+import { calculateLevelProgress } from '@/features/gamification/core/levels';
+import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import {
+  clearLastSyncedUserId,
+  clearLocalUserData,
+} from '@/features/sync/hooks/useSyncEngine';
+import { useProfileStore } from '@/features/users/store/profile.store';
+import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 import { useSocialStore } from '@/features/social/store/social.store';
 import { getPendingReceivedRequests } from '@/features/social/core/friendships';
 import { AccountMenu } from '@/features/sync/components/AccountMenu';
@@ -18,19 +50,39 @@ export interface Props {
 
 export function Header({ className }: Props) {
   const { theme, toggleTheme } = useTheme();
-  const { user, isSupabaseConfigured } = useAuth();
+  const { user, isSupabaseConfigured, signOut } = useAuth();
+  const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
+  const profile = useProfileStore((state) => state.profile);
+  const totalXp = useGamificationStore((state) => state.totalXp);
+  const streak = useGamificationStore((state) => state.streak);
+  const unlockedAchievements = useGamificationStore(
+    (state) => state.unlockedAchievements
+  );
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
 
   const pendingReceivedCount = user
     ? getPendingReceivedRequests(friendships, user.id).length
     : 0;
 
+  const levelProgress = calculateLevelProgress(totalXp);
+  const displayName = profile?.displayName || user?.email || 'Modo invitado';
+  const username = profile?.username;
+
+  const handleMobileSignOut = async () => {
+    setIsMobileMenuOpen(false);
+    await signOut();
+    clearLocalUserData();
+    clearLastSyncedUserId();
+  };
+
   return (
     <header
-      className={`sticky top-0 z-40 w-full border-b border-border/60 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 ${
+      className={`sticky top-0 z-40 w-full border-b border-zinc-200 dark:border-border/60 bg-white/95 dark:bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-white/85 dark:supports-backdrop-filter:bg-background/80 ${
         className ?? ''
       }`}
     >
@@ -40,18 +92,19 @@ export function Header({ className }: Props) {
           aria-label="Hoardex — Inicio"
           className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+          <div className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs">
             <Layers className="h-4 w-4" />
           </div>
-          <span className="hidden sm:inline font-heading text-lg font-bold tracking-tight text-foreground">
+          <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground">
             Hoardex
           </span>
         </Link>
 
-        <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
-          <GamificationHeaderBar />
+        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
+          {/* Barra de gamificación (solo escritorio) */}
+          <GamificationHeaderBar className="hidden md:flex" />
 
-          {/* Enlace accesible a Comunidad / Social */}
+          {/* Enlace accesible a Comunidad / Social (solo escritorio) */}
           <Link
             to="/social"
             aria-label={
@@ -63,10 +116,13 @@ export function Header({ className }: Props) {
                   })`
                 : 'Social'
             }
-            className="relative inline-flex items-center justify-center gap-1.5 rounded-full border border-border/80 bg-background/80 w-8 sm:w-auto sm:px-3 h-8 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+            className="hidden md:inline-flex relative items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-100 dark:border-border/80 dark:bg-background/80 dark:text-foreground dark:hover:bg-muted px-3 h-8 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring shrink-0"
           >
-            <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span className="hidden sm:inline">Social</span>
+            <Users
+              className="h-3.5 w-3.5 text-zinc-900 dark:text-primary"
+              aria-hidden="true"
+            />
+            <span>Social</span>
             {pendingReceivedCount > 0 && (
               <span
                 data-testid="social-pending-badge"
@@ -77,40 +133,42 @@ export function Header({ className }: Props) {
             )}
           </Link>
 
-          {/* Centro de Notificaciones Sociales (solo autenticado) */}
+          {/* Centro de Notificaciones Sociales (móvil y escritorio, solo autenticado) */}
           <NotificationsMenu />
 
-          {/* Botón destacado Hoardex Wrapped */}
+          {/* Botón destacado Hoardex Wrapped (solo escritorio) */}
           <Button
             variant="outline"
             size="sm"
             onClick={() => setIsWrappedOpen(true)}
-            className="gap-1.5 text-xs sm:text-sm font-semibold rounded-full w-8 px-0 sm:w-auto sm:px-3 h-8 border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300 shrink-0"
+            className="hidden md:inline-flex gap-1.5 text-sm font-semibold rounded-full px-3 h-8 border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-400 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300 shrink-0"
             aria-label="Ver Hoardex Wrapped"
           >
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-            <span className="hidden sm:inline">Wrapped</span>
+            <Sparkles className="h-3.5 w-3.5 text-indigo-300 dark:text-indigo-400" />
+            <span>Wrapped</span>
           </Button>
 
-          {/* Si el usuario está autenticado, muestra su menú de cuenta */}
-          {user ? (
-            <AccountMenu />
-          ) : (
-            isSupabaseConfigured && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsAuthOpen(true)}
-                aria-label="Iniciar sesión"
-                className="gap-1.5 text-xs sm:text-sm font-medium rounded-full w-8 px-0 sm:w-auto sm:px-3 h-8 border-border/80 shrink-0"
-              >
-                <LogIn className="h-3.5 w-3.5 text-primary" />
-                <span className="hidden sm:inline">Iniciar sesión</span>
-              </Button>
-            )
-          )}
+          {/* Menú de cuenta / Iniciar sesión (solo escritorio) */}
+          <div className="hidden md:flex items-center">
+            {user ? (
+              <AccountMenu />
+            ) : (
+              isSupabaseConfigured && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsAuthOpen(true)}
+                  aria-label="Iniciar sesión"
+                  className="gap-1.5 text-sm font-medium rounded-full px-3 h-8 border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white dark:border-border/80 dark:bg-transparent dark:text-foreground dark:hover:bg-muted shrink-0"
+                >
+                  <LogIn className="h-3.5 w-3.5 text-white dark:text-primary" />
+                  <span>Iniciar sesión</span>
+                </Button>
+              )
+            )}
+          </div>
 
-          {/* Selector de tema */}
+          {/* Selector de tema (siempre visible en móvil y escritorio) */}
           <Button
             variant="ghost"
             size="icon"
@@ -120,7 +178,7 @@ export function Header({ className }: Props) {
                 ? 'Cambiar a modo claro'
                 : 'Cambiar a modo oscuro'
             }
-            className="rounded-full text-foreground/80 hover:text-foreground h-8 w-8 shrink-0"
+            className="rounded-full border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-100 dark:border-transparent dark:bg-transparent dark:text-foreground/80 dark:hover:bg-muted dark:hover:text-foreground min-h-10 min-w-10 h-10 w-10 md:min-h-8 md:min-w-8 md:h-8 md:w-8 shrink-0"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4" />
@@ -128,12 +186,220 @@ export function Header({ className }: Props) {
               <Moon className="h-4 w-4" />
             )}
           </Button>
+
+          {/* Botón de Menú móvil (< md) */}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setIsMobileMenuOpen(true)}
+            aria-label="Abrir menú de navegación"
+            aria-expanded={isMobileMenuOpen}
+            className="relative inline-flex md:hidden items-center justify-center rounded-full border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-border/80 dark:bg-muted/40 dark:text-foreground min-h-10 min-w-10 h-10 w-10 p-0 shrink-0"
+          >
+            {user ? (
+              <UserAvatar
+                avatarUrl={profile?.avatarUrl}
+                displayName={displayName}
+                username={username}
+                size="sm"
+                className="h-8 w-8 text-2xs"
+              />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+            {pendingReceivedCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-rose-500"
+              />
+            )}
+          </Button>
         </div>
       </div>
+
+      {/* Sheet de menú móvil cómodo y táctil */}
+      <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+        <SheetContent
+          side="right"
+          className="w-[88vw] max-w-sm overflow-y-auto p-5"
+        >
+          <SheetHeader className="text-left pb-3">
+            <div className="flex items-center gap-3 pr-6">
+              {user ? (
+                <UserAvatar
+                  avatarUrl={profile?.avatarUrl}
+                  displayName={displayName}
+                  username={username}
+                  size="md"
+                />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground">
+                  <Layers className="h-5 w-5" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <SheetTitle className="text-base font-bold truncate">
+                  {user ? displayName : 'Hoardex'}
+                </SheetTitle>
+                <SheetDescription className="text-xs truncate">
+                  {user
+                    ? username
+                      ? `@${username}`
+                      : user.email
+                    : 'Modo invitado en memoria'}
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
+
+          <div className="mt-2 space-y-5">
+            {/* Resumen de Nivel / Racha / Logros */}
+            <Link
+              to="/achievements"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block rounded-xl border border-zinc-200 dark:border-border/70 bg-zinc-100/80 dark:bg-muted/40 p-3.5 transition-colors hover:bg-zinc-200/70 dark:hover:bg-muted/70"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-heading font-bold text-foreground">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  Nv. {levelProgress.level} · {levelProgress.title}
+                </span>
+                <span className="font-mono text-2xs text-muted-foreground">
+                  {levelProgress.progressPercentage}%
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-muted">
+                <div
+                  className="h-full bg-amber-500 rounded-full"
+                  style={{ width: `${levelProgress.progressPercentage}%` }}
+                />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <Flame className="h-3.5 w-3.5 text-amber-500" />
+                  Racha: <strong className="text-foreground">{streak.currentStreak}d</strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  Logros:{' '}
+                  <strong className="text-foreground">
+                    {unlockedAchievements.length}/{ACHIEVEMENTS.length}
+                  </strong>
+                </span>
+              </div>
+            </Link>
+
+            {/* Navegación principal */}
+            <nav aria-label="Menú móvil" className="space-y-2">
+              <Link
+                to="/"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-zinc-200 dark:border-border/60 bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <FolderKanban className="h-4 w-4 text-primary" />
+                <span>Mis Colecciones</span>
+              </Link>
+
+              <Link
+                to="/social"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-border/60 bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <span className="flex items-center gap-3">
+                  <Users className="h-4 w-4 text-primary" />
+                  <span>Social</span>
+                </span>
+                {pendingReceivedCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-xs font-bold text-white">
+                    {pendingReceivedCount}
+                  </span>
+                )}
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsWrappedOpen(true);
+                }}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-zinc-900 bg-zinc-900 text-white dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4 text-indigo-300 dark:text-indigo-400" />
+                <span>Wrapped</span>
+              </button>
+            </nav>
+
+            <Separator />
+
+            {/* Opciones de cuenta */}
+            <div className="space-y-2">
+              {user ? (
+                <>
+                  {username && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        navigate(`/u/${username}`);
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      <ExternalLink className="h-4 w-4 text-primary" />
+                      <span>Ver mi perfil público</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsProfileSettingsOpen(true);
+                    }}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  >
+                    <UserCog className="h-4 w-4 text-primary" />
+                    <span>Editar perfil</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleMobileSignOut()}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Cerrar sesión</span>
+                  </button>
+                </>
+              ) : (
+                isSupabaseConfigured && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsAuthOpen(true);
+                    }}
+                    className="min-h-11 w-full gap-2 text-sm font-semibold"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Iniciar sesión o registrarse</span>
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Diálogos modales */}
       <AuthDialog open={isAuthOpen} onOpenChange={setIsAuthOpen} />
       <WrappedDialog open={isWrappedOpen} onOpenChange={setIsWrappedOpen} />
+      {user && (
+        <ProfileSettingsDialog
+          open={isProfileSettingsOpen}
+          onOpenChange={setIsProfileSettingsOpen}
+        />
+      )}
     </header>
   );
 }

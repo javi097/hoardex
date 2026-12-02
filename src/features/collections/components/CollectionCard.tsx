@@ -12,6 +12,8 @@ export interface Props {
   className?: string;
 }
 
+const SHORT_TITLE_MAX_LENGTH = 18;
+
 export function CollectionCard({ collection, items, className }: Props) {
   // Ítems completados de la colección
   const completedCount = items.filter((item) => {
@@ -29,6 +31,8 @@ export function CollectionCard({ collection, items, className }: Props) {
     .slice(-4)
     .reverse();
 
+  const isShortTitle = collection.name.length <= SHORT_TITLE_MAX_LENGTH;
+
   return (
     <Link
       to={`/collection/${collection.id}`}
@@ -38,26 +42,32 @@ export function CollectionCard({ collection, items, className }: Props) {
         } as React.CSSProperties
       }
       className={cn(
-        'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/70 bg-card p-5 text-left transition-all hover:border-[var(--collection-accent)] hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--collection-accent)] focus-visible:ring-offset-2',
+        'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-card p-5 text-left shadow-sm transition-all hover:border-[var(--collection-accent)] hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--collection-accent)] focus-visible:ring-offset-2',
         className
       )}
     >
-      {/* Indicador de acento superior sutil */}
-      <div
-        className="absolute inset-x-0 top-0 h-1 bg-[var(--collection-accent)] opacity-85 transition-opacity group-hover:opacity-100"
-      />
+      {/* Indicador de acento superior */}
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-[var(--collection-accent)] opacity-95 transition-opacity group-hover:opacity-100" />
 
       <div>
         {/* Cabecera de la tarjeta */}
-        <div className="flex items-start justify-between gap-3">
-          <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-transform group-hover:scale-105"
-            style={{ backgroundColor: collection.accentColor }}
-          >
-            <CollectionIcon name={collection.icon} className="h-5 w-5" />
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-transform group-hover:scale-105"
+              style={{ backgroundColor: collection.accentColor }}
+            >
+              <CollectionIcon name={collection.icon} className="h-5 w-5" />
+            </div>
+
+            {isShortTitle && (
+              <h3 className="collection-accent-title font-heading text-base sm:text-lg font-bold tracking-tight leading-snug min-w-0 flex-1 line-clamp-2">
+                {collection.name}
+              </h3>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground group-hover:text-foreground">
+          <div className="flex shrink-0 items-center gap-1.5 pt-1 text-xs font-semibold text-muted-foreground group-hover:text-foreground">
             {collection.isPublic === false && (
               <span title="Colección privada" className="flex items-center">
                 <Lock
@@ -74,17 +84,19 @@ export function CollectionCard({ collection, items, className }: Props) {
           </div>
         </div>
 
-        {/* Título y descripción */}
-        <div className="mt-3.5">
-          <h3 className="font-heading text-lg font-bold tracking-tight text-foreground line-clamp-1 group-hover:text-[var(--collection-accent)] transition-colors">
-            {collection.name}
-          </h3>
+        {/* Título largo (debajo del icono) y descripción */}
+        <div className={cn(isShortTitle ? 'mt-3' : 'mt-3.5')}>
+          {!isShortTitle && (
+            <h3 className="collection-accent-title font-heading text-lg font-bold tracking-tight leading-snug line-clamp-2 mb-1">
+              {collection.name}
+            </h3>
+          )}
           {collection.description ? (
-            <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+            <p className="text-xs text-muted-foreground line-clamp-2">
               {collection.description}
             </p>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground/60 italic">
+            <p className="text-xs text-muted-foreground/70 italic">
               Sin descripción
             </p>
           )}
@@ -92,7 +104,7 @@ export function CollectionCard({ collection, items, className }: Props) {
       </div>
 
       {/* Miniaturas de portadas recientes y barra de progreso */}
-      <div className="mt-4 pt-3 border-t border-border/50">
+      <div className="mt-4 pt-3 border-t border-zinc-200/80 dark:border-border/50">
         {recentCovers.length > 0 ? (
           <div className="flex items-center gap-1.5 mb-3">
             {recentCovers.map((item) => (
@@ -108,19 +120,19 @@ export function CollectionCard({ collection, items, className }: Props) {
               </div>
             ))}
             {totalCount > recentCovers.length && (
-              <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded bg-muted/60 text-[10px] font-semibold text-muted-foreground">
+              <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold text-muted-foreground">
                 +{totalCount - recentCovers.length}
               </div>
             )}
           </div>
         ) : (
-          <div className="flex h-12 items-center text-xs text-muted-foreground/60 italic mb-3">
+          <div className="flex h-12 items-center text-xs text-muted-foreground/70 italic mb-3">
             Aún no hay ítems en esta colección
           </div>
         )}
 
         {/* Barra de progreso */}
-        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+        <div className="w-full bg-zinc-200 dark:bg-muted rounded-full h-2 overflow-hidden">
           <div
             className="h-full bg-[var(--collection-accent)] transition-all duration-500 rounded-full"
             style={{ width: `${progressPercent}%` }}

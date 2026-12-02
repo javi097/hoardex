@@ -79,30 +79,38 @@ const TIER_STYLES: Record<
   bronze: {
     label: 'Bronce',
     badgeClass:
-      'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-600/20',
-    boxClass: 'border-amber-600/30 bg-amber-500/5',
-    iconClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+      'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-600/30',
+    boxClass:
+      'border-amber-600/35 bg-amber-50/90 dark:border-amber-500/30 dark:bg-amber-500/10',
+    iconClass:
+      'bg-amber-500/20 text-amber-700 dark:text-amber-400',
   },
   silver: {
     label: 'Plata',
     badgeClass:
-      'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/20',
-    boxClass: 'border-slate-400/35 bg-slate-500/5',
-    iconClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+      'bg-slate-500/15 text-slate-800 dark:text-slate-300 border-slate-500/30',
+    boxClass:
+      'border-slate-400/50 bg-slate-100/90 dark:border-slate-400/35 dark:bg-slate-500/10',
+    iconClass:
+      'bg-slate-500/20 text-slate-700 dark:text-slate-300',
   },
   gold: {
     label: 'Oro',
     badgeClass:
-      'bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 border-yellow-500/30',
-    boxClass: 'border-yellow-500/35 bg-yellow-500/10',
-    iconClass: 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400',
+      'bg-yellow-500/20 text-yellow-800 dark:text-yellow-300 border-yellow-600/35',
+    boxClass:
+      'border-yellow-500/45 bg-yellow-50/90 dark:border-yellow-500/35 dark:bg-yellow-500/10',
+    iconClass:
+      'bg-yellow-500/25 text-yellow-700 dark:text-yellow-400',
   },
   platinum: {
     label: 'Platino',
     badgeClass:
-      'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
-    boxClass: 'border-cyan-500/35 bg-cyan-500/10',
-    iconClass: 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400',
+      'bg-cyan-500/20 text-cyan-800 dark:text-cyan-300 border-cyan-600/35',
+    boxClass:
+      'border-cyan-500/45 bg-cyan-50/90 dark:border-cyan-500/35 dark:bg-cyan-500/10',
+    iconClass:
+      'bg-cyan-500/20 text-cyan-700 dark:text-cyan-400',
   },
 };
 
@@ -218,7 +226,7 @@ export function SocialFeedCard({
     <article
       id={`event-${event.id}`}
       className={cn(
-        'rounded-2xl border border-border/70 bg-card p-4 sm:p-5 shadow-2xs transition-all hover:border-border hover:shadow-sm',
+        'rounded-2xl border border-zinc-200/90 dark:border-border/80 bg-card p-4 sm:p-5 shadow-sm transition-all hover:border-border hover:shadow-md',
         isHighlighted && 'ring-2 ring-primary/60 border-primary/60 bg-primary/5',
         className
       )}
@@ -312,7 +320,7 @@ export function SocialFeedCard({
                 )}
 
               {event.item.notes && (
-                <blockquote className="rounded-lg border-l-2 border-primary/50 bg-muted/30 px-3 py-2 text-xs sm:text-sm text-foreground/90 italic leading-relaxed">
+                <blockquote className="rounded-lg border-l-3 border-primary/60 bg-zinc-100/90 dark:bg-muted/45 px-3 py-2 text-xs sm:text-sm text-foreground italic leading-relaxed">
                   &ldquo;{event.item.notes}&rdquo;
                 </blockquote>
               )}
@@ -450,7 +458,7 @@ export function SocialFeedCard({
                 return (
                   <li
                     key={comment.id}
-                    className="flex items-start gap-2.5 rounded-xl bg-muted/35 px-3 py-2.5"
+                    className="flex items-start gap-2.5 rounded-xl border border-zinc-200/70 dark:border-border/50 bg-zinc-100/80 dark:bg-muted/40 px-3 py-2.5"
                   >
                     <Link
                       to={authorProfileUrl}

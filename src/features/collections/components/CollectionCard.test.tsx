@@ -63,4 +63,42 @@ describe('CollectionCard component', () => {
     const lockIcon = screen.getByLabelText('Colección privada');
     expect(lockIcon).toBeDefined();
   });
+
+  it('places short titles (<= 18 chars) beside the icon and long titles (> 18 chars) below it with accent color', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <CollectionCard
+          collection={{ ...sampleCollection, name: 'Videojuegos' }}
+          items={sampleItems}
+        />
+      </MemoryRouter>
+    );
+
+    const shortHeading = screen.getByRole('heading', { name: 'Videojuegos' });
+    expect(shortHeading.className).toContain('collection-accent-title');
+    // Cabecera contiene al heading cuando es corto
+    const headerRow = container.querySelector('.flex.items-start.justify-between');
+    expect(headerRow?.contains(shortHeading)).toBe(true);
+
+    rerender(
+      <MemoryRouter>
+        <CollectionCard
+          collection={{
+            ...sampleCollection,
+            name: 'Películas y Series Favoritas',
+          }}
+          items={sampleItems}
+        />
+      </MemoryRouter>
+    );
+
+    const longHeading = screen.getByRole('heading', {
+      name: 'Películas y Series Favoritas',
+    });
+    expect(longHeading.className).toContain('collection-accent-title');
+    const updatedHeaderRow = container.querySelector(
+      '.flex.items-start.justify-between'
+    );
+    expect(updatedHeaderRow?.contains(longHeading)).toBe(false);
+  });
 });

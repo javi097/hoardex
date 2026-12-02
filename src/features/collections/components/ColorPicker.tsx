@@ -11,7 +11,7 @@ const PRESET_COLORS = [
   { hex: '#6366f1', label: 'Índigo (Videojuegos)' },
   { hex: '#10b981', label: 'Esmeralda (Libros)' },
   { hex: '#f59e0b', label: 'Ámbar (Juegos de mesa)' },
-  { hex: '#ec4899', label: 'Rosa (Figuras)' },
+  { hex: '#ec4899', label: 'Rosa (Películas y Series)' },
   { hex: '#14b8a6', label: 'Turquesa (Música)' },
   { hex: '#8b5cf6', label: 'Violeta (Personalizada)' },
   { hex: '#3b82f6', label: 'Azul' },
