@@ -224,7 +224,7 @@ export function Header({ className }: Props) {
       <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
         <SheetContent
           side="right"
-          className="w-[88vw] max-w-sm overflow-y-auto p-5"
+          className="w-[88vw] max-w-sm overflow-y-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]"
         >
           <SheetHeader className="text-left pb-3">
             <div className="flex items-center gap-3 pr-6">

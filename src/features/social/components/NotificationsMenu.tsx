@@ -143,7 +143,7 @@ export function NotificationsMenu({ className }: Props) {
       {isOpen && (
         <section
           aria-label="Notificaciones sociales"
-          className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[75vh] overflow-y-auto rounded-2xl border border-border/80 bg-popover/95 p-3 shadow-xl backdrop-blur-md z-50 text-foreground animate-in fade-in-0 zoom-in-95"
+          className="fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+4rem)] sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[75vh] overflow-y-auto rounded-2xl border border-border/80 bg-popover/95 p-3 shadow-xl backdrop-blur-md z-50 text-foreground animate-in fade-in-0 zoom-in-95"
         >
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border/60">
             <h2 className="font-heading text-sm font-bold text-foreground">
