@@ -56,9 +56,11 @@ export function AccountMenu({ className }: Props) {
 
   const handleSignOutClick = async () => {
     setIsOpen(false);
+    clearLastSyncedUserId();
     await signOut();
     clearLocalUserData();
-    clearLastSyncedUserId();
+    window.scrollTo({ top: 0 });
+    navigate('/', { replace: true });
   };
 
   const displayName = profile?.displayName || user.email || 'Usuario';

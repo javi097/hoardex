@@ -6,8 +6,8 @@
   - **Spec 010 + Notificaciones:** `feed_likes`, `feed_comments`, `useFeedInteractions`, `SocialFeedCard` con hilo colapsable, `useSocialFeed` (propio + amigos), `NotificationsMenu` con deep-link `/social?event=...` y cierre al clic fuera.
   - **Modo invitado sin persistencia (`authAwareStateStorage`):** Los stores solo persisten en `localStorage` con sesión o `hoardex-last-synced-user-id`; `HomePage` muestra banner de invitado.
   - **Plantillas y proveedores:** `"Películas y Series"` (`tmdbProvider` + fallback TVMaze), `musicbrainzProvider`, `bggProvider` (Wikidata SPARQL `wd:Q131436` + `wdt:P2339` + token opcional BGG).
-  - **Pulido móvil (`360px–393px`) y contraste claro/oscuro:** `Header` con menú móvil `Sheet` (tarjeta ámbar en claro y botones con iconos tintados), fondo `#eceef2` con tarjetas blancas (`#ffffff`), `BackToCollectionsLink` táctil en vistas interiores, `CollectionCard` con tinte superior y contador en píldora, y pestañas segmentadas (`bg-zinc-200/80` + activa `bg-zinc-900`) en `SocialPage`.
-- **Métricas globales:** 76 suites, tests 100% verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
+  - **Pulido móvil (`360px–393px`), iOS Safari y contraste claro/oscuro:** `Header` con menú móvil `Sheet` y `pt-[env(safe-area-inset-top)]`, `HomePage` con `pt-8`, formularios `text-base md:text-sm` sin `autoFocus` en `< 768px`, `signOut` inmediato (`scope: 'local'` + global no bloqueante, limpieza en memoria y redirección a `/`), fondo `#eceef2` con tarjetas blancas, `BackToCollectionsLink` táctil, `CollectionCard` con contador en píldora y `CollectionPage` con selector móvil de estado.
+- **Métricas globales:** 77 suites, 475 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
 
 ## Decisiones de arquitectura (y su porqué)
 - **Controles compartidos en `Header` sin duplicar nodos:** `NotificationsMenu` y selector de tema se renderizan una vez y la navegación de escritorio usa `hidden md:*`, evitando duplicados en DOM/tests y manteniendo `360px` limpio.

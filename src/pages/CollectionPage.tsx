@@ -313,7 +313,7 @@ export function CollectionPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar por título o autor/subtítulo..."
-                  className="pl-9 pr-8 h-9 text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                  className="pl-9 pr-8 h-9 text-base md:text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                 />
                 {searchQuery && (
                   <button
@@ -335,7 +335,7 @@ export function CollectionPage() {
                 >
                   <SelectTrigger
                     aria-label="Filtrar por estado"
-                    className="h-9 w-full text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                    className="h-9 w-full text-base md:text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                   >
                     <SelectValue placeholder="Estado" />
                   </SelectTrigger>
@@ -360,7 +360,7 @@ export function CollectionPage() {
                 >
                   <SelectTrigger
                     aria-label="Criterio de ordenación"
-                    className="h-9 w-full text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                    className="h-9 w-full text-base md:text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                   >
                     <SelectValue placeholder="Ordenar por" />
                   </SelectTrigger>
@@ -397,7 +397,7 @@ export function CollectionPage() {
                   >
                     <SelectTrigger
                       aria-label="Criterio de ordenación"
-                      className="h-9 text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
+                      className="h-9 text-base md:text-xs bg-white dark:bg-card border-zinc-200/90 dark:border-border"
                     >
                       <SelectValue placeholder="Ordenar por" />
                     </SelectTrigger>

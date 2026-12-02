@@ -237,7 +237,7 @@ export function WrappedDialog({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-700 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                className="bg-slate-800 text-base md:text-xs font-semibold text-slate-200 border border-slate-700 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                 aria-label="Seleccionar año de Wrapped"
               >
                 {availableYears.map((yr) => (

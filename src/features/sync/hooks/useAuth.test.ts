@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase', () => ({
         mockSignInWithOAuth(params),
       signUp: (credentials: { email: string; password: string }) =>
         mockSignUp(credentials),
-      signOut: () => mockSignOut(),
+      signOut: (options?: { scope?: string }) => mockSignOut(options),
     },
   },
 }));
@@ -217,7 +217,7 @@ describe('useAuth', () => {
       await result.current.signOut();
     });
 
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(useSyncStore.getState().user).toBeNull();
     expect(useSyncStore.getState().syncStatus).toBe('local');
 

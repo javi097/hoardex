@@ -107,7 +107,7 @@ export function CollectionForm({
             if (error) setError(null);
           }}
           placeholder="p. ej. Mis Videojuegos Favoritos"
-          autoFocus
+          autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
         />
       </div>
 

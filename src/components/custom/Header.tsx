@@ -75,14 +75,16 @@ export function Header({ className }: Props) {
 
   const handleMobileSignOut = async () => {
     setIsMobileMenuOpen(false);
+    clearLastSyncedUserId();
     await signOut();
     clearLocalUserData();
-    clearLastSyncedUserId();
+    window.scrollTo({ top: 0 });
+    navigate('/', { replace: true });
   };
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full border-b border-zinc-200/90 dark:border-border/60 bg-white/95 dark:bg-background/95 shadow-xs backdrop-blur-md supports-backdrop-filter:bg-white/85 dark:supports-backdrop-filter:bg-background/80 ${
+      className={`sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] border-b border-zinc-200/90 dark:border-border/60 bg-white/95 dark:bg-background/95 shadow-xs backdrop-blur-md supports-backdrop-filter:bg-white/85 dark:supports-backdrop-filter:bg-background/80 ${
         className ?? ''
       }`}
     >

@@ -355,7 +355,7 @@ export function AddItemSheet({
                 onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder="Buscar por título, autor o medio..."
                 className="h-9"
-                autoFocus
+                autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
               />
               <Button type="submit" disabled={isSearching} className="gap-1.5">
                 {isSearching ? (

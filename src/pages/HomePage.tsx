@@ -22,7 +22,7 @@ export function HomePage() {
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Header />
 
-      <main className="container mx-auto max-w-7xl flex-1 px-4 sm:px-6 py-6 sm:py-8">
+      <main className="container mx-auto max-w-7xl flex-1 px-4 sm:px-6 pt-8 pb-6 sm:py-8">
         {/* Encabezado y acción principal */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/50">
           <div>

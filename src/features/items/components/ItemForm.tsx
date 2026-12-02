@@ -68,7 +68,7 @@ export function ItemForm({
             if (error) setError(null);
           }}
           placeholder="p. ej. The Legend of Zelda: Ocarina of Time"
-          autoFocus
+          autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
         />
       </div>
 

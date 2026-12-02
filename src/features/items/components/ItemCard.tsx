@@ -198,7 +198,7 @@ export function ItemCard({
           >
             <SelectTrigger
               aria-label={`Estado actual de ${item.title}`}
-              className="h-7 text-xs bg-zinc-100/80 hover:bg-zinc-200/70 border-zinc-200 text-zinc-800 dark:bg-muted/40 dark:hover:bg-muted/70 dark:border-border/60 dark:text-foreground"
+              className="h-8 md:h-7 text-base md:text-xs bg-zinc-100/80 hover:bg-zinc-200/70 border-zinc-200 text-zinc-800 dark:bg-muted/40 dark:hover:bg-muted/70 dark:border-border/60 dark:text-foreground"
             >
               <SelectValue placeholder="Estado" />
             </SelectTrigger>

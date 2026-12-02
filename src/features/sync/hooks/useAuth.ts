@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useSyncStore } from '@/features/sync/store/sync.store';
+import { useProfileStore } from '@/features/users/store/profile.store';
 
 export interface AuthActionResult {
   success: boolean;
@@ -155,15 +156,20 @@ export function useAuth(): UseAuthReturn {
   );
 
   const signOut = useCallback(async (): Promise<void> => {
+    setUser(null);
+    setSyncStatus('local');
+    useProfileStore.getState().clearProfile();
+
     try {
       if (isSupabaseConfigured && supabase) {
-        await supabase.auth.signOut();
+        // Cierre global en segundo plano sin bloquear si la red móvil tarda
+        void supabase.auth.signOut().catch(() => undefined);
+        // Cierre local inmediato para limpiar el almacenamiento de sesión de Supabase
+        await supabase.auth.signOut({ scope: 'local' });
       }
     } catch (err: unknown) {
       console.error('Error al cerrar sesión en Supabase:', err);
     } finally {
-      setUser(null);
-      setSyncStatus('local');
       toast.info('Sesión cerrada. Ahora estás en modo local.');
     }
   }, [setUser, setSyncStatus]);

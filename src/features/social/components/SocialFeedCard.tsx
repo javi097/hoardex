@@ -534,7 +534,7 @@ export function SocialFeedCard({
               onKeyDown={handleCommentKeyDown}
               placeholder="Escribe un comentario..."
               disabled={isSubmittingComment}
-              className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-base md:text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             />
             <div className="flex items-center justify-between gap-2">
               <span

@@ -111,7 +111,7 @@ export function StatusesEditor({ value, onChange, className }: Props) {
               value={status.label}
               onChange={(e) => handleLabelChange(index, e.target.value)}
               placeholder="Nombre del estado"
-              className="h-8 text-xs bg-background"
+              className="h-9 md:h-8 text-base md:text-xs bg-background"
             />
 
             {/* Botón eliminar */}

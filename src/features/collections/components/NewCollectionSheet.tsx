@@ -17,7 +17,6 @@ import type { CollectionTemplate } from '@/interfaces/collection.interface';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { CollectionForm } from './CollectionForm';
 import { CollectionIcon } from '@/lib/icons';
-import { Button } from '@/components/ui/button';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
@@ -89,26 +88,28 @@ export function NewCollectionSheet({ open, onOpenChange, onCreated }: Props) {
     >
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md md:max-w-lg overflow-y-auto"
+        className="w-full sm:max-w-md md:max-w-lg overflow-y-auto overflow-x-hidden"
       >
         <SheetHeader className="pb-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-3">
             {isFormActive && (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={handleResetStep}
-                aria-label="Volver a selección de plantillas"
-                className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
+              <div>
+                <button
+                  type="button"
+                  onClick={handleResetStep}
+                  aria-label="Volver a selección de plantillas"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer bg-white text-zinc-900 border-zinc-300 shadow-xs hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowLeft className="h-4 w-4 shrink-0" />
+                  <span>Plantillas</span>
+                </button>
+              </div>
             )}
-            <div>
-              <SheetTitle className="text-xl">
+            <div className="min-w-0">
+              <SheetTitle className="text-xl break-words">
                 {isFormActive ? 'Personalizar colección' : 'Nueva colección'}
               </SheetTitle>
-              <SheetDescription>
+              <SheetDescription className="break-words">
                 {isFormActive
                   ? 'Ajusta los detalles antes de crear tu colección.'
                   : 'Elige una plantilla rápida o empieza una desde cero.'}
@@ -144,11 +145,11 @@ export function NewCollectionSheet({ open, onOpenChange, onCreated }: Props) {
                         {tmpl.defaultStatuses.length} estados
                       </span>
                     </div>
-                    <div>
-                      <h4 className="font-semibold text-sm text-foreground">
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-sm text-foreground break-words">
                         {tmpl.name}
                       </h4>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                      <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 break-words">
                         {tmpl.description}
                       </p>
                     </div>
