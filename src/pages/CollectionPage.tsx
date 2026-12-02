@@ -37,6 +37,10 @@ import {
   ITEM_SORT_OPTIONS,
   filterAndSortItems,
 } from '@/features/items/core/sorting';
+import {
+  isMoviesOrSeriesCollection,
+  resolveEffectiveProvider,
+} from '@/features/collections/core/templates';
 import { cn } from '@/lib/utils';
 
 export function CollectionPage() {
@@ -112,6 +116,9 @@ export function CollectionPage() {
       </div>
     );
   }
+
+  const isMoviesCollection = isMoviesOrSeriesCollection(collection);
+  const effectiveProvider = resolveEffectiveProvider(collection);
 
   const completedCount = items.filter((item) => {
     const status = collection.statuses.find((s) => s.id === item.statusId);
@@ -215,7 +222,7 @@ export function CollectionPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  {collection.provider === 'tmdb' && (
+                  {isMoviesCollection && (
                     <Button
                       type="button"
                       variant="outline"
@@ -479,7 +486,7 @@ export function CollectionPage() {
                   item={item}
                   statuses={collection.statuses}
                   accentColor={collection.accentColor}
-                  provider={collection.provider}
+                  provider={effectiveProvider}
                   onSelect={(clicked) => setSelectedItemId(clicked.id)}
                 />
               ))}
@@ -514,7 +521,7 @@ export function CollectionPage() {
       />
 
       {/* Diálogo de importación desde Letterboxd (solo Películas y Series) */}
-      {collection.provider === 'tmdb' && (
+      {isMoviesCollection && (
         <LetterboxdImportDialog
           open={isLetterboxdOpen}
           onOpenChange={setIsLetterboxdOpen}

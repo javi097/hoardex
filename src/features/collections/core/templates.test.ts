@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COLLECTION_TEMPLATES,
   createCollection,
+  isMoviesOrSeriesCollection,
+  resolveEffectiveProvider,
   validateStatuses,
 } from './templates';
 import type { CollectionStatus } from '@/interfaces/collection.interface';
@@ -186,6 +188,70 @@ describe('templates core logic', () => {
 
       const musicTemplate = COLLECTION_TEMPLATES.find((t) => t.id === 'music');
       expect(musicTemplate?.provider).toBe('musicbrainz');
+    });
+  });
+
+  describe('isMoviesOrSeriesCollection & resolveEffectiveProvider', () => {
+    it('detects movies/series by provider, icon, or normalized title', () => {
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Mi lista',
+          icon: 'LayoutGrid',
+          provider: 'tmdb',
+        })
+      ).toBe(true);
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Mi lista',
+          icon: 'LayoutGrid',
+          provider: 'tvmaze',
+        })
+      ).toBe(true);
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Catálogo',
+          icon: 'Film',
+          provider: 'manual',
+        })
+      ).toBe(true);
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Películas y Series',
+          icon: 'LayoutGrid',
+          provider: 'manual',
+        })
+      ).toBe(true);
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Cine Clásico',
+          icon: 'LayoutGrid',
+          provider: 'manual',
+        })
+      ).toBe(true);
+      expect(
+        isMoviesOrSeriesCollection({
+          name: 'Videojuegos',
+          icon: 'Gamepad2',
+          provider: 'rawg',
+        })
+      ).toBe(false);
+    });
+
+    it('recovers tmdb as effective provider when movies collection was downgraded to manual', () => {
+      expect(
+        resolveEffectiveProvider({
+          name: 'Películas y Series',
+          icon: 'Film',
+          provider: 'manual',
+        })
+      ).toBe('tmdb');
+      expect(
+        resolveEffectiveProvider({
+          name: 'Videojuegos',
+          icon: 'Gamepad2',
+          provider: 'rawg',
+        })
+      ).toBe('rawg');
     });
   });
 });

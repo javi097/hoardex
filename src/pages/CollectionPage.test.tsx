@@ -124,4 +124,30 @@ describe('CollectionPage', () => {
       screen.getByRole('dialog', { name: /Importar desde Letterboxd/i })
     ).toBeDefined();
   });
+
+  it('keeps Importar Letterboxd button permanently visible even if provider is manual or after re-rendering the route', () => {
+    useCollectionsStore.setState({
+      collections: [
+        {
+          ...MOCK_COLLECTION,
+          id: 'col-1',
+          name: 'Películas y Series',
+          icon: 'Film',
+          provider: 'manual',
+        },
+      ],
+    });
+
+    const { unmount } = renderPage();
+    expect(
+      screen.getByRole('button', { name: /Importar Letterboxd/i })
+    ).toBeDefined();
+    unmount();
+
+    // Simula navegar fuera y volver a montar la ruta
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: /Importar Letterboxd/i })
+    ).toBeDefined();
+  });
 });

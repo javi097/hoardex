@@ -11,10 +11,15 @@ const VALID_PROVIDERS: readonly ProviderType[] = [
   'manual',
   'rawg',
   'openLibrary',
+  'tmdb',
+  'musicbrainz',
   'bgg',
 ] as const;
 
 function normalizeProvider(provider: string): ProviderType {
+  if (provider === 'tvmaze') {
+    return 'tmdb';
+  }
   return VALID_PROVIDERS.includes(provider as ProviderType)
     ? (provider as ProviderType)
     : 'manual';

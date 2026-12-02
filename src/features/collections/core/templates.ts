@@ -3,9 +3,56 @@ import type {
   CollectionStatus,
   CollectionTemplate,
   CreateCollectionParams,
+  ProviderType,
 } from '@/interfaces/collection.interface';
 
 export type { CreateCollectionParams };
+
+const MOVIE_SERIES_ICONS = new Set(['Film', 'Clapperboard', 'Tv', 'Video']);
+const MOVIE_SERIES_KEYWORDS = ['pelicula', 'serie', 'cine', 'movie'];
+
+function normalizeSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Detecta de forma robusta si una colección corresponde a Películas y Series,
+ * incluso si tras una sincronización previa el campo provider quedó como 'manual' o vacío.
+ */
+export function isMoviesOrSeriesCollection(
+  collection: Pick<Collection, 'icon' | 'name'> & { provider?: string }
+): boolean {
+  const rawProvider = String(collection.provider ?? '').toLowerCase();
+  if (rawProvider === 'tmdb' || rawProvider === 'tvmaze') {
+    return true;
+  }
+  if (MOVIE_SERIES_ICONS.has(collection.icon)) {
+    return true;
+  }
+  const normalizedName = normalizeSearchText(collection.name);
+  return MOVIE_SERIES_KEYWORDS.some((keyword) =>
+    normalizedName.includes(keyword)
+  );
+}
+
+/**
+ * Devuelve el proveedor efectivo de la colección, recuperando 'tmdb' para
+ * colecciones de Películas y Series cuyo provider se hubiera degradado a 'manual'.
+ */
+export function resolveEffectiveProvider(
+  collection: Pick<Collection, 'provider' | 'icon' | 'name'>
+): ProviderType {
+  if (collection.provider && collection.provider !== 'manual') {
+    return collection.provider;
+  }
+  if (isMoviesOrSeriesCollection(collection)) {
+    return 'tmdb';
+  }
+  return collection.provider ?? 'manual';
+}
 
 export function validateStatuses(statuses: CollectionStatus[]): void {
   const completed = statuses.filter((status) => status.isCompleted);

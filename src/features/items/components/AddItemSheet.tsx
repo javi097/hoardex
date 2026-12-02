@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/custom/EmptyState';
 import { SearchResultCard } from './SearchResultCard';
 import { ItemForm } from './ItemForm';
 import { getSearchProvider } from '@/providers';
+import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 import {
   createItemFromSearchResult,
   createItemManual,
@@ -39,7 +40,8 @@ export function AddItemSheet({
   onOpenChange,
   onAdded,
 }: Props) {
-  const isManualCollection = collection.provider === 'manual';
+  const effectiveProvider = resolveEffectiveProvider(collection);
+  const isManualCollection = effectiveProvider === 'manual';
 
   const [tab, setTab] = useState<'search' | 'manual'>(
     isManualCollection ? 'manual' : 'search'
@@ -104,7 +106,7 @@ export function AddItemSheet({
       setError(null);
 
       try {
-        const provider = getSearchProvider(collection.provider);
+        const provider = getSearchProvider(effectiveProvider);
         const results = await provider.search(queryToSearch, {
           signal: controller.signal,
         });
@@ -136,7 +138,7 @@ export function AddItemSheet({
         }
       }
     },
-    [collection.provider]
+    [effectiveProvider]
   );
 
   const handleQueryChange = (value: string) => {
@@ -422,7 +424,7 @@ export function AddItemSheet({
                       key={result.externalId}
                       result={result}
                       isAdded={addedIds.has(result.externalId)}
-                      provider={collection.provider}
+                      provider={effectiveProvider}
                       onAdd={handleAddSearchResult}
                     />
                   ))}

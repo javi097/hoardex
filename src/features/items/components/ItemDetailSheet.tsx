@@ -10,11 +10,8 @@ import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
-import {
-  CoverImage,
-  type CoverAspectRatio,
-  type CoverFitMode,
-} from '@/components/custom/CoverImage';
+import { CoverImage, type CoverAspectRatio, type CoverFitMode } from '@/components/custom/CoverImage';
+import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 import { StarRating } from '@/components/custom/StarRating';
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog';
 import {
@@ -203,7 +200,9 @@ function ItemDetailContent({
         {/* Encabezado con carátula adaptativa sin recortes y títulos */}
         <div className="flex items-start gap-4">
           {(() => {
-            const coverConfig = getDetailCoverConfig(collection.provider);
+            const coverConfig = getDetailCoverConfig(
+              resolveEffectiveProvider(collection)
+            );
             return (
               <div
                 className={`${coverConfig.wrapperClass} shrink-0 overflow-hidden rounded-xl border border-border/70 shadow-sm bg-muted`}
