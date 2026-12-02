@@ -165,14 +165,18 @@ export function ItemCard({
               </div>
             )}
 
-            {/* Distintivo compacto de valoración (p. ej. ★ 4) */}
-            {typeof item.rating === 'number' && (
+            {/* Distintivo compacto de valoración (p. ej. ★ 4.5 o ★ 4) */}
+            {typeof item.rating === 'number' && item.rating > 0 && (
               <div
                 aria-label={`Valoración: ${item.rating} de 5 estrellas`}
                 className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shadow-xs backdrop-blur-xs"
               >
                 <span className="text-amber-400">★</span>
-                <span>{item.rating}</span>
+                <span>
+                  {Number.isInteger(item.rating)
+                    ? item.rating
+                    : item.rating.toFixed(1)}
+                </span>
               </div>
             )}
           </div>

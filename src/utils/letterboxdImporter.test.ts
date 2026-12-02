@@ -88,10 +88,11 @@ function createStoredZipBuffer(files: Record<string, string>): ArrayBuffer {
 }
 
 describe('letterboxdImporter', () => {
-  it('normalizes Letterboxd 0.5-5 ratings to 1-5 stars', () => {
+  it('preserves Letterboxd half-star ratings (1 to 5 in 0.5 steps, clamping 0.5 to 1)', () => {
     expect(normalizeLetterboxdRating('0.5')).toBe(1);
-    expect(normalizeLetterboxdRating('3.5')).toBe(4);
-    expect(normalizeLetterboxdRating('4.5')).toBe(5);
+    expect(normalizeLetterboxdRating('1.5')).toBe(1.5);
+    expect(normalizeLetterboxdRating('3.5')).toBe(3.5);
+    expect(normalizeLetterboxdRating('4.5')).toBe(4.5);
     expect(normalizeLetterboxdRating('5')).toBe(5);
     expect(normalizeLetterboxdRating('')).toBeUndefined();
   });
@@ -120,8 +121,8 @@ describe('letterboxdImporter', () => {
 
     const ratings = parseLetterboxdCsv(RATINGS_CSV, 'ratings.csv');
     expect(ratings).toHaveLength(2);
-    expect(ratings[0].rating).toBe(5);
-    expect(ratings[1].rating).toBe(4);
+    expect(ratings[0].rating).toBe(4.5);
+    expect(ratings[1].rating).toBe(3.5);
   });
 
   it('merges overlapping entries across files prioritizing completed status, rating and review notes', () => {
@@ -207,5 +208,42 @@ describe('letterboxdImporter', () => {
     expect(built.find((it) => it.title === 'Dune: Part Two')?.statusId).toBe(
       'mv-pending'
     );
+  });
+
+  it('preserves Date and deterministic row-index tie-breaker so newest entries have strictly higher createdAt', () => {
+    const csvWithSameAndDifferentDates = `Date,Name,Year,Letterboxd URI
+2025-11-10,Película Antigua,2020,https://boxd.it/1
+2025-11-12,Primera del día,2021,https://boxd.it/2
+2025-11-12,Segunda del día (más reciente),2022,https://boxd.it/3
+`;
+    const parsed = parseLetterboxdCsv(csvWithSameAndDifferentDates, 'watched.csv');
+    const mockCollection: Collection = {
+      id: 'col-movies',
+      name: 'Películas y Series',
+      icon: 'Film',
+      accentColor: '#ec4899',
+      provider: 'tmdb',
+      statuses: [
+        { id: 'mv-pending', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'mv-completed', label: 'Vista', isCompleted: true, order: 1 },
+      ],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const items = buildItemsFromLetterboxdEntries(
+      parsed,
+      mockCollection,
+      '2026-12-02T20:00:00.000Z'
+    );
+
+    const oldMs = Date.parse(items[0].createdAt);
+    const firstSameDayMs = Date.parse(items[1].createdAt);
+    const secondSameDayMs = Date.parse(items[2].createdAt);
+
+    expect(items[0].createdAt).toBe('2025-11-10T12:00:00.000Z');
+    expect(items[1].createdAt).toBe('2025-11-12T12:00:01.000Z');
+    expect(items[2].createdAt).toBe('2025-11-12T12:00:02.000Z');
+    expect(secondSameDayMs).toBeGreaterThan(firstSameDayMs);
+    expect(firstSameDayMs).toBeGreaterThan(oldMs);
   });
 });

@@ -88,4 +88,57 @@ describe('StarRating', () => {
     const { container: lgContainer } = render(<StarRating size="lg" className="custom-lg" />);
     expect(lgContainer.querySelector('.custom-lg')).toBeDefined();
   });
+
+  it('supports half-star selection (0.5 steps, min 1) and unselecting the same half-star', () => {
+    const handleChange = vi.fn();
+    const { rerender } = render(<StarRating value={undefined} onChange={handleChange} />);
+
+    const star4 = screen.getByRole('button', { name: 'Calificar con 4 estrellas' });
+    vi.spyOn(star4, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 24,
+      bottom: 24,
+      width: 24,
+      height: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Clic en mitad izquierda de estrella 4 -> 3.5
+    fireEvent.click(star4, { clientX: 5 });
+    expect(handleChange).toHaveBeenCalledWith(3.5);
+
+    // Clic en mitad izquierda de estrella 1 -> mínimo 1
+    const star1 = screen.getByRole('button', { name: 'Calificar con 1 estrella' });
+    vi.spyOn(star1, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 24,
+      bottom: 24,
+      width: 24,
+      height: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fireEvent.click(star1, { clientX: 4 });
+    expect(handleChange).toHaveBeenCalledWith(1);
+
+    // Volver a pulsar 3.5 desmarca la valoración
+    rerender(<StarRating value={3.5} onChange={handleChange} />);
+    fireEvent.click(star4, { clientX: 5 });
+    expect(handleChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('renders 4.5 stars in readonly mode with half-star indicator and optional value', () => {
+    const { container } = render(<StarRating value={4.5} readonly showValue />);
+
+    expect(
+      screen.getByRole('img', { name: 'Valoración: 4.5 de 5 estrellas' })
+    ).toBeDefined();
+    expect(screen.getByText('4,5 / 5')).toBeDefined();
+    expect(container.querySelector('.w-1\\/2.overflow-hidden')).not.toBeNull();
+  });
 });

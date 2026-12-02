@@ -43,7 +43,7 @@ create table if not exists public.items (
   release_year integer,
   cover_url text,
   status_id text not null,
-  rating integer,
+  rating numeric(2,1),
   notes text,
   meta jsonb not null default '{}'::jsonb,
   xp_awarded boolean not null default false,

@@ -281,8 +281,10 @@ function ItemDetailContent({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <Label>Valoración personal</Label>
-              <span className="text-xs text-muted-foreground">
-                {rating ? `${rating} de 5 estrellas` : 'Sin calificar'}
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {rating
+                  ? `${Number.isInteger(rating) ? rating : rating.toFixed(1).replace('.', ',')} / 5`
+                  : 'Sin calificar'}
               </span>
             </div>
             <StarRating value={rating} onChange={setRating} size="lg" />

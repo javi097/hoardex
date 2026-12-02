@@ -12,6 +12,7 @@ export interface LetterboxdParsedEntry {
   targetStatus: LetterboxdTargetStatus;
   letterboxdUri?: string;
   watchedDate?: string;
+  rowIndex?: number;
   sourceFiles: string[];
 }
 
@@ -102,7 +103,8 @@ export function normalizeLetterboxdRating(
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return undefined;
   }
-  return Math.min(5, Math.max(1, Math.round(parsed)));
+  const halfStep = Math.round(parsed * 2) / 2;
+  return Math.min(5, Math.max(1, halfStep));
 }
 
 function parseReleaseYear(rawYear: string | undefined): number | undefined {
@@ -176,6 +178,7 @@ export function parseLetterboxdCsv(
       targetStatus,
       letterboxdUri,
       watchedDate,
+      rowIndex: i - 1,
       sourceFiles: [baseFile],
     });
   }
@@ -210,6 +213,11 @@ export function mergeLetterboxdEntries(
         ? 'completed'
         : 'pending';
 
+    const preferIncomingDate =
+      entry.targetStatus === 'completed' &&
+      existing.targetStatus === 'pending' &&
+      Boolean(entry.watchedDate);
+
     merged.set(key, {
       title: existing.title,
       releaseYear: existing.releaseYear ?? entry.releaseYear,
@@ -218,7 +226,12 @@ export function mergeLetterboxdEntries(
       coverUrl: existing.coverUrl ?? entry.coverUrl,
       targetStatus: nextStatus,
       letterboxdUri: existing.letterboxdUri ?? entry.letterboxdUri,
-      watchedDate: entry.watchedDate ?? existing.watchedDate,
+      watchedDate: preferIncomingDate
+        ? entry.watchedDate
+        : existing.watchedDate ?? entry.watchedDate,
+      rowIndex: preferIncomingDate
+        ? (entry.rowIndex ?? existing.rowIndex)
+        : (existing.rowIndex ?? entry.rowIndex),
       sourceFiles: Array.from(
         new Set([...existing.sourceFiles, ...entry.sourceFiles])
       ),
@@ -245,8 +258,14 @@ export function parseLetterboxdFiles(
     }
   }
 
+  const merged = mergeLetterboxdEntries(allEntries).sort((a, b) => {
+    const msA = Date.parse(computeLetterboxdTimestamp(a, '1970-01-01T00:00:00Z'));
+    const msB = Date.parse(computeLetterboxdTimestamp(b, '1970-01-01T00:00:00Z'));
+    return msB - msA;
+  });
+
   return {
-    entries: mergeLetterboxdEntries(allEntries),
+    entries: merged,
     detectedFiles: Array.from(new Set(detectedFiles)),
   };
 }
@@ -417,6 +436,24 @@ export async function importLetterboxdFile(
 }
 
 /**
+ * Calcula un timestamp ISO determinista respetando Date ('YYYY-MM-DD') y desempate por fila.
+ */
+export function computeLetterboxdTimestamp(
+  entry: Pick<LetterboxdParsedEntry, 'watchedDate' | 'rowIndex'>,
+  fallbackNow: string,
+  fallbackIndex = 0
+): string {
+  const parsedFallback = Date.parse(fallbackNow);
+  const safeFallbackMs = Number.isFinite(parsedFallback) ? parsedFallback : 0;
+  const parsedDate = entry.watchedDate
+    ? Date.parse(`${entry.watchedDate}T12:00:00Z`)
+    : safeFallbackMs;
+  const baseMs = Number.isFinite(parsedDate) ? parsedDate : safeFallbackMs;
+  const tieBreakerIndex = entry.rowIndex ?? fallbackIndex;
+  return new Date(baseMs + tieBreakerIndex * 1000).toISOString();
+}
+
+/**
  * Convierte las entradas previsualizadas de Letterboxd en entidades Item listas para el store.
  */
 export function buildItemsFromLetterboxdEntries(
@@ -433,9 +470,10 @@ export function buildItemsFromLetterboxdEntries(
     collection.statuses.find((s) => !s.isCompleted) ??
     collection.statuses[0];
 
-  return entries.map((entry) => {
+  return entries.map((entry, idx) => {
     const isCompleted = entry.targetStatus === 'completed';
     const targetStatus = isCompleted ? completedStatus : pendingStatus;
+    const itemCreatedAt = computeLetterboxdTimestamp(entry, now, idx);
 
     const meta: Record<string, string | number | boolean> = {
       source: 'letterboxd',
@@ -457,13 +495,9 @@ export function buildItemsFromLetterboxdEntries(
       meta,
       xpAwarded: Boolean(targetStatus.isCompleted),
       reviewXpAwarded: Boolean(entry.notes && entry.rating),
-      completedAt: targetStatus.isCompleted
-        ? entry.watchedDate
-          ? `${entry.watchedDate}T12:00:00.000Z`
-          : now
-        : undefined,
-      createdAt: now,
-      updatedAt: now,
+      completedAt: targetStatus.isCompleted ? itemCreatedAt : undefined,
+      createdAt: itemCreatedAt,
+      updatedAt: itemCreatedAt,
     };
   });
 }

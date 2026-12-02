@@ -186,4 +186,35 @@ describe('CollectionPage', () => {
     expect(coverSpy).toHaveBeenCalledTimes(2);
     coverSpy.mockRestore();
   });
+
+  it('defaults to Más recientes (createdAt-desc), switches to Más antiguos, and restores newest order', () => {
+    renderPage();
+
+    // Por defecto: Celeste (2026-01-03) antes que Hollow Knight (2026-01-02)
+    let headings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual(['Celeste', 'Hollow Knight']);
+
+    // Cambiar a 'Más antiguos'
+    const sortCombobox = screen.getAllByRole('combobox', {
+      name: 'Criterio de ordenación',
+    })[0];
+    fireEvent.click(sortCombobox);
+    fireEvent.click(screen.getByRole('option', { name: 'Más antiguos' }));
+
+    headings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual(['Hollow Knight', 'Celeste']);
+
+    // Volver a 'Más recientes'
+    fireEvent.click(sortCombobox);
+    fireEvent.click(screen.getByRole('option', { name: 'Más recientes' }));
+
+    headings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual(['Celeste', 'Hollow Knight']);
+  });
 });
