@@ -377,4 +377,40 @@ describe('gamification.store', () => {
       expect(state.claimedChallengeIds).toEqual(['valid_id']);
     });
   });
+
+  describe('equipRewards', () => {
+    it('allows equipping unlocked rewards and blocks locked ones', () => {
+      useGamificationStore.getState().awardXp(
+        'add_item',
+        320,
+        'Subida de nivel',
+        '2026-11-20T10:00:00.000Z'
+      );
+
+      // Nivel 3 / 320 XP: Ámbar y Cyber desbloqueados; Esmeralda (500 XP) bloqueado
+      expect(useGamificationStore.getState().equipFrame('frame_cyber')).toBe(true);
+      expect(useGamificationStore.getState().equippedFrameId).toBe('frame_cyber');
+
+      expect(useGamificationStore.getState().equipFrame('frame_emerald')).toBe(false);
+      expect(useGamificationStore.getState().equippedFrameId).toBe('frame_cyber');
+
+      expect(
+        useGamificationStore.getState().equipTitle('title_relic_hunter')
+      ).toBe(true);
+      expect(useGamificationStore.getState().equippedTitleId).toBe(
+        'title_relic_hunter'
+      );
+
+      expect(
+        useGamificationStore.getState().equipPresetAvatar('avatar_golden_vinyl')
+      ).toBe(true);
+      expect(useGamificationStore.getState().equippedPresetAvatarId).toBe(
+        'avatar_golden_vinyl'
+      );
+
+      // Desequipar avatar ilustrado
+      expect(useGamificationStore.getState().equipPresetAvatar(null)).toBe(true);
+      expect(useGamificationStore.getState().equippedPresetAvatarId).toBeNull();
+    });
+  });
 });

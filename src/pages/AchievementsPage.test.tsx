@@ -143,8 +143,15 @@ describe('AchievementsPage', () => {
 
     // Toast emitido
     expect(toast.success).toHaveBeenCalledWith(
-      '¡Reto completado! Cimientos firmes (+30 XP)'
+      '¡Reto completado! Cimientos firmes (+30 XP)',
+      expect.objectContaining({
+        description: '+30 XP conseguidos',
+      })
     );
+
+    // Formato natural de semana visible (sin clave ISO técnica)
+    expect(screen.getByText(/Esta semana · /i)).toBeDefined();
+    expect(screen.queryByText(/Semana \d{4}-W\d{2}/i)).toBeNull();
 
     // Estado en el store actualizado a 30 XP
     expect(useGamificationStore.getState().totalXp).toBe(30);
@@ -267,5 +274,31 @@ describe('AchievementsPage', () => {
     // Abrir Wrapped
     fireEvent.click(screen.getByRole('button', { name: /Ver mi Wrapped/i }));
     expect(screen.getByRole('dialog', { name: /Hoardex Wrapped/i })).toBeDefined();
+  });
+
+  it('switches to Recompensas tab and lets user equip unlocked frames and titles', () => {
+    useGamificationStore.setState({ totalXp: 320 });
+
+    render(
+      <MemoryRouter>
+        <AchievementsPage />
+      </MemoryRouter>
+    );
+
+    const rewardsTab = screen.getByRole('tab', { name: /Recompensas/i });
+    fireEvent.click(rewardsTab);
+
+    expect(rewardsTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Recompensas de Coleccionista')).toBeDefined();
+    expect(screen.getByText('Ámbar Coleccionista')).toBeDefined();
+    expect(screen.getByText('Neón Cyber')).toBeDefined();
+    expect(screen.getByText('Cazador de Reliquias')).toBeDefined();
+
+    const equipButtons = screen.getAllByRole('button', { name: /^Equipar$/i });
+    expect(equipButtons.length).toBeGreaterThan(0);
+
+    // Equipar primer elemento desbloqueado disponible (Ámbar Coleccionista)
+    fireEvent.click(equipButtons[0]);
+    expect(useGamificationStore.getState().equippedFrameId).toBe('frame_amber');
   });
 });

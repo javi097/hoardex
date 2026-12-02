@@ -27,7 +27,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
-import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { FramedAvatar } from '@/features/users/components/FramedAvatar';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { CollectionIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import {
@@ -155,6 +156,11 @@ export function SocialFeedCard({
 }: Props) {
   const [prevHighlighted, setPrevHighlighted] = useState(isHighlighted);
   const [isCommentsOpen, setIsCommentsOpen] = useState(defaultCommentsOpen);
+  const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
+  const isOwnEvent = Boolean(currentUserId && event.author.id === currentUserId);
 
   if (isHighlighted !== prevHighlighted) {
     setPrevHighlighted(isHighlighted);
@@ -239,10 +245,12 @@ export function SocialFeedCard({
             className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`Ver perfil de ${event.author.displayName}`}
           >
-            <UserAvatar
+            <FramedAvatar
               avatarUrl={event.author.avatarUrl}
               displayName={event.author.displayName}
               username={event.author.username}
+              frameId={isOwnEvent ? equippedFrameId : undefined}
+              presetAvatarId={isOwnEvent ? equippedPresetAvatarId : undefined}
               size="sm"
             />
           </Link>
@@ -465,10 +473,12 @@ export function SocialFeedCard({
                       className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       aria-label={`Ver perfil de ${authorDisplayName}`}
                     >
-                      <UserAvatar
+                      <FramedAvatar
                         avatarUrl={authorAvatarUrl}
                         displayName={authorDisplayName}
                         username={authorUsername}
+                        frameId={isOwnComment ? equippedFrameId : undefined}
+                        presetAvatarId={isOwnComment ? equippedPresetAvatarId : undefined}
                         size="sm"
                       />
                     </Link>

@@ -2,6 +2,7 @@ import type {
   Challenge,
   ChallengeEvaluationState,
   ChallengeProgress,
+  FormattedWeekSummary,
   WeekBoundaries,
 } from '@/interfaces/gamification.interface';
 
@@ -53,6 +54,59 @@ export function getWeekBoundaries(dateStr: string): WeekBoundaries {
     weekKey,
     startOfWeek: monday.toISOString().slice(0, 10),
     endOfWeek: sunday.toISOString().slice(0, 10),
+  };
+}
+
+const WEEK_DATE_FORMATTER = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+function parseIsoDateUtc(dateStr: string): Date {
+  const [yearStr, monthStr, dayStr] = dateStr.split('-');
+  return new Date(
+    Date.UTC(
+      parseInt(yearStr, 10),
+      parseInt(monthStr, 10) - 1,
+      parseInt(dayStr, 10)
+    )
+  );
+}
+
+function formatShortDayMonthEs(dateStr: string): string {
+  return WEEK_DATE_FORMATTER.format(parseIsoDateUtc(dateStr))
+    .replace(/\./g, '')
+    .trim();
+}
+
+/**
+ * Formatea el rango semanal en español natural ("Esta semana · 30 nov – 6 dic")
+ * y calcula los días restantes para el reinicio semanal.
+ */
+export function formatWeekRangeLabel(
+  today: string,
+  boundaries: WeekBoundaries
+): FormattedWeekSummary {
+  const startLabel = formatShortDayMonthEs(boundaries.startOfWeek);
+  const endLabel = formatShortDayMonthEs(boundaries.endOfWeek);
+
+  const todayMs = parseIsoDateUtc(today).getTime();
+  const endMs = parseIsoDateUtc(boundaries.endOfWeek).getTime();
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const daysRemaining = Math.max(0, Math.round((endMs - todayMs) / msPerDay));
+
+  const remainingLabel =
+    daysRemaining === 0
+      ? 'Último día'
+      : daysRemaining === 1
+        ? 'Queda 1 día'
+        : `Quedan ${daysRemaining} días`;
+
+  return {
+    rangeLabel: `Esta semana · ${startLabel} – ${endLabel}`,
+    daysRemaining,
+    remainingLabel,
   };
 }
 

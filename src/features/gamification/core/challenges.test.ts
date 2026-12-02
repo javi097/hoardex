@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getWeekBoundaries,
+  formatWeekRangeLabel,
   CHALLENGES,
   calculateChallengeProgress,
   evaluateAllChallenges,
@@ -59,6 +60,29 @@ describe('challenges core', () => {
       expect(boundaries3.startOfWeek).toBe('2027-01-04');
       expect(boundaries3.endOfWeek).toBe('2027-01-10');
       expect(boundaries3.weekKey).toBe('2027-W01');
+    });
+  });
+
+  describe('formatWeekRangeLabel', () => {
+    it('formats week range in natural Spanish and computes remaining days', () => {
+      const boundaries = getWeekBoundaries('2026-12-02'); // 2026-11-30 al 2026-12-06
+      const summary = formatWeekRangeLabel('2026-12-02', boundaries);
+
+      expect(summary.rangeLabel).toBe('Esta semana · 30 nov – 6 dic');
+      expect(summary.daysRemaining).toBe(4);
+      expect(summary.remainingLabel).toBe('Quedan 4 días');
+    });
+
+    it('handles single remaining day and last day properly', () => {
+      const boundaries = getWeekBoundaries('2026-12-05');
+
+      const saturday = formatWeekRangeLabel('2026-12-05', boundaries);
+      expect(saturday.daysRemaining).toBe(1);
+      expect(saturday.remainingLabel).toBe('Queda 1 día');
+
+      const sunday = formatWeekRangeLabel('2026-12-06', boundaries);
+      expect(sunday.daysRemaining).toBe(0);
+      expect(sunday.remainingLabel).toBe('Último día');
     });
   });
 

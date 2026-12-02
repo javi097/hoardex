@@ -1,4 +1,11 @@
-import { useState, useMemo, type ComponentType, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+} from 'react';
 import { toast } from 'sonner';
 import {
   Trophy,
@@ -12,6 +19,7 @@ import {
   BarChart3,
   History,
   Target,
+  Gift,
   type LucideProps,
 } from 'lucide-react';
 import { Header } from '@/components/custom/Header';
@@ -20,19 +28,24 @@ import { Button } from '@/components/ui/button';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
+import { useProfileStore } from '@/features/users/store/profile.store';
 import { calculateLevelProgress } from '@/features/gamification/core/levels';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
 import {
   CHALLENGES,
   evaluateAllChallenges,
+  formatWeekRangeLabel,
   getWeekBoundaries,
 } from '@/features/gamification/core/challenges';
+import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
 import { calculateCollectorStats } from '@/features/gamification/core/stats';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
 import { AchievementCard } from '@/features/gamification/components/AchievementCard';
 import { ChallengeCard } from '@/features/gamification/components/ChallengeCard';
 import { CollectorStatsPanel } from '@/features/gamification/components/CollectorStatsPanel';
 import { XpHistoryFeed } from '@/features/gamification/components/XpHistoryFeed';
+import { RewardsPanel } from '@/features/gamification/components/RewardsPanel';
+import { XpClaimBurst } from '@/features/gamification/components/XpClaimBurst';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
 import type {
   AchievementCategory,
@@ -41,7 +54,12 @@ import type {
 } from '@/interfaces/gamification.interface';
 import { cn } from '@/lib/utils';
 
-type ActiveTab = 'achievements' | 'challenges' | 'stats' | 'history';
+type ActiveTab =
+  | 'achievements'
+  | 'challenges'
+  | 'rewards'
+  | 'stats'
+  | 'history';
 type FilterCategory = 'all' | AchievementCategory;
 
 interface CategoryFilterOption {
@@ -59,11 +77,48 @@ const CATEGORY_OPTIONS: CategoryFilterOption[] = [
   { key: 'special', label: 'Especiales', icon: Zap },
 ];
 
+function useAnimatedCounter(target: number, durationMs = 450): number {
+  const [displayed, setDisplayed] = useState(target);
+  const previousRef = useRef(target);
+
+  useEffect(() => {
+    const startValue = previousRef.current;
+    previousRef.current = target;
+
+    if (target <= startValue || typeof requestAnimationFrame !== 'function') {
+      setDisplayed(target);
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const ratio = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - ratio, 3);
+      setDisplayed(Math.round(startValue + (target - startValue) * eased));
+      if (ratio < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return displayed;
+}
+
 export function AchievementsPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('achievements');
   const [selectedCategory, setSelectedCategory] =
     useState<FilterCategory>('all');
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
+  const [xpBurst, setXpBurst] = useState<{ key: number; amount: number }>({
+    key: 0,
+    amount: 0,
+  });
 
   // Stores
   const totalXp = useGamificationStore((state) => state.totalXp);
@@ -75,19 +130,40 @@ export function AchievementsPage() {
   const claimedChallengeIds = useGamificationStore(
     (state) => state.claimedChallengeIds
   );
+  const equippedFrameId = useGamificationStore(
+    (state) => state.equippedFrameId
+  );
+  const equippedTitleId = useGamificationStore(
+    (state) => state.equippedTitleId
+  );
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
   const claimChallengeReward = useGamificationStore(
     (state) => state.claimChallengeReward
   );
+  const equipFrame = useGamificationStore((state) => state.equipFrame);
+  const equipTitle = useGamificationStore((state) => state.equipTitle);
+  const equipPresetAvatar = useGamificationStore(
+    (state) => state.equipPresetAvatar
+  );
 
+  const profile = useProfileStore((state) => state.profile);
   const collections = useCollectionsStore((state) => state.collections);
   const items = useItemsStore((state) => state.items);
 
   // Fecha y límites de semana
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const boundaries = useMemo(() => getWeekBoundaries(today), [today]);
+  const weekSummary = useMemo(
+    () => formatWeekRangeLabel(today, boundaries),
+    [today, boundaries]
+  );
 
-  // Nivel y progreso
+  // Nivel, título equipado y progreso suavizado
+  const animatedXp = useAnimatedCounter(totalXp);
   const progress = calculateLevelProgress(totalXp);
+  const displayTitle = getEquippedTitleLabel(equippedTitleId, totalXp);
   const unlockedCount = unlockedAchievements.length;
   const totalCount = ACHIEVEMENTS.length;
   const overallPercentage =
@@ -180,8 +256,20 @@ export function AchievementsPage() {
     });
 
     if (result.totalXpGained > 0) {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(30);
+      }
+      setXpBurst((prev) => ({
+        key: prev.key + 1,
+        amount: result.totalXpGained,
+      }));
       toast.success(
-        `¡Reto completado! ${challengeProg.title} (+${challengeProg.xpReward} XP)`
+        `¡Reto completado! ${challengeProg.title} (+${challengeProg.xpReward} XP)`,
+        {
+          description: `+${challengeProg.xpReward} XP conseguidos`,
+          className:
+            'border-amber-400/70 bg-amber-50/95 text-amber-950 dark:border-amber-500/50 dark:bg-amber-950/90 dark:text-amber-100',
+        }
       );
       if (result.leveledUp) {
         notifyGamificationResult(result);
@@ -203,6 +291,7 @@ export function AchievementsPage() {
       icon: Target,
       badge: unclaimedChallengesCount,
     },
+    { key: 'rewards', label: 'Recompensas', icon: Gift },
     { key: 'stats', label: 'Estadísticas', icon: BarChart3 },
     { key: 'history', label: 'Historial', icon: History },
   ];
@@ -240,8 +329,9 @@ export function AchievementsPage() {
         {/* Tarjeta de resumen de perfil del coleccionista */}
         <section
           aria-label="Resumen de nivel y experiencia"
-          className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-card to-card/60 p-6 sm:p-8 shadow-xs"
+          className="relative overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-border/70 bg-white dark:bg-gradient-to-br dark:from-card dark:to-card/60 p-6 sm:p-8 shadow-sm"
         >
+          <XpClaimBurst xpAmount={xpBurst.amount} burstKey={xpBurst.key} />
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex items-start sm:items-center gap-4 sm:gap-5">
               <div className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500 ring-1 ring-amber-500/30">
@@ -256,6 +346,11 @@ export function AchievementsPage() {
                   <span className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-semibold text-primary border border-primary/20">
                     {progress.title}
                   </span>
+                  {displayTitle !== progress.title && (
+                    <span className="rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      {displayTitle}
+                    </span>
+                  )}
                 </div>
 
                 <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
@@ -271,8 +366,8 @@ export function AchievementsPage() {
                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   XP Total
                 </p>
-                <p className="mt-1 font-mono text-base sm:text-xl font-bold text-foreground">
-                  {progress.totalXp}
+                <p className="mt-1 font-mono text-base sm:text-xl font-bold text-foreground tabular-nums">
+                  {animatedXp}
                 </p>
               </div>
 
@@ -329,7 +424,7 @@ export function AchievementsPage() {
               aria-label={`Progreso del Nivel ${progress.level}: ${progress.progressPercentage}%`}
             >
               <div
-                className="h-full bg-gradient-to-r from-amber-500 to-amber-400 transition-all duration-500"
+                className="h-full bg-gradient-to-r from-amber-500 to-amber-400 transition-all duration-700 ease-out"
                 style={{ width: `${progress.progressPercentage}%` }}
               />
             </div>
@@ -485,10 +580,13 @@ export function AchievementsPage() {
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-2 rounded-xl bg-card border border-border/70 px-3 py-1.5 text-xs font-mono text-muted-foreground">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>
-                  Semana {boundaries.weekKey} ({boundaries.startOfWeek} al {boundaries.endOfWeek})
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-card border border-zinc-200 dark:border-border/70 px-3 py-1.5 text-xs font-medium text-foreground shadow-2xs">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{weekSummary.rangeLabel}</span>
+                </div>
+                <span className="inline-flex items-center rounded-xl bg-amber-500/12 border border-amber-500/25 px-2.5 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {weekSummary.remainingLabel}
                 </span>
               </div>
             </div>
@@ -503,6 +601,45 @@ export function AchievementsPage() {
                 />
               ))}
             </div>
+          </section>
+        )}
+
+        {/* Panel 3: Recompensas desbloqueables por nivel */}
+        {activeTab === 'rewards' && (
+          <section
+            id="panel-rewards"
+            role="tabpanel"
+            aria-labelledby="tab-rewards"
+            tabIndex={0}
+            className="mt-6 focus-visible:outline-hidden"
+          >
+            <RewardsPanel
+              totalXp={totalXp}
+              equippedFrameId={equippedFrameId}
+              equippedTitleId={equippedTitleId}
+              equippedPresetAvatarId={equippedPresetAvatarId}
+              displayName={profile?.displayName || 'Coleccionista'}
+              avatarUrl={profile?.avatarUrl}
+              onEquipFrame={(frameId) => {
+                if (equipFrame(frameId)) {
+                  toast.success('Marco de avatar equipado');
+                }
+              }}
+              onEquipTitle={(titleId) => {
+                if (equipTitle(titleId)) {
+                  toast.success('Título de perfil equipado');
+                }
+              }}
+              onEquipPresetAvatar={(avatarId) => {
+                if (equipPresetAvatar(avatarId)) {
+                  toast.success(
+                    avatarId
+                      ? 'Avatar ilustrado equipado'
+                      : 'Avatar personalizado restaurado'
+                  );
+                }
+              }}
+            />
           </section>
         )}
 

@@ -71,4 +71,32 @@ describe('UserAvatar component', () => {
     expect(container.className).toContain('h-24');
     expect(container.className).toContain('w-24');
   });
+
+  it('renders decorative frame classes and preset illustrated SVG avatar', () => {
+    render(
+      <UserAvatar
+        displayName="Javi"
+        frameId="frame_cyber"
+        presetAvatarId="avatar_retro_pad"
+      />
+    );
+
+    const container = screen.getByTestId('user-avatar');
+    expect(container.getAttribute('data-frame')).toBe('frame_cyber');
+    expect(container.className).toContain('from-cyan-400');
+    expect(container.className).not.toContain('overflow-hidden');
+
+    const img = screen.getByRole('img', { name: /Avatar de Javi/i });
+    expect(img.querySelector('svg')).not.toBeNull();
+  });
+
+  it('renders clean avatar without borders or shadows when classic frame is selected', () => {
+    render(<UserAvatar displayName="Javi" frameId="frame_classic" />);
+
+    const container = screen.getByTestId('user-avatar');
+    expect(container.getAttribute('data-frame')).toBe('frame_classic');
+    expect(container.className).not.toContain('shadow-');
+    expect(container.className).not.toContain('ring-');
+    expect(container.className).not.toContain('border');
+  });
 });

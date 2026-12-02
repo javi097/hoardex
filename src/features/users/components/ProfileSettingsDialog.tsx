@@ -19,7 +19,8 @@ import { Label } from '@/components/ui/label';
 import { useProfile } from '../hooks/useProfile';
 import { validateUsername } from '../core/profiles';
 import { uploadUserAvatar, validateAvatarFile } from '../core/avatarUpload';
-import { UserAvatar } from './UserAvatar';
+import { FramedAvatar } from './FramedAvatar';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { cn } from '@/lib/utils';
 import type { Profile, UpdateProfileParams } from '@/interfaces/user.interface';
 
@@ -51,6 +52,13 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
+  const equipPresetAvatar = useGamificationStore(
+    (state) => state.equipPresetAvatar
+  );
 
   // Limpiar ObjectURL al desmontar o al cambiar la previsualización
   useEffect(() => {
@@ -146,6 +154,9 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
       });
 
       if (result.success) {
+        if (pendingFile) {
+          equipPresetAvatar(null);
+        }
         onClose();
       } else {
         setFormError(result.error ?? 'No se pudo guardar el perfil.');
@@ -187,10 +198,12 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
             aria-label="Cambiar foto de perfil"
             className="group relative shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <UserAvatar
+            <FramedAvatar
               avatarUrl={displayedAvatarUrl}
               displayName={displayName || 'Usuario'}
               username={username}
+              frameId={equippedFrameId}
+              presetAvatarId={previewUrl ? null : equippedPresetAvatarId}
               size="lg"
               className="transition-opacity group-hover:opacity-85"
             />

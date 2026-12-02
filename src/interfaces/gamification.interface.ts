@@ -204,3 +204,38 @@ export interface WrappedStats {
   totalXp: number;
 }
 
+// ---------------------------------------------------------------------------
+// Contratos de Recompensas Desbloqueables y Formato Semanal
+// ---------------------------------------------------------------------------
+
+export type RewardCategory = 'frame' | 'avatar' | 'title';
+
+export interface GamificationReward {
+  id: string;
+  category: RewardCategory;
+  name: string;
+  description: string;
+  requiredLevel: number;
+  requiredXp: number;
+  visualKey: string;
+}
+
+export interface EquippedRewards {
+  frameId: string;
+  titleId: string;
+  presetAvatarId: string | null;
+}
+
+export interface RewardUnlockStatus {
+  reward: GamificationReward;
+  isUnlocked: boolean;
+  isEquipped: boolean;
+}
+
+export interface FormattedWeekSummary {
+  rangeLabel: string;
+  daysRemaining: number;
+  remainingLabel: string;
+}
+
+

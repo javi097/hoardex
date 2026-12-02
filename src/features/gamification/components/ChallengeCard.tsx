@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import {
   PackagePlus,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   type LucideProps,
 } from 'lucide-react';
 import type { ChallengeProgress } from '@/interfaces/gamification.interface';
+import { XpClaimBurst } from './XpClaimBurst';
 import { cn } from '@/lib/utils';
 
 export interface Props {
@@ -35,6 +36,18 @@ const ICON_MAP: Record<string, ComponentType<LucideProps>> = {
 export function ChallengeCard({ progress, onClaim, className }: Props) {
   const IconComponent = ICON_MAP[progress.icon] ?? Sparkles;
   const isWeekly = progress.category === 'weekly';
+  const [burstKey, setBurstKey] = useState(0);
+
+  useEffect(() => {
+    if (burstKey === 0) return;
+    const timer = setTimeout(() => setBurstKey(0), 1100);
+    return () => clearTimeout(timer);
+  }, [burstKey]);
+
+  const handleClaimClick = () => {
+    setBurstKey((prev) => prev + 1);
+    onClaim?.(progress);
+  };
 
   return (
     <article
@@ -43,13 +56,14 @@ export function ChallengeCard({ progress, onClaim, className }: Props) {
       className={cn(
         'group relative flex flex-col justify-between rounded-2xl border p-5 transition-all duration-200',
         progress.isClaimed
-          ? 'border-border/40 bg-card/60 opacity-85'
+          ? 'border-zinc-200/70 dark:border-border/40 bg-zinc-50/70 dark:bg-card/60 opacity-85'
           : progress.isCompleted
-            ? 'border-amber-500/50 bg-amber-500/5 shadow-xs shadow-amber-500/5'
-            : 'border-border/70 bg-card hover:border-border hover:shadow-xs',
+            ? 'border-amber-500/50 bg-amber-50/70 dark:bg-amber-500/5 shadow-xs shadow-amber-500/5'
+            : 'border-zinc-200/90 dark:border-border/70 bg-white dark:bg-card hover:border-border hover:shadow-xs',
         className
       )}
     >
+      <XpClaimBurst xpAmount={progress.xpReward} burstKey={burstKey} />
       <div>
         {/* Cabecera de la tarjeta: Categoría y Recompensa */}
         <div className="flex items-center justify-between gap-2 mb-3">
@@ -140,7 +154,7 @@ export function ChallengeCard({ progress, onClaim, className }: Props) {
           ) : progress.isCompleted ? (
             <button
               type="button"
-              onClick={() => onClaim?.(progress)}
+              onClick={handleClaimClick}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold py-2 px-3 text-xs shadow-xs hover:shadow-md hover:shadow-amber-500/10 active:scale-[0.99] transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer animate-pulse duration-1000"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />

@@ -147,5 +147,20 @@ export function reconcileGamification(
       new Set([...local.rewardedCollectionIds, ...remote.rewardedCollectionIds])
     ),
     xpHistory: reconcileXpHistory(local.xpHistory, remote.xpHistory),
+    ...(local.equippedFrameId || remote.equippedFrameId
+      ? { equippedFrameId: local.equippedFrameId ?? remote.equippedFrameId }
+      : {}),
+    ...(local.equippedTitleId || remote.equippedTitleId
+      ? { equippedTitleId: local.equippedTitleId ?? remote.equippedTitleId }
+      : {}),
+    ...(local.equippedPresetAvatarId !== undefined ||
+    remote.equippedPresetAvatarId !== undefined
+      ? {
+          equippedPresetAvatarId:
+            local.equippedPresetAvatarId !== undefined
+              ? local.equippedPresetAvatarId
+              : remote.equippedPresetAvatarId,
+        }
+      : {}),
   };
 }

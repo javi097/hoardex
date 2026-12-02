@@ -144,6 +144,9 @@ export interface PersistedGamificationData {
   claimedChallengeIds: string[];
   rewardedCollectionIds: string[];
   xpHistory: XpEvent[];
+  equippedFrameId?: string;
+  equippedTitleId?: string;
+  equippedPresetAvatarId?: string | null;
 }
 
 /**

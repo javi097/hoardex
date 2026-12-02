@@ -9,7 +9,8 @@ import {
   clearLocalUserData,
 } from '@/features/sync/hooks/useSyncEngine';
 import { useProfileStore } from '@/features/users/store/profile.store';
-import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
+import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 
 export interface Props {
@@ -19,6 +20,12 @@ export interface Props {
 export function AccountMenu({ className }: Props) {
   const { user, signOut } = useAuth();
   const profile = useProfileStore((state) => state.profile);
+  const equippedFrameId = useGamificationStore(
+    (state) => state.equippedFrameId
+  );
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -76,14 +83,15 @@ export function AccountMenu({ className }: Props) {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label="Menú de cuenta"
-        className="relative flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-2 py-1 hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative flex items-center gap-2 rounded-full border border-border/60 bg-transparent pl-1 pr-2.5 py-1 hover:bg-muted/50 overflow-visible focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <UserAvatar
+        <FramedAvatar
           avatarUrl={profile?.avatarUrl}
           displayName={displayName}
           username={username}
-          size="sm"
-          className="h-6 w-6 text-2xs"
+          frameId={equippedFrameId}
+          presetAvatarId={equippedPresetAvatarId}
+          size="xs"
         />
 
         <span className="hidden sm:inline-block max-w-[120px] truncate text-xs font-medium text-foreground">
@@ -101,10 +109,12 @@ export function AccountMenu({ className }: Props) {
           {/* Cabecera con avatar, nombre y username */}
           <div className="px-2 py-2">
             <div className="flex items-center gap-2.5">
-              <UserAvatar
+              <FramedAvatar
                 avatarUrl={profile?.avatarUrl}
                 displayName={displayName}
                 username={username}
+                frameId={equippedFrameId}
+                presetAvatarId={equippedPresetAvatarId}
                 size="md"
               />
               <div className="min-w-0 flex-1">

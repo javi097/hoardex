@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Sparkles, Trophy, Flame } from 'lucide-react';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { calculateLevelProgress } from '@/features/gamification/core/levels';
+import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
 import { cn } from '@/lib/utils';
 
@@ -15,8 +16,15 @@ export function GamificationHeaderBar({ className }: Props) {
   const unlockedAchievements = useGamificationStore(
     (state) => state.unlockedAchievements
   );
+  const equippedTitleId = useGamificationStore(
+    (state) => state.equippedTitleId
+  );
 
   const progress = calculateLevelProgress(totalXp);
+  const displayTitle =
+    equippedTitleId && equippedTitleId !== 'title_initiated'
+      ? getEquippedTitleLabel(equippedTitleId, totalXp)
+      : progress.title;
   const unlockedCount = unlockedAchievements.length;
   const totalAchievements = ACHIEVEMENTS.length;
 
@@ -35,8 +43,8 @@ export function GamificationHeaderBar({ className }: Props) {
       <Link
         to="/achievements"
         className="group flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium transition-colors hover:bg-muted/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        title={`Nivel ${progress.level}: ${progress.title} (${progress.currentLevelXp} / ${progress.nextLevelXp} XP)`}
-        aria-label={`Nivel ${progress.level}: ${progress.title}`}
+        title={`Nivel ${progress.level}: ${displayTitle} (${progress.currentLevelXp} / ${progress.nextLevelXp} XP)`}
+        aria-label={`Nivel ${progress.level}: ${displayTitle}`}
       >
         <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -48,7 +56,7 @@ export function GamificationHeaderBar({ className }: Props) {
               Nv. {progress.level}
             </span>
             <span className="hidden md:inline text-[11px] text-muted-foreground truncate max-w-[120px]">
-              {progress.title}
+              {displayTitle}
             </span>
           </div>
 

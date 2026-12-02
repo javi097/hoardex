@@ -20,17 +20,28 @@ import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 import { AchievementCard } from '@/features/gamification/components/AchievementCard';
 import { CollectionIcon } from '@/lib/icons';
 import { usePublicProfile } from '@/features/users/hooks/usePublicProfile';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
+import { useGamificationStore } from '@/features/gamification/store/gamification.store';
+import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
 import { cn } from '@/lib/utils';
 
 export function PublicProfilePage() {
   const { username } = useParams<{ username: string }>();
   const { isLoading, notFound, isPrivate, isOwner, error, data } = usePublicProfile(username);
+  const totalXp = useGamificationStore((state) => state.totalXp);
+  const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
+  const equippedTitleId = useGamificationStore((state) => state.equippedTitleId);
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
+  const ownerEquippedTitle = isOwner
+    ? getEquippedTitleLabel(equippedTitleId, totalXp)
+    : null;
 
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -208,20 +219,32 @@ export function PublicProfilePage() {
               className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-card to-card/60 p-6 sm:p-8 shadow-xs"
             >
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-                <UserAvatar
+                <FramedAvatar
                   avatarUrl={data.profile.avatarUrl}
                   displayName={data.profile.displayName}
                   username={data.profile.username}
+                  frameId={isOwner ? equippedFrameId : undefined}
+                  presetAvatarId={isOwner ? equippedPresetAvatarId : undefined}
                   size="xl"
-                  className="h-24 w-24 sm:h-28 sm:w-28 text-3xl sm:text-4xl shadow-md ring-4 ring-background"
+                  className="h-24 w-24 sm:h-28 sm:w-28 text-3xl sm:text-4xl"
                 />
 
                 <div className="flex-1 text-center sm:text-left min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
-                      <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground truncate">
-                        {data.profile.displayName}
-                      </h1>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground truncate">
+                          {data.profile.displayName}
+                        </h1>
+                        {ownerEquippedTitle && (
+                          <Badge
+                            variant="secondary"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-semibold"
+                          >
+                            {ownerEquippedTitle}
+                          </Badge>
+                        )}
+                      </div>
                       <p className="text-sm font-medium text-muted-foreground font-mono">
                         @{data.profile.username}
                       </p>

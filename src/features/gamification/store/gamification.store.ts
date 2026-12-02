@@ -12,6 +12,12 @@ import type { PersistedGamificationData } from '@/interfaces/sync.interface';
 import { calculateLevelProgress, XP_RULES } from '../core/levels';
 import { calculateStreak } from '../core/streaks';
 import { evaluateAchievements } from '../core/achievements';
+import {
+  DEFAULT_EQUIPPED_REWARDS,
+  getRewardById,
+  isRewardUnlocked,
+  resolveEquippedRewards,
+} from '../core/rewards';
 import { createAuthAwareStorage } from '@/lib/authAwareStorage';
 
 export interface UserActionParams {
@@ -84,11 +90,17 @@ export interface GamificationState {
   xpHistory: XpEvent[];
   rewardedCollectionIds: string[];
   claimedChallengeIds: string[];
+  equippedFrameId: string;
+  equippedTitleId: string;
+  equippedPresetAvatarId: string | null;
 
   // Acciones
   handleUserAction: (params: UserActionParams) => ActionResult;
   syncAchievements: (params: SyncAchievementsParams) => ActionResult;
   claimChallengeReward: (params: ClaimChallengeRewardParams) => ActionResult;
+  equipFrame: (frameId: string) => boolean;
+  equipTitle: (titleId: string) => boolean;
+  equipPresetAvatar: (avatarId: string | null) => boolean;
   awardXp: (
     action: XpActionType,
     amount: number,
@@ -140,6 +152,9 @@ export const useGamificationStore = create<GamificationState>()(
       xpHistory: [],
       rewardedCollectionIds: [],
       claimedChallengeIds: [],
+      equippedFrameId: DEFAULT_EQUIPPED_REWARDS.frameId,
+      equippedTitleId: DEFAULT_EQUIPPED_REWARDS.titleId,
+      equippedPresetAvatarId: DEFAULT_EQUIPPED_REWARDS.presetAvatarId,
 
       handleUserAction: (params) => {
         const state = get();
@@ -483,12 +498,75 @@ export const useGamificationStore = create<GamificationState>()(
         });
       },
 
+      equipFrame: (frameId) => {
+        const state = get();
+        const reward = getRewardById(frameId);
+        if (
+          !reward ||
+          reward.category !== 'frame' ||
+          !isRewardUnlocked(reward, state.totalXp)
+        ) {
+          return false;
+        }
+        set({ equippedFrameId: reward.id });
+        return true;
+      },
+
+      equipTitle: (titleId) => {
+        const state = get();
+        const reward = getRewardById(titleId);
+        if (
+          !reward ||
+          reward.category !== 'title' ||
+          !isRewardUnlocked(reward, state.totalXp)
+        ) {
+          return false;
+        }
+        set({ equippedTitleId: reward.id });
+        return true;
+      },
+
+      equipPresetAvatar: (avatarId) => {
+        if (avatarId === null) {
+          set({ equippedPresetAvatarId: null });
+          return true;
+        }
+        const state = get();
+        const reward = getRewardById(avatarId);
+        if (
+          !reward ||
+          reward.category !== 'avatar' ||
+          !isRewardUnlocked(reward, state.totalXp)
+        ) {
+          return false;
+        }
+        set({ equippedPresetAvatarId: reward.id });
+        return true;
+      },
+
       hydrateGamification: (data) => {
+        const safeTotalXp =
+          typeof data?.totalXp === 'number' && !isNaN(data.totalXp)
+            ? Math.max(0, data.totalXp)
+            : 0;
+        const current = get();
+        const resolved = resolveEquippedRewards(safeTotalXp, {
+          frameId:
+            typeof data?.equippedFrameId === 'string'
+              ? data.equippedFrameId
+              : current.equippedFrameId,
+          titleId:
+            typeof data?.equippedTitleId === 'string'
+              ? data.equippedTitleId
+              : current.equippedTitleId,
+          presetAvatarId:
+            data?.equippedPresetAvatarId !== undefined
+              ? data.equippedPresetAvatarId
+              : current.equippedPresetAvatarId,
+        });
+
         set({
-          totalXp:
-            typeof data?.totalXp === 'number' && !isNaN(data.totalXp)
-              ? Math.max(0, data.totalXp)
-              : 0,
+          totalXp: safeTotalXp,
           streak: {
             currentStreak:
               typeof data?.streak?.currentStreak === 'number'
@@ -514,6 +592,9 @@ export const useGamificationStore = create<GamificationState>()(
           claimedChallengeIds: Array.isArray(data?.claimedChallengeIds)
             ? data.claimedChallengeIds.filter((id) => typeof id === 'string')
             : [],
+          equippedFrameId: resolved.frameId,
+          equippedTitleId: resolved.titleId,
+          equippedPresetAvatarId: resolved.presetAvatarId,
         });
       },
 
@@ -525,6 +606,9 @@ export const useGamificationStore = create<GamificationState>()(
           xpHistory: [],
           rewardedCollectionIds: [],
           claimedChallengeIds: [],
+          equippedFrameId: DEFAULT_EQUIPPED_REWARDS.frameId,
+          equippedTitleId: DEFAULT_EQUIPPED_REWARDS.titleId,
+          equippedPresetAvatarId: DEFAULT_EQUIPPED_REWARDS.presetAvatarId,
         });
       },
     }),
@@ -538,19 +622,37 @@ export const useGamificationStore = create<GamificationState>()(
         xpHistory: state.xpHistory,
         rewardedCollectionIds: state.rewardedCollectionIds,
         claimedChallengeIds: state.claimedChallengeIds,
+        equippedFrameId: state.equippedFrameId,
+        equippedTitleId: state.equippedTitleId,
+        equippedPresetAvatarId: state.equippedPresetAvatarId,
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as
           | Partial<GamificationState>
           | undefined;
+        const safeTotalXp =
+          typeof persisted?.totalXp === 'number' && !isNaN(persisted.totalXp)
+            ? Math.max(0, persisted.totalXp)
+            : 0;
+        const resolved = resolveEquippedRewards(safeTotalXp, {
+          frameId:
+            typeof persisted?.equippedFrameId === 'string'
+              ? persisted.equippedFrameId
+              : DEFAULT_EQUIPPED_REWARDS.frameId,
+          titleId:
+            typeof persisted?.equippedTitleId === 'string'
+              ? persisted.equippedTitleId
+              : DEFAULT_EQUIPPED_REWARDS.titleId,
+          presetAvatarId:
+            persisted?.equippedPresetAvatarId === null ||
+            typeof persisted?.equippedPresetAvatarId === 'string'
+              ? persisted.equippedPresetAvatarId
+              : DEFAULT_EQUIPPED_REWARDS.presetAvatarId,
+        });
 
         return {
           ...currentState,
-          totalXp:
-            typeof persisted?.totalXp === 'number' &&
-            !isNaN(persisted.totalXp)
-              ? Math.max(0, persisted.totalXp)
-              : 0,
+          totalXp: safeTotalXp,
           streak: {
             currentStreak:
               typeof persisted?.streak?.currentStreak === 'number'
@@ -582,6 +684,9 @@ export const useGamificationStore = create<GamificationState>()(
                 (id) => typeof id === 'string'
               )
             : [],
+          equippedFrameId: resolved.frameId,
+          equippedTitleId: resolved.titleId,
+          equippedPresetAvatarId: resolved.presetAvatarId,
         };
       },
     }

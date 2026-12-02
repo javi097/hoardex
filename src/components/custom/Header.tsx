@@ -27,6 +27,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { GamificationHeaderBar } from '@/features/gamification/components/GamificationHeaderBar';
 import { calculateLevelProgress } from '@/features/gamification/core/levels';
+import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { useAuth } from '@/features/sync/hooks/useAuth';
@@ -35,7 +36,7 @@ import {
   clearLocalUserData,
 } from '@/features/sync/hooks/useSyncEngine';
 import { useProfileStore } from '@/features/users/store/profile.store';
-import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 import { useSocialStore } from '@/features/social/store/social.store';
 import { getPendingReceivedRequests } from '@/features/social/core/friendships';
@@ -59,6 +60,15 @@ export function Header({ className }: Props) {
   const unlockedAchievements = useGamificationStore(
     (state) => state.unlockedAchievements
   );
+  const equippedFrameId = useGamificationStore(
+    (state) => state.equippedFrameId
+  );
+  const equippedTitleId = useGamificationStore(
+    (state) => state.equippedTitleId
+  );
+  const equippedPresetAvatarId = useGamificationStore(
+    (state) => state.equippedPresetAvatarId
+  );
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
@@ -70,6 +80,10 @@ export function Header({ className }: Props) {
     : 0;
 
   const levelProgress = calculateLevelProgress(totalXp);
+  const equippedTitle =
+    equippedTitleId && equippedTitleId !== 'title_initiated'
+      ? getEquippedTitleLabel(equippedTitleId, totalXp)
+      : levelProgress.title;
   const displayName = profile?.displayName || user?.email || 'Modo invitado';
   const username = profile?.username;
 
@@ -192,20 +206,26 @@ export function Header({ className }: Props) {
           {/* Botón de Menú móvil (< md) */}
           <Button
             type="button"
-            variant="outline"
+            variant={user ? 'ghost' : 'outline'}
             size="icon"
             onClick={() => setIsMobileMenuOpen(true)}
             aria-label="Abrir menú de navegación"
             aria-expanded={isMobileMenuOpen}
-            className="relative inline-flex md:hidden items-center justify-center rounded-full border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-border/80 dark:bg-muted/40 dark:text-foreground min-h-10 min-w-10 h-10 w-10 p-0 shrink-0"
+            className={
+              user
+                ? 'relative inline-flex md:hidden items-center justify-center rounded-full border-0 bg-transparent hover:bg-transparent shadow-none overflow-visible min-h-10 min-w-10 h-10 w-10 p-0 shrink-0'
+                : 'relative inline-flex md:hidden items-center justify-center rounded-full border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-border/80 dark:bg-muted/40 dark:text-foreground min-h-10 min-w-10 h-10 w-10 p-0 shrink-0'
+            }
           >
             {user ? (
-              <UserAvatar
+              <FramedAvatar
                 avatarUrl={profile?.avatarUrl}
                 displayName={displayName}
                 username={username}
+                frameId={equippedFrameId}
+                presetAvatarId={equippedPresetAvatarId}
                 size="sm"
-                className="h-8 w-8 text-2xs"
+                className="h-9 w-9 text-2xs"
               />
             ) : (
               <Menu className="h-5 w-5" aria-hidden="true" />
@@ -229,10 +249,12 @@ export function Header({ className }: Props) {
           <SheetHeader className="text-left pb-3">
             <div className="flex items-center gap-3 pr-6">
               {user ? (
-                <UserAvatar
+                <FramedAvatar
                   avatarUrl={profile?.avatarUrl}
                   displayName={displayName}
                   username={username}
+                  frameId={equippedFrameId}
+                  presetAvatarId={equippedPresetAvatarId}
                   size="md"
                 />
               ) : (
@@ -265,7 +287,7 @@ export function Header({ className }: Props) {
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-heading font-bold text-foreground">
                   <Sparkles className="h-4 w-4 text-amber-500" />
-                  Nv. {levelProgress.level} · {levelProgress.title}
+                  Nv. {levelProgress.level} · {equippedTitle}
                 </span>
                 <span className="font-mono text-2xs text-muted-foreground">
                   {levelProgress.progressPercentage}%
