@@ -27,9 +27,10 @@ export const useCollectionsStore = create<CollectionsState>()(
         })),
 
       removeCollection: (id) => {
-        // Cascada: elimina todos los ítems huérfanos asociados a la colección
-        useItemsStore.getState().removeItemsByCollection(id);
+        // Optimización atómica: encolar la colección para borrado en lote por collection_id
+        // y limpiar los ítems en memoria en una única pasada O(N) sin bucles por ítem
         useSyncStore.getState().trackDeletedCollection(id);
+        useItemsStore.getState().removeItemsByCollection(id, false);
 
         set((state) => ({
           collections: state.collections.filter((col) => col.id !== id),

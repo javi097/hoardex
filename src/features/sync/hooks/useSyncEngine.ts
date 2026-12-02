@@ -24,11 +24,32 @@ import { LAST_SYNCED_USER_STORAGE_KEY } from '@/lib/authAwareStorage';
 
 export { LAST_SYNCED_USER_STORAGE_KEY };
 
+const UPSERT_CHUNK_SIZE = 200;
+const DELETE_CHUNK_SIZE = 100;
+const RECENT_DELETION_TTL_MS = 30_000;
+
 export interface UseSyncEngineReturn {
   syncNow: () => Promise<void>;
   syncStatus: SyncStatus;
   syncError: string | null;
   lastSyncedAt: string | null;
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  if (items.length === 0) return [];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function deduplicateById<T extends { id: string }>(entities: T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const entity of entities) {
+    seen.set(entity.id, entity);
+  }
+  return Array.from(seen.values());
 }
 
 function getLastSyncedUserId(): string | null {
@@ -61,6 +82,8 @@ export function clearLastSyncedUserId(): void {
  */
 export function clearLocalUserData(): void {
   syncRuntime.isHydrating = true;
+  syncRuntime.recentDeletedCols.clear();
+  syncRuntime.recentDeletedItems.clear();
   try {
     useCollectionsStore.getState().hydrateCollections([]);
     useItemsStore.getState().hydrateItems([]);
@@ -89,9 +112,12 @@ const syncRuntime = {
   isHydrating: false,
   hasPendingChanges: false,
   debounceTimer: null as ReturnType<typeof setTimeout> | null,
+  realtimeTimer: null as ReturnType<typeof setTimeout> | null,
   hydratingTimer: null as ReturnType<typeof setTimeout> | null,
   lastAutoSyncedUserId: null as string | null,
   activeMounts: 0,
+  recentDeletedCols: new Map<string, number>(),
+  recentDeletedItems: new Map<string, number>(),
 };
 
 function clearDebounceTimer() {
@@ -101,12 +127,60 @@ function clearDebounceTimer() {
   }
 }
 
+function clearRealtimeTimer() {
+  if (syncRuntime.realtimeTimer) {
+    clearTimeout(syncRuntime.realtimeTimer);
+    syncRuntime.realtimeTimer = null;
+  }
+}
+
+function markRecentlyDeleted(collectionIds: string[], itemIds: string[]): void {
+  const expiresAt = Date.now() + RECENT_DELETION_TTL_MS;
+  for (const id of collectionIds) {
+    syncRuntime.recentDeletedCols.set(id, expiresAt);
+  }
+  for (const id of itemIds) {
+    syncRuntime.recentDeletedItems.set(id, expiresAt);
+  }
+}
+
+function getActiveTombstoneSets(): {
+  deletedColSet: Set<string>;
+  deletedItemSet: Set<string>;
+} {
+  const now = Date.now();
+  const pending = useSyncStore.getState().pendingDeletionIds;
+  const deletedColSet = new Set(pending.collectionIds);
+  const deletedItemSet = new Set(pending.itemIds);
+
+  for (const [id, expiresAt] of syncRuntime.recentDeletedCols.entries()) {
+    if (expiresAt > now) {
+      deletedColSet.add(id);
+    } else {
+      syncRuntime.recentDeletedCols.delete(id);
+    }
+  }
+
+  for (const [id, expiresAt] of syncRuntime.recentDeletedItems.entries()) {
+    if (expiresAt > now) {
+      deletedItemSet.add(id);
+    } else {
+      syncRuntime.recentDeletedItems.delete(id);
+    }
+  }
+
+  return { deletedColSet, deletedItemSet };
+}
+
 function resetRuntimeFlags() {
   syncRuntime.isSyncing = false;
   syncRuntime.isHydrating = false;
   syncRuntime.hasPendingChanges = false;
   syncRuntime.lastAutoSyncedUserId = null;
+  syncRuntime.recentDeletedCols.clear();
+  syncRuntime.recentDeletedItems.clear();
   clearDebounceTimer();
+  clearRealtimeTimer();
   if (syncRuntime.hydratingTimer) {
     clearTimeout(syncRuntime.hydratingTimer);
     syncRuntime.hydratingTimer = null;
@@ -157,30 +231,51 @@ async function executeSyncNow(): Promise<void> {
       clearLocalUserData();
     }
 
-    // 1. Procesar eliminaciones pendientes antes de descargar nada
-    const { collectionIds, itemIds } = useSyncStore.getState().pendingDeletionIds;
+    // 1. Procesar eliminaciones pendientes en lotes atómicos antes de descargar nada
+    const initialPending = useSyncStore.getState().pendingDeletionIds;
+    const collectionIds = [...initialPending.collectionIds];
+    const itemIds = [...initialPending.itemIds];
+
+    if (collectionIds.length > 0 || itemIds.length > 0) {
+      markRecentlyDeleted(collectionIds, itemIds);
+    }
 
     if (collectionIds.length > 0) {
-      const { error: delColError } = await supabase
-        .from('collections')
-        .delete()
-        .in('id', collectionIds)
-        .eq('user_id', currentUser.id);
+      // Borrado en cascada masivo en servidor por collection_id (evita cientos de IDs en URL)
+      for (const chunk of chunkArray(collectionIds, DELETE_CHUNK_SIZE)) {
+        const { error: delColItemsError } = await supabase
+          .from('items')
+          .delete()
+          .in('collection_id', chunk)
+          .eq('user_id', currentUser.id);
 
-      if (delColError) throw delColError;
+        if (delColItemsError) throw delColItemsError;
+      }
+
+      for (const chunk of chunkArray(collectionIds, DELETE_CHUNK_SIZE)) {
+        const { error: delColError } = await supabase
+          .from('collections')
+          .delete()
+          .in('id', chunk)
+          .eq('user_id', currentUser.id);
+
+        if (delColError) throw delColError;
+      }
     }
 
     if (itemIds.length > 0) {
-      const { error: delItemError } = await supabase
-        .from('items')
-        .delete()
-        .in('id', itemIds)
-        .eq('user_id', currentUser.id);
+      for (const chunk of chunkArray(itemIds, DELETE_CHUNK_SIZE)) {
+        const { error: delItemError } = await supabase
+          .from('items')
+          .delete()
+          .in('id', chunk)
+          .eq('user_id', currentUser.id);
 
-      if (delItemError) throw delItemError;
+        if (delItemError) throw delItemError;
+      }
     }
 
-    useSyncStore.getState().clearPendingDeletions();
+    useSyncStore.getState().clearSyncedDeletions(collectionIds, itemIds);
 
     // 2. Descargar estado remoto de Supabase en paralelo
     const [colRes, itemRes, gamRes] = await Promise.all([
@@ -197,16 +292,31 @@ async function executeSyncNow(): Promise<void> {
     if (itemRes.error) throw itemRes.error;
     if (gamRes.error) throw gamRes.error;
 
-    // 3. Mapear datos remotos a contratos de dominio
-    const remoteCols = (colRes.data ?? []).map(mapCollectionRowToCollection);
-    const remoteItems = (itemRes.data ?? []).map(mapItemRowToItem);
+    // 3. Mapear datos remotos y filtrar tombstones (incluidos borrados ocurridos en paralelo)
+    const { deletedColSet, deletedItemSet } = getActiveTombstoneSets();
+
+    const remoteCols = deduplicateById(
+      (colRes.data ?? []).map(mapCollectionRowToCollection)
+    ).filter((col) => !deletedColSet.has(col.id));
+
+    const remoteItems = deduplicateById(
+      (itemRes.data ?? []).map(mapItemRowToItem)
+    ).filter(
+      (item) =>
+        !deletedColSet.has(item.collectionId) && !deletedItemSet.has(item.id)
+    );
     const remoteGam = gamRes.data
       ? mapGamificationRowToState(gamRes.data)
       : null;
 
-    // 4. Leer estado local actual
-    const localCols = useCollectionsStore.getState().collections;
-    const localItems = useItemsStore.getState().items;
+    // 4. Leer estado local actual y aplicar el mismo escudo anti-resurrección
+    const localCols = deduplicateById(
+      useCollectionsStore.getState().collections
+    ).filter((col) => !deletedColSet.has(col.id));
+    const localItems = deduplicateById(useItemsStore.getState().items).filter(
+      (item) =>
+        !deletedColSet.has(item.collectionId) && !deletedItemSet.has(item.id)
+    );
     const currentGam = useGamificationStore.getState();
     const localGam: PersistedGamificationData = {
       totalXp: currentGam.totalXp,
@@ -217,9 +327,16 @@ async function executeSyncNow(): Promise<void> {
       xpHistory: currentGam.xpHistory,
     };
 
-    // 5. Conciliar deterministamente mediante LWW y unión idempotente
-    const reconciledCols = reconcileEntitiesLWW(localCols, remoteCols);
-    const reconciledItems = reconcileEntitiesLWW(localItems, remoteItems);
+    // 5. Conciliar deterministamente mediante LWW y unión idempotente sin duplicados
+    const reconciledCols = deduplicateById(
+      reconcileEntitiesLWW(localCols, remoteCols)
+    ).filter((col) => !deletedColSet.has(col.id));
+    const reconciledItems = deduplicateById(
+      reconcileEntitiesLWW(localItems, remoteItems)
+    ).filter(
+      (item) =>
+        !deletedColSet.has(item.collectionId) && !deletedItemSet.has(item.id)
+    );
     const reconciledGam = remoteGam
       ? reconcileGamification(localGam, remoteGam)
       : localGam;
@@ -240,27 +357,31 @@ async function executeSyncNow(): Promise<void> {
       }, 100);
     }
 
-    // 7. Subir datos consolidados a Supabase (upsert)
+    // 7. Subir datos consolidados a Supabase en lotes acotados (upsert)
     const now = new Date().toISOString();
 
     if (reconciledCols.length > 0) {
-      const rows = reconciledCols.map((col) =>
+      const colRows = reconciledCols.map((col) =>
         mapCollectionToRow(col, currentUser.id, now)
       );
-      const { error: upsertColError } = await supabase
-        .from('collections')
-        .upsert(rows);
-      if (upsertColError) throw upsertColError;
+      for (const chunk of chunkArray(colRows, UPSERT_CHUNK_SIZE)) {
+        const { error: upsertColError } = await supabase
+          .from('collections')
+          .upsert(chunk);
+        if (upsertColError) throw upsertColError;
+      }
     }
 
     if (reconciledItems.length > 0) {
-      const rows = reconciledItems.map((item) =>
+      const itemRows = reconciledItems.map((item) =>
         mapItemToRow(item, currentUser.id, now)
       );
-      const { error: upsertItemError } = await supabase
-        .from('items')
-        .upsert(rows);
-      if (upsertItemError) throw upsertItemError;
+      for (const chunk of chunkArray(itemRows, UPSERT_CHUNK_SIZE)) {
+        const { error: upsertItemError } = await supabase
+          .from('items')
+          .upsert(chunk);
+        if (upsertItemError) throw upsertItemError;
+      }
     }
 
     const gamRow = mapGamificationStateToRow(
@@ -365,8 +486,14 @@ export function useSyncEngine(): UseSyncEngineReturn {
     const unsubCols = useCollectionsStore.subscribe(triggerDebouncedSync);
     const unsubItems = useItemsStore.subscribe(triggerDebouncedSync);
     const unsubGam = useGamificationStore.subscribe(triggerDebouncedSync);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleReFocus();
+      }
+    };
     window.addEventListener('focus', handleReFocus);
     window.addEventListener('online', handleReFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       syncRuntime.activeMounts = Math.max(0, syncRuntime.activeMounts - 1);
@@ -375,11 +502,68 @@ export function useSyncEngine(): UseSyncEngineReturn {
       unsubGam();
       window.removeEventListener('focus', handleReFocus);
       window.removeEventListener('online', handleReFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (syncRuntime.activeMounts === 0) {
         resetRuntimeFlags();
       }
     };
   }, []);
+
+  // Suscripción Realtime por usuario para propagar cambios entre dispositivos sin esperar recarga
+  useEffect(() => {
+    const client = supabase;
+    if (
+      !user ||
+      !isSupabaseConfigured ||
+      !client ||
+      typeof client.channel !== 'function'
+    ) {
+      return;
+    }
+
+    const scheduleRealtimeSync = () => {
+      if (syncRuntime.isHydrating) return;
+      if (syncRuntime.isSyncing) {
+        syncRuntime.hasPendingChanges = true;
+        return;
+      }
+      clearRealtimeTimer();
+      syncRuntime.realtimeTimer = setTimeout(() => {
+        void executeSyncNow();
+      }, 400);
+    };
+
+    const channel = client
+      .channel(`hoardex-sync-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'collections',
+          filter: `user_id=eq.${user.id}`,
+        },
+        scheduleRealtimeSync
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'items',
+          filter: `user_id=eq.${user.id}`,
+        },
+        scheduleRealtimeSync
+      )
+      .subscribe();
+
+    return () => {
+      clearRealtimeTimer();
+      if (typeof client.removeChannel === 'function') {
+        void client.removeChannel(channel);
+      }
+    };
+  }, [user]);
 
   return {
     syncNow: executeSyncNow,

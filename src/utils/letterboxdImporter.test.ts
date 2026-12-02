@@ -246,4 +246,52 @@ describe('letterboxdImporter', () => {
     expect(secondSameDayMs).toBeGreaterThan(firstSameDayMs);
     expect(firstSameDayMs).toBeGreaterThan(oldMs);
   });
+
+  it('preserves 0.5 half-star ratings (e.g. 3.5) and notes when merging ratings.csv, reviews.csv and watched.csv', () => {
+    const ratingsCsv = `Date,Name,Year,Letterboxd URI,Rating
+2025-12-01,Arrival,2016,https://boxd.it/arr,3.5
+`;
+    const reviewsCsv = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2025-12-01,Arrival,2016,https://boxd.it/arr,,,,sci-fi,2025-12-01
+`;
+    const reviewsWithTextCsv = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2025-12-01,Arrival,2016,https://boxd.it/arr,3.5,,Obra maestra de ciencia ficción,,2025-12-01
+`;
+    const watchedNoRatingCsv = `Date,Name,Year,Letterboxd URI
+2025-12-02,Arrival,2016,https://boxd.it/arr
+`;
+
+    // Orden crítico: ratings.csv tiene 3.5 -> watched.csv (sin Rating) llega después -> no debe borrar 3.5 ni la reseña
+    const { entries } = parseLetterboxdFiles({
+      'ratings.csv': ratingsCsv,
+      'reviews.csv': reviewsWithTextCsv,
+      'watched.csv': watchedNoRatingCsv,
+      'diary.csv': reviewsCsv,
+    });
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].rating).toBe(3.5);
+    expect(entries[0].notes).toBe('Obra maestra de ciencia ficción');
+
+    const mockCollection: Collection = {
+      id: 'col-movies',
+      name: 'Películas y Series',
+      icon: 'Film',
+      accentColor: '#ec4899',
+      provider: 'tmdb',
+      statuses: [
+        { id: 'mv-pending', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'mv-completed', label: 'Vista', isCompleted: true, order: 1 },
+      ],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const items = buildItemsFromLetterboxdEntries(
+      entries,
+      mockCollection,
+      '2026-12-02T20:00:00.000Z'
+    );
+    expect(items[0].rating).toBe(3.5);
+    expect(items[0].notes).toBe('Obra maestra de ciencia ficción');
+  });
 });

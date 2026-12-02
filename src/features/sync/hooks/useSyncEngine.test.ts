@@ -24,6 +24,7 @@ let mockThrowErrorOnQuery = false;
 
 const collectionsDeleted: string[][] = [];
 const itemsDeleted: string[][] = [];
+const itemsDeletedByCollection: string[][] = [];
 const collectionsUpserted: CollectionRow[][] = [];
 const itemsUpserted: ItemRow[][] = [];
 const gamificationUpserted: GamificationStateRow[] = [];
@@ -35,6 +36,7 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       let mode: 'select' | 'delete' = 'select';
+      let inColumn: string | null = null;
       let inIds: string[] = [];
       let filterUserId: string | null = null;
 
@@ -65,7 +67,8 @@ vi.mock('@/lib/supabase', () => ({
           mode = 'delete';
           return builder;
         },
-        in: (_col: string, values: string[]) => {
+        in: (col: string, values: string[]) => {
+          inColumn = col;
           inIds = values;
           return builder;
         },
@@ -114,8 +117,27 @@ vi.mock('@/lib/supabase', () => ({
             return Promise.resolve(onfulfilled ? onfulfilled(res) : (res as unknown as never));
           }
           if (mode === 'delete') {
-            if (table === 'collections') collectionsDeleted.push(inIds);
-            if (table === 'items') itemsDeleted.push(inIds);
+            if (table === 'collections') {
+              collectionsDeleted.push(inIds);
+              const deletedSet = new Set(inIds);
+              mockDbCollections = mockDbCollections.filter(
+                (col) => !deletedSet.has(col.id)
+              );
+            }
+            if (table === 'items') {
+              const deletedSet = new Set(inIds);
+              if (inColumn === 'collection_id') {
+                itemsDeletedByCollection.push(inIds);
+                mockDbItems = mockDbItems.filter(
+                  (item) => !deletedSet.has(item.collection_id)
+                );
+              } else {
+                itemsDeleted.push(inIds);
+                mockDbItems = mockDbItems.filter(
+                  (item) => !deletedSet.has(item.id)
+                );
+              }
+            }
             const res = { data: null, error: null };
             return Promise.resolve(onfulfilled ? onfulfilled(res) : (res as unknown as never));
           }
@@ -577,5 +599,102 @@ describe('useSyncEngine', () => {
     expect(useItemsStore.getState().items.map((i) => i.id)).toEqual([
       'itm-own',
     ]);
+  });
+
+  it('atomically deletes a large 600-item collection via collection_id without per-item queue bloat or resurrection', async () => {
+    itemsDeletedByCollection.length = 0;
+    collectionsDeleted.length = 0;
+    itemsDeleted.length = 0;
+
+    const hugeCollection: Collection = {
+      id: 'col-huge',
+      name: 'Películas Letterboxd',
+      icon: 'Film',
+      accentColor: '#ec4899',
+      provider: 'tmdb',
+      statuses: [{ id: 'st-1', label: 'Vista', isCompleted: true, order: 0 }],
+      createdAt: '2026-02-01T00:00:00Z',
+    };
+
+    const manyDbItems: ItemRow[] = Array.from({ length: 600 }, (_, idx) => ({
+      id: `huge-it-${idx}`,
+      user_id: 'user-456',
+      collection_id: 'col-huge',
+      title: `Película ${idx}`,
+      subtitle: null,
+      release_year: 2020,
+      cover_url: null,
+      status_id: 'st-1',
+      rating: 3.5,
+      notes: null,
+      meta: {},
+      xp_awarded: true,
+      review_xp_awarded: false,
+      created_at: '2026-02-01T00:00:00Z',
+      updated_at: '2026-02-01T00:00:00Z',
+    }));
+
+    mockDbCollections = [
+      {
+        id: 'col-huge',
+        user_id: 'user-456',
+        name: 'Películas Letterboxd',
+        description: null,
+        icon: 'Film',
+        accent_color: '#ec4899',
+        provider: 'tmdb',
+        statuses: [{ id: 'st-1', label: 'Vista', isCompleted: true, order: 0 }],
+        is_public: true,
+        created_at: '2026-02-01T00:00:00Z',
+        updated_at: '2026-02-01T00:00:00Z',
+      },
+    ];
+    mockDbItems = [...manyDbItems];
+
+    useSyncStore.getState().setUser(sampleUser);
+    useCollectionsStore.getState().hydrateCollections([hugeCollection]);
+    useItemsStore.getState().hydrateItems(
+      manyDbItems.map((row) => ({
+        id: row.id,
+        collectionId: row.collection_id,
+        title: row.title,
+        statusId: row.status_id,
+        rating: 3.5,
+        xpAwarded: true,
+        meta: {},
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }))
+    );
+
+    // Eliminación optimista atómica sin generar 600 itemIds en la cola
+    useCollectionsStore.getState().removeCollection('col-huge');
+
+    expect(useCollectionsStore.getState().collections).toHaveLength(0);
+    expect(useItemsStore.getState().items).toHaveLength(0);
+    expect(useSyncStore.getState().pendingDeletionIds.collectionIds).toEqual([
+      'col-huge',
+    ]);
+    expect(useSyncStore.getState().pendingDeletionIds.itemIds).toHaveLength(0);
+
+    const { result } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(itemsDeletedByCollection).toEqual([['col-huge']]);
+    expect(collectionsDeleted).toEqual([['col-huge']]);
+    expect(itemsDeleted).toHaveLength(0);
+    expect(mockDbCollections).toHaveLength(0);
+    expect(mockDbItems).toHaveLength(0);
+
+    // Incluso si una respuesta obsoleta trajera un ítem huérfano dentro de los 30s de tombstone,
+    // el escudo anti-resurrección lo descarta
+    mockDbItems = [manyDbItems[0]];
+    await act(async () => {
+      await result.current.syncNow();
+    });
+    expect(useItemsStore.getState().items).toHaveLength(0);
+    expect(useCollectionsStore.getState().collections).toHaveLength(0);
   });
 });

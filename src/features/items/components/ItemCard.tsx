@@ -157,7 +157,7 @@ export function ItemCard({
             {/* Badge de completado sobre la carátula */}
             {isCompleted && (
               <div
-                className="absolute top-2 right-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs backdrop-blur-xs"
+                className="absolute top-2 right-2 z-20 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-xs"
                 style={{ backgroundColor: accentColor }}
               >
                 <CheckCircle2 className="h-3 w-3 stroke-[2.5]" />
@@ -165,17 +165,17 @@ export function ItemCard({
               </div>
             )}
 
-            {/* Distintivo compacto de valoración (p. ej. ★ 4.5 o ★ 4) */}
+            {/* Distintivo compacto de valoración (p. ej. ★ 3,5 o ★ 4) */}
             {typeof item.rating === 'number' && item.rating > 0 && (
               <div
-                aria-label={`Valoración: ${item.rating} de 5 estrellas`}
-                className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shadow-xs backdrop-blur-xs"
+                aria-label={`Valoración: ${String(item.rating).replace('.', ',')} de 5 estrellas`}
+                className="absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[11px] font-bold text-amber-400 shadow-sm backdrop-blur-sm"
               >
-                <span className="text-amber-400">★</span>
+                <span aria-hidden="true">★</span>
                 <span>
                   {Number.isInteger(item.rating)
-                    ? item.rating
-                    : item.rating.toFixed(1)}
+                    ? String(item.rating)
+                    : item.rating.toFixed(1).replace('.', ',')}
                 </span>
               </div>
             )}

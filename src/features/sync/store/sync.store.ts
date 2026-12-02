@@ -21,6 +21,8 @@ export interface SyncState {
   setLastSyncedAt: (timestamp: string | null) => void;
   trackDeletedCollection: (id: string) => void;
   trackDeletedItem: (id: string) => void;
+  trackDeletedItems: (ids: string[]) => void;
+  clearSyncedDeletions: (collectionIds: string[], itemIds: string[]) => void;
   clearPendingDeletions: () => void;
   resetSyncState: () => void;
 }
@@ -66,6 +68,43 @@ export const useSyncStore = create<SyncState>()(
               : [...state.pendingDeletionIds.itemIds, id],
           },
         })),
+
+      trackDeletedItems: (ids) => {
+        if (ids.length === 0) return;
+        set((state) => {
+          const existing = new Set(state.pendingDeletionIds.itemIds);
+          const additions: string[] = [];
+          for (const id of ids) {
+            if (!existing.has(id)) {
+              existing.add(id);
+              additions.push(id);
+            }
+          }
+          if (additions.length === 0) return state;
+          return {
+            pendingDeletionIds: {
+              ...state.pendingDeletionIds,
+              itemIds: [...state.pendingDeletionIds.itemIds, ...additions],
+            },
+          };
+        });
+      },
+
+      clearSyncedDeletions: (collectionIds, itemIds) => {
+        if (collectionIds.length === 0 && itemIds.length === 0) return;
+        const colSet = new Set(collectionIds);
+        const itemSet = new Set(itemIds);
+        set((state) => ({
+          pendingDeletionIds: {
+            collectionIds: state.pendingDeletionIds.collectionIds.filter(
+              (id) => !colSet.has(id)
+            ),
+            itemIds: state.pendingDeletionIds.itemIds.filter(
+              (id) => !itemSet.has(id)
+            ),
+          },
+        }));
+      },
 
       clearPendingDeletions: () =>
         set({

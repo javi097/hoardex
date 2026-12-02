@@ -92,4 +92,42 @@ describe('ItemCard', () => {
     coverWrapper = container.querySelector('[data-fit-mode]');
     expect(coverWrapper?.className).toContain('aspect-square');
   });
+
+  it('renders rating badge with comma decimal (★ 3,5) and completed badge above cover image with z-20', () => {
+    const ratedCompletedItem: Item = {
+      ...SAMPLE_ITEM,
+      title: 'Dune: Part Two',
+      coverUrl: 'https://image.tmdb.org/t/p/w500/dune2.jpg',
+      statusId: 'done',
+      rating: 3.5,
+    };
+
+    const { container } = render(
+      <ItemCard
+        item={ratedCompletedItem}
+        statuses={STATUSES}
+        accentColor="#ec4899"
+        provider="tmdb"
+      />
+    );
+
+    const ratingBadge = screen.getByLabelText('Valoración: 3,5 de 5 estrellas');
+    expect(ratingBadge).toBeTruthy();
+    expect(ratingBadge.textContent).toContain('★');
+    expect(ratingBadge.textContent).toContain('3,5');
+    expect(ratingBadge.className).toContain('z-20');
+    expect(ratingBadge.className).toContain('bg-zinc-950/85');
+    expect(ratingBadge.className).toContain('text-amber-400');
+
+    const completedBadge = screen
+      .getAllByText('Completado')
+      .map((el) => el.closest('div'))
+      .find((div) => div?.className.includes('top-2'));
+    expect(completedBadge).toBeDefined();
+    expect(completedBadge?.className).toContain('z-20');
+
+    expect(
+      container.querySelector('img[src="https://image.tmdb.org/t/p/w500/dune2.jpg"]')
+    ).not.toBeNull();
+  });
 });

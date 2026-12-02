@@ -14,7 +14,7 @@ export interface ItemsState {
   addItem: (item: Item) => void;
   addItems: (items: Item[]) => void;
   removeItem: (id: string) => void;
-  removeItemsByCollection: (collectionId: string) => void;
+  removeItemsByCollection: (collectionId: string, trackItems?: boolean) => void;
   updateItemStatus: (
     itemId: string,
     newStatusId: string,
@@ -54,20 +54,26 @@ export const useItemsStore = create<ItemsState>()(
         }));
       },
 
-      removeItemsByCollection: (collectionId) =>
-        set((state) => {
-          const removed = state.items.filter(
-            (item) => item.collectionId === collectionId
-          );
-          for (const item of removed) {
-            useSyncStore.getState().trackDeletedItem(item.id);
+      removeItemsByCollection: (collectionId, trackItems = true) => {
+        const currentItems = useItemsStore.getState().items;
+        const remaining: Item[] = [];
+        const removedIds: string[] = [];
+
+        for (const item of currentItems) {
+          if (item.collectionId === collectionId) {
+            removedIds.push(item.id);
+          } else {
+            remaining.push(item);
           }
-          return {
-            items: state.items.filter(
-              (item) => item.collectionId !== collectionId
-            ),
-          };
-        }),
+        }
+
+        if (trackItems && removedIds.length > 0) {
+          useSyncStore.getState().trackDeletedItems(removedIds);
+        }
+
+        if (removedIds.length === 0) return;
+        set({ items: remaining });
+      },
 
       updateItemStatus: (itemId, newStatusId, isCompleted, now) =>
         set((state) => ({

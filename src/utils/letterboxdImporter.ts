@@ -218,11 +218,19 @@ export function mergeLetterboxdEntries(
       existing.targetStatus === 'pending' &&
       Boolean(entry.watchedDate);
 
+    const preservedRating =
+      typeof entry.rating === 'number' && entry.rating > 0
+        ? entry.rating
+        : existing.rating;
+    const incomingNotes = entry.notes?.trim();
+    const preservedNotes =
+      incomingNotes && incomingNotes.length > 0 ? incomingNotes : existing.notes;
+
     merged.set(key, {
       title: existing.title,
       releaseYear: existing.releaseYear ?? entry.releaseYear,
-      rating: entry.rating ?? existing.rating,
-      notes: entry.notes ?? existing.notes,
+      rating: preservedRating,
+      notes: preservedNotes,
       coverUrl: existing.coverUrl ?? entry.coverUrl,
       targetStatus: nextStatus,
       letterboxdUri: existing.letterboxdUri ?? entry.letterboxdUri,
