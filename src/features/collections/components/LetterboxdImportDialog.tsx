@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -26,7 +26,7 @@ import { useCollectionsStore } from '@/features/collections/store/collections.st
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
-import { tmdbProvider } from '@/providers/tmdb';
+import { fetchMoviePoster } from '@/providers/tmdb';
 import {
   buildItemsFromLetterboxdEntries,
   importLetterboxdFile,
@@ -42,8 +42,7 @@ export interface Props {
   existingItems: Item[];
 }
 
-const MAX_POSTER_ENRICHMENT = 25;
-const POSTER_CONCURRENCY = 3;
+const POSTER_CONCURRENCY = 4;
 
 export function LetterboxdImportDialog({
   open,
@@ -53,6 +52,7 @@ export function LetterboxdImportDialog({
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const enrichCancelledRef = useRef(false);
+  const enrichAbortRef = useRef<AbortController | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -67,8 +67,17 @@ export function LetterboxdImportDialog({
 
   const addItems = useItemsStore((state) => state.addItems);
 
+  useEffect(() => {
+    return () => {
+      enrichCancelledRef.current = true;
+      enrichAbortRef.current?.abort();
+    };
+  }, []);
+
   const resetState = () => {
     enrichCancelledRef.current = true;
+    enrichAbortRef.current?.abort();
+    enrichAbortRef.current = null;
     setPreview(null);
     setError(null);
     setIsParsing(false);
@@ -86,12 +95,84 @@ export function LetterboxdImportDialog({
     onOpenChange(nextOpen);
   };
 
+  const enrichPostersForPreview = async (targetPreview: LetterboxdImportPreview) => {
+    const candidates = targetPreview.entries
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => !entry.coverUrl);
+
+    if (candidates.length === 0) return;
+
+    enrichAbortRef.current?.abort();
+    const controller = new AbortController();
+    enrichAbortRef.current = controller;
+    enrichCancelledRef.current = false;
+
+    setIsEnrichingPosters(true);
+    setPosterProgress({ done: 0, total: candidates.length });
+
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < candidates.length && !enrichCancelledRef.current) {
+        const current = candidates[cursor];
+        cursor += 1;
+        if (!current) break;
+
+        try {
+          const coverUrl = await fetchMoviePoster(
+            current.entry.title,
+            current.entry.releaseYear,
+            controller.signal
+          );
+
+          if (coverUrl && !enrichCancelledRef.current) {
+            setPreview((prev) => {
+              if (!prev) return prev;
+              const nextEntries = [...prev.entries];
+              const target = nextEntries[current.index];
+              if (target) {
+                nextEntries[current.index] = {
+                  ...target,
+                  coverUrl,
+                };
+              }
+              return { ...prev, entries: nextEntries };
+            });
+          }
+        } catch {
+          // Ignorar errores individuales o abortos
+        } finally {
+          if (!enrichCancelledRef.current) {
+            setPosterProgress((prev) => ({
+              ...prev,
+              done: Math.min(prev.total, prev.done + 1),
+            }));
+          }
+        }
+      }
+    };
+
+    const workers = Array.from(
+      { length: Math.min(POSTER_CONCURRENCY, candidates.length) },
+      () => worker()
+    );
+
+    await Promise.all(workers);
+    if (!enrichCancelledRef.current) {
+      setIsEnrichingPosters(false);
+    }
+  };
+
   const processFile = async (file: File) => {
     setIsParsing(true);
     setError(null);
     try {
       const result = await importLetterboxdFile(file, existingItems);
       setPreview(result);
+      setIsParsing(false);
+      if (result.entries.length > 0) {
+        void enrichPostersForPreview(result);
+      }
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -99,7 +180,6 @@ export function LetterboxdImportDialog({
           : 'No se pudo leer el archivo de Letterboxd.'
       );
       setPreview(null);
-    } finally {
       setIsParsing(false);
     }
   };
@@ -120,78 +200,11 @@ export function LetterboxdImportDialog({
     }
   };
 
-  const handleEnrichPosters = async () => {
-    if (!preview || isEnrichingPosters) return;
-
-    const candidates = preview.entries
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => !entry.coverUrl)
-      .slice(0, MAX_POSTER_ENRICHMENT);
-
-    if (candidates.length === 0) return;
-
-    enrichCancelledRef.current = false;
-    setIsEnrichingPosters(true);
-    setPosterProgress({ done: 0, total: candidates.length });
-
-    let cursor = 0;
-
-    const worker = async () => {
-      while (cursor < candidates.length && !enrichCancelledRef.current) {
-        const current = candidates[cursor];
-        cursor += 1;
-        if (!current) break;
-
-        try {
-          const results = await tmdbProvider.search(current.entry.title);
-          const match =
-            results.find(
-              (r) =>
-                r.coverUrl &&
-                current.entry.releaseYear !== undefined &&
-                r.releaseYear === current.entry.releaseYear
-            ) ?? results.find((r) => Boolean(r.coverUrl));
-
-          if (match?.coverUrl && !enrichCancelledRef.current) {
-            setPreview((prev) => {
-              if (!prev) return prev;
-              const nextEntries = [...prev.entries];
-              const target = nextEntries[current.index];
-              if (target) {
-                nextEntries[current.index] = {
-                  ...target,
-                  coverUrl: match.coverUrl,
-                };
-              }
-              return { ...prev, entries: nextEntries };
-            });
-          }
-        } catch {
-          // Ignorar errores individuales de red por título
-        } finally {
-          if (!enrichCancelledRef.current) {
-            setPosterProgress((prev) => ({
-              ...prev,
-              done: Math.min(prev.total, prev.done + 1),
-            }));
-          }
-        }
-      }
-    };
-
-    const workers = Array.from(
-      { length: Math.min(POSTER_CONCURRENCY, candidates.length) },
-      () => worker()
-    );
-
-    await Promise.all(workers);
-    setIsEnrichingPosters(false);
-  };
-
   const handleConfirmImport = () => {
     if (!preview || preview.entries.length === 0) return;
 
     enrichCancelledRef.current = true;
+    enrichAbortRef.current?.abort();
     const now = new Date().toISOString();
     const today = now.slice(0, 10);
 
@@ -345,32 +358,25 @@ export function LetterboxdImportDialog({
                   )}
                 </div>
 
-                {missingPostersCount > 0 && (
+                {missingPostersCount > 0 && !isEnrichingPosters && (
                   <Button
                     type="button"
                     variant="outline"
                     size="xs"
-                    disabled={isEnrichingPosters}
-                    onClick={() => void handleEnrichPosters()}
+                    onClick={() => void enrichPostersForPreview(preview)}
                     className="gap-1.5"
                   >
-                    {isEnrichingPosters ? (
-                      <>
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        <span>
-                          Pósters ({posterProgress.done}/{posterProgress.total})
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <ImagePlus className="h-3 w-3" />
-                        <span>
-                          Buscar pósters (
-                          {Math.min(MAX_POSTER_ENRICHMENT, missingPostersCount)})
-                        </span>
-                      </>
-                    )}
+                    <ImagePlus className="h-3 w-3" />
+                    <span>Reintentar portadas ({missingPostersCount})</span>
                   </Button>
+                )}
+                {isEnrichingPosters && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>
+                      Obteniendo portadas: {posterProgress.done} / {posterProgress.total}...
+                    </span>
+                  </span>
                 )}
               </div>
 
@@ -462,11 +468,22 @@ export function LetterboxdImportDialog({
                 onClick={handleConfirmImport}
                 className="gap-1.5"
               >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>
-                  Importar {preview.entries.length}{' '}
-                  {preview.entries.length === 1 ? 'título' : 'títulos'}
-                </span>
+                {isEnrichingPosters ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>
+                      Obteniendo portadas: {posterProgress.done} / {posterProgress.total}...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      Importar {preview.entries.length}{' '}
+                      {preview.entries.length === 1 ? 'título' : 'títulos'}
+                    </span>
+                  </>
+                )}
               </Button>
             </div>
           </>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  fetchMoviePoster,
   normalizeTmdbResult,
   normalizeTvMazeShow,
   tmdbProvider,
@@ -140,5 +141,88 @@ describe('tmdbProvider', () => {
       }),
     ]);
     expect(results[0].coverUrl).toMatch(/^https:\/\//);
+  });
+
+  describe('fetchMoviePoster', () => {
+    it('returns poster immediately when /3/search/movie with exact year finds one', async () => {
+      vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
+
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: [{ id: 1, poster_path: '/parasite.jpg' }],
+        }),
+      } as unknown as Response);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const poster = await fetchMoviePoster('Parasite', 2019);
+
+      expect(poster).toBe('https://image.tmdb.org/t/p/w500/parasite.jpg');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const url = fetchMock.mock.calls[0][0] as string;
+      expect(url).toContain('/3/search/movie');
+      expect(url).toContain('year=2019');
+      expect(url).toContain('language=es-ES');
+    });
+
+    it('falls back to /3/search/movie without year when year search returns no poster', async () => {
+      vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
+
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ results: [] }),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            results: [{ id: 2, poster_path: '/festival-film.jpg' }],
+          }),
+        } as unknown as Response);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const poster = await fetchMoviePoster('Festival Film', 2023);
+
+      expect(poster).toBe('https://image.tmdb.org/t/p/w500/festival-film.jpg');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0][0]).toContain('year=2023');
+      expect(fetchMock.mock.calls[1][0]).toContain('/3/search/movie');
+      expect(fetchMock.mock.calls[1][0]).not.toContain('year=');
+    });
+
+    it('falls back to /3/search/tv when movie searches return no poster', async () => {
+      vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
+
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ results: [] }),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ results: [] }),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            results: [{ id: 87108, poster_path: '/chernobyl.jpg' }],
+          }),
+        } as unknown as Response);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const poster = await fetchMoviePoster('Chernobyl', 2019);
+
+      expect(poster).toBe('https://image.tmdb.org/t/p/w500/chernobyl.jpg');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[2][0]).toContain('/3/search/tv');
+    });
   });
 });

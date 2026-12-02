@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { CollectionPage } from './CollectionPage';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
+import * as providers from '@/providers';
 import type { Collection } from '@/interfaces/collection.interface';
 import type { Item } from '@/interfaces/item.interface';
 
@@ -149,5 +150,40 @@ describe('CollectionPage', () => {
     expect(
       screen.getByRole('button', { name: /Importar Letterboxd/i })
     ).toBeDefined();
+  });
+
+  it('completes missing covers in batches when clicking Completar portadas', async () => {
+    const coverSpy = vi
+      .spyOn(providers, 'fetchCoverForProvider')
+      .mockResolvedValue('https://image.tmdb.org/t/p/w500/found.jpg');
+
+    useCollectionsStore.setState({
+      collections: [
+        {
+          ...MOCK_COLLECTION,
+          id: 'col-1',
+          name: 'Películas y Series',
+          icon: 'Film',
+          provider: 'tmdb',
+        },
+      ],
+    });
+
+    renderPage();
+
+    const completeBtn = screen.getByRole('button', {
+      name: /Completar portadas \(2\)/i,
+    });
+    expect(completeBtn).toBeDefined();
+
+    fireEvent.click(completeBtn);
+
+    await waitFor(() => {
+      const updated = useItemsStore.getState().items;
+      expect(updated.every((it) => Boolean(it.coverUrl))).toBe(true);
+    });
+
+    expect(coverSpy).toHaveBeenCalledTimes(2);
+    coverSpy.mockRestore();
   });
 });

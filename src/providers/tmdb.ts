@@ -158,3 +158,74 @@ export const tmdbProvider: SearchProvider = {
       .map(normalizeTvMazeShow);
   },
 };
+
+const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
+
+async function queryTmdbPosterPath(
+  endpoint: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  const response = await fetch(endpoint, { signal });
+  if (!response.ok) {
+    return undefined;
+  }
+  const data = (await response.json()) as TmdbMultiResponse;
+  const firstWithPoster = (data.results ?? []).find(
+    (item) => typeof item.poster_path === 'string' && item.poster_path.length > 0
+  );
+  return firstWithPoster?.poster_path
+    ? `${TMDB_IMAGE_BASE}${firstWithPoster.poster_path}`
+    : undefined;
+}
+
+/**
+ * Busca de forma precisa el póster de una película o serie en TMDB:
+ * 1. /3/search/movie con título y año exacto
+ * 2. /3/search/movie sin año (por diferencias de estreno/festival)
+ * 3. /3/search/tv para miniseries o documentales
+ * Si VITE_TMDB_API_KEY no está configurada, usa el fallback TVMaze de tmdbProvider.
+ */
+export async function fetchMoviePoster(
+  title: string,
+  year?: number,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) {
+    return undefined;
+  }
+
+  const apiKey = (import.meta.env.VITE_TMDB_API_KEY as string | undefined)?.trim();
+
+  if (!apiKey) {
+    const fallbackResults = await tmdbProvider.search(cleanTitle, { signal });
+    const match =
+      (year !== undefined
+        ? fallbackResults.find((r) => r.coverUrl && r.releaseYear === year)
+        : undefined) ?? fallbackResults.find((r) => Boolean(r.coverUrl));
+    return match?.coverUrl;
+  }
+
+  const encodedKey = encodeURIComponent(apiKey);
+  const encodedQuery = encodeURIComponent(cleanTitle);
+
+  // 1. Búsqueda de película con año exacto
+  if (typeof year === 'number' && Number.isInteger(year)) {
+    const withYearUrl = `https://api.themoviedb.org/3/search/movie?api_key=${encodedKey}&query=${encodedQuery}&year=${year}&language=es-ES&include_adult=false`;
+    const posterWithYear = await queryTmdbPosterPath(withYearUrl, signal);
+    if (posterWithYear) {
+      return posterWithYear;
+    }
+  }
+
+  // 2. Fallback sin año en /3/search/movie
+  const movieNoYearUrl = `https://api.themoviedb.org/3/search/movie?api_key=${encodedKey}&query=${encodedQuery}&language=es-ES&include_adult=false`;
+  const posterNoYear = await queryTmdbPosterPath(movieNoYearUrl, signal);
+  if (posterNoYear) {
+    return posterNoYear;
+  }
+
+  // 3. Respaldo en /3/search/tv para miniseries/documentales
+  const tvUrl = `https://api.themoviedb.org/3/search/tv?api_key=${encodedKey}&query=${encodedQuery}&language=es-ES&include_adult=false`;
+  return queryTmdbPosterPath(tvUrl, signal);
+}

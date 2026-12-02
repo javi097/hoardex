@@ -1,7 +1,9 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import {
   ArrowLeft,
+  ImagePlus,
+  Loader2,
   Plus,
   Trash2,
   PackagePlus,
@@ -41,7 +43,10 @@ import {
   isMoviesOrSeriesCollection,
   resolveEffectiveProvider,
 } from '@/features/collections/core/templates';
+import { fetchCoverForProvider } from '@/providers';
 import { cn } from '@/lib/utils';
+
+const COVER_BATCH_CONCURRENCY = 4;
 
 export function CollectionPage() {
   const { id } = useParams<{ id: string }>();
@@ -52,6 +57,18 @@ export function CollectionPage() {
   const [isLetterboxdOpen, setIsLetterboxdOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [isCompletingCovers, setIsCompletingCovers] = useState(false);
+  const [coverProgress, setCoverProgress] = useState<{
+    done: number;
+    total: number;
+  }>({ done: 0, total: 0 });
+  const coverAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      coverAbortRef.current?.abort();
+    };
+  }, []);
 
   // Estados de filtros y ordenación
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,6 +136,77 @@ export function CollectionPage() {
 
   const isMoviesCollection = isMoviesOrSeriesCollection(collection);
   const effectiveProvider = resolveEffectiveProvider(collection);
+  const itemsWithoutCover = items.filter((item) => !item.coverUrl?.trim());
+  const updateItem = useItemsStore.getState().updateItem;
+
+  const handleCompleteMissingCovers = async () => {
+    if (
+      isCompletingCovers ||
+      effectiveProvider === 'manual' ||
+      itemsWithoutCover.length === 0
+    ) {
+      return;
+    }
+
+    const targets = [...itemsWithoutCover];
+    coverAbortRef.current?.abort();
+    const controller = new AbortController();
+    coverAbortRef.current = controller;
+
+    setIsCompletingCovers(true);
+    setCoverProgress({ done: 0, total: targets.length });
+
+    let cursor = 0;
+    let addedCount = 0;
+
+    const worker = async () => {
+      while (cursor < targets.length && !controller.signal.aborted) {
+        const target = targets[cursor];
+        cursor += 1;
+        if (!target) break;
+
+        try {
+          const coverUrl = await fetchCoverForProvider(
+            effectiveProvider,
+            target.title,
+            target.releaseYear,
+            controller.signal
+          );
+          if (coverUrl && !controller.signal.aborted) {
+            updateItem(target.id, { coverUrl }, new Date().toISOString());
+            addedCount += 1;
+          }
+        } catch {
+          // Ignorar errores individuales de red
+        } finally {
+          if (!controller.signal.aborted) {
+            setCoverProgress((prev) => ({
+              ...prev,
+              done: Math.min(prev.total, prev.done + 1),
+            }));
+          }
+        }
+      }
+    };
+
+    const workers = Array.from(
+      { length: Math.min(COVER_BATCH_CONCURRENCY, targets.length) },
+      () => worker()
+    );
+
+    await Promise.all(workers);
+
+    if (!controller.signal.aborted) {
+      setIsCompletingCovers(false);
+      if (addedCount > 0) {
+        toast.success(
+          `Se ${addedCount === 1 ? 'añadió 1 portada' : `añadieron ${addedCount} portadas`}.`
+        );
+      } else {
+        toast.info('No se encontraron nuevas portadas disponibles.');
+      }
+    }
+  };
 
   const completedCount = items.filter((item) => {
     const status = collection.statuses.find((s) => s.id === item.statusId);
@@ -222,6 +310,33 @@ export function CollectionPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                  {effectiveProvider !== 'manual' &&
+                    (itemsWithoutCover.length > 0 || isCompletingCovers) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isCompletingCovers}
+                        onClick={() => void handleCompleteMissingCovers()}
+                        className="gap-2 bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-100 dark:bg-zinc-900/90 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800 shadow-xs"
+                      >
+                        {isCompletingCovers ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>
+                              Buscando portadas {coverProgress.done}/{coverProgress.total}...
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <ImagePlus className="h-4 w-4" />
+                            <span>
+                              Completar portadas ({itemsWithoutCover.length})
+                            </span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+
                   {isMoviesCollection && (
                     <Button
                       type="button"
