@@ -1,21 +1,64 @@
 import { Plus, Check } from 'lucide-react';
 import type { SearchResult } from '@/interfaces/provider.interface';
-import { CoverImage } from '@/components/custom/CoverImage';
+import type { ProviderType } from '@/interfaces/collection.interface';
+import {
+  CoverImage,
+  type CoverAspectRatio,
+  type CoverFitMode,
+} from '@/components/custom/CoverImage';
 import { Button } from '@/components/ui/button';
 
 export interface Props {
   result: SearchResult;
   onAdd: (result: SearchResult) => void;
   isAdded?: boolean;
+  provider?: ProviderType;
 }
 
-export function SearchResultCard({ result, onAdd, isAdded = false }: Props) {
+function getSearchCoverConfig(provider?: ProviderType): {
+  wrapperClass: string;
+  aspectRatio: CoverAspectRatio;
+  fitMode: CoverFitMode;
+} {
+  if (provider === 'rawg') {
+    return {
+      wrapperClass: 'w-24 aspect-video',
+      aspectRatio: 'video',
+      fitMode: 'contain-blur',
+    };
+  }
+  if (provider === 'musicbrainz' || provider === 'bgg') {
+    return {
+      wrapperClass: 'h-14 w-14',
+      aspectRatio: 'square',
+      fitMode: 'auto',
+    };
+  }
+  return {
+    wrapperClass: 'h-16 w-12',
+    aspectRatio: 'portrait',
+    fitMode: 'auto',
+  };
+}
+
+export function SearchResultCard({
+  result,
+  onAdd,
+  isAdded = false,
+  provider,
+}: Props) {
+  const coverConfig = getSearchCoverConfig(provider);
+
   return (
     <div className="flex items-center gap-3.5 rounded-xl border border-border/60 bg-card p-2.5 transition-all hover:border-foreground/20 hover:bg-muted/30">
-      <div className="h-16 w-12 shrink-0 overflow-hidden rounded-md shadow-2xs">
+      <div
+        className={`${coverConfig.wrapperClass} shrink-0 overflow-hidden rounded-md shadow-2xs`}
+      >
         <CoverImage
           src={result.coverUrl}
           alt={result.title}
+          aspectRatio={coverConfig.aspectRatio}
+          fitMode={coverConfig.fitMode}
           className="h-full w-full"
         />
       </div>

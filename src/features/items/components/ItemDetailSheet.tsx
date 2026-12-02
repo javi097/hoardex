@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { Calendar, Clock, Trash2, Save, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Item } from '@/interfaces/item.interface';
-import type { Collection } from '@/interfaces/collection.interface';
+import type {
+  Collection,
+  ProviderType,
+} from '@/interfaces/collection.interface';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
-import { CoverImage } from '@/components/custom/CoverImage';
+import {
+  CoverImage,
+  type CoverAspectRatio,
+  type CoverFitMode,
+} from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog';
 import {
@@ -34,6 +41,32 @@ export interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (itemId: string) => void;
+}
+
+function getDetailCoverConfig(provider: ProviderType): {
+  wrapperClass: string;
+  aspectRatio: CoverAspectRatio;
+  fitMode: CoverFitMode;
+} {
+  if (provider === 'rawg') {
+    return {
+      wrapperClass: 'w-40 sm:w-48',
+      aspectRatio: 'video',
+      fitMode: 'contain-blur',
+    };
+  }
+  if (provider === 'musicbrainz' || provider === 'bgg') {
+    return {
+      wrapperClass: 'w-28 sm:w-32',
+      aspectRatio: 'square',
+      fitMode: 'auto',
+    };
+  }
+  return {
+    wrapperClass: 'w-24 sm:w-28',
+    aspectRatio: 'portrait',
+    fitMode: 'auto',
+  };
 }
 
 function formatDate(dateString: string): string {
@@ -167,16 +200,24 @@ function ItemDetailContent({
   return (
     <>
       <div className="flex flex-col gap-6 py-4">
-        {/* Encabezado con carátula y títulos */}
+        {/* Encabezado con carátula adaptativa sin recortes y títulos */}
         <div className="flex items-start gap-4">
-          <div className="w-28 sm:w-32 shrink-0 overflow-hidden rounded-lg border border-border/70 shadow-sm bg-muted">
-            <CoverImage
-              src={liveItem.coverUrl}
-              alt={liveItem.title}
-              aspectRatio="portrait"
-              className="w-full h-auto object-cover"
-            />
-          </div>
+          {(() => {
+            const coverConfig = getDetailCoverConfig(collection.provider);
+            return (
+              <div
+                className={`${coverConfig.wrapperClass} shrink-0 overflow-hidden rounded-xl border border-border/70 shadow-sm bg-muted`}
+              >
+                <CoverImage
+                  src={liveItem.coverUrl}
+                  alt={liveItem.title}
+                  aspectRatio={coverConfig.aspectRatio}
+                  fitMode={coverConfig.fitMode}
+                  className="w-full"
+                />
+              </div>
+            );
+          })()}
           <div className="flex flex-col min-w-0 flex-1 gap-1">
             <SheetTitle className="text-xl font-bold leading-tight text-foreground break-words">
               {liveItem.title}

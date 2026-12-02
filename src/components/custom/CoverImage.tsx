@@ -1,39 +1,69 @@
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+export type CoverAspectRatio = 'portrait' | 'square' | 'video' | 'four-three';
+export type CoverFitMode = 'cover' | 'contain-blur' | 'auto';
 
 export interface Props {
   src?: string;
   alt: string;
   className?: string;
-  aspectRatio?: 'portrait' | 'square' | 'video';
+  aspectRatio?: CoverAspectRatio;
+  fitMode?: CoverFitMode;
 }
+
+const ASPECT_CLASSES: Record<CoverAspectRatio, string> = {
+  portrait: 'aspect-[2/3]',
+  square: 'aspect-square',
+  video: 'aspect-video',
+  'four-three': 'aspect-[4/3]',
+};
 
 export function CoverImage({
   src,
   alt,
   className,
   aspectRatio = 'portrait',
+  fitMode = 'cover',
 }: Props) {
   const [prevSrc, setPrevSrc] = useState(src);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(() =>
     src ? 'loading' : 'error'
   );
+  const [detectedRatioMismatch, setDetectedRatioMismatch] = useState(false);
 
   if (src !== prevSrc) {
     setPrevSrc(src);
     setStatus(src ? 'loading' : 'error');
+    setDetectedRatioMismatch(false);
   }
 
-  const aspectClass =
-    aspectRatio === 'portrait'
-      ? 'aspect-[2/3]'
-      : aspectRatio === 'square'
-      ? 'aspect-square'
-      : 'aspect-video';
+  const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    setStatus('loaded');
+    const { naturalWidth, naturalHeight } = e.currentTarget;
+    if (naturalWidth <= 0 || naturalHeight <= 0) return;
+
+    const ratio = naturalWidth / naturalHeight;
+    if (aspectRatio === 'portrait' && ratio > 1.15) {
+      setDetectedRatioMismatch(true);
+    } else if (aspectRatio === 'square' && Math.abs(ratio - 1) > 0.18) {
+      setDetectedRatioMismatch(true);
+    }
+  };
+
+  const useBlurredContain =
+    fitMode === 'contain-blur' ||
+    (fitMode === 'auto' &&
+      (aspectRatio === 'four-three' ||
+        aspectRatio === 'video' ||
+        detectedRatioMismatch));
+
+  const aspectClass = ASPECT_CLASSES[aspectRatio] ?? ASPECT_CLASSES.portrait;
 
   return (
     <div
+      data-fit-mode={useBlurredContain ? 'contain-blur' : 'cover'}
       className={cn(
         'relative overflow-hidden rounded-md bg-muted select-none',
         aspectClass,
@@ -47,15 +77,29 @@ export function CoverImage({
         />
       )}
 
+      {status !== 'error' && src && useBlurredContain && (
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className={cn(
+            'pointer-events-none absolute inset-0 h-full w-full object-cover blur-xl scale-110 transition-opacity duration-300',
+            status === 'loaded' ? 'opacity-40' : 'opacity-0'
+          )}
+        />
+      )}
+
       {status !== 'error' && src && (
         <img
           src={src}
           alt={alt}
           loading="lazy"
-          onLoad={() => setStatus('loaded')}
+          onLoad={handleImageLoad}
           onError={() => setStatus('error')}
           className={cn(
-            'h-full w-full object-cover transition-opacity duration-300',
+            'relative z-1 h-full w-full transition-opacity duration-300',
+            useBlurredContain ? 'object-contain p-1 rounded-md' : 'object-cover',
             status === 'loaded' ? 'opacity-100' : 'opacity-0'
           )}
         />

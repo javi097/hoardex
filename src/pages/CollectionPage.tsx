@@ -8,6 +8,7 @@ import {
   Pencil,
   Search,
   SearchX,
+  Upload,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,6 +32,7 @@ import { ItemCard } from '@/features/items/components/ItemCard';
 import { AddItemSheet } from '@/features/items/components/AddItemSheet';
 import { ItemDetailSheet } from '@/features/items/components/ItemDetailSheet';
 import { EditCollectionSheet } from '@/features/collections/components/EditCollectionSheet';
+import { LetterboxdImportDialog } from '@/features/collections/components/LetterboxdImportDialog';
 import {
   ITEM_SORT_OPTIONS,
   filterAndSortItems,
@@ -43,6 +45,7 @@ export function CollectionPage() {
 
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
+  const [isLetterboxdOpen, setIsLetterboxdOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
@@ -211,14 +214,28 @@ export function CollectionPage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  onClick={() => setIsAddSheetOpen(true)}
-                  className="self-start md:self-auto gap-2 bg-[var(--collection-accent)] text-white hover:opacity-90 shadow-xs"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Añadir ítem</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                  {collection.provider === 'tmdb' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsLetterboxdOpen(true)}
+                      className="gap-2 bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-100 dark:bg-zinc-900/90 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800 shadow-xs"
+                    >
+                      <Upload className="h-4 w-4" />
+                      <span>Importar Letterboxd</span>
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={() => setIsAddSheetOpen(true)}
+                    className="gap-2 bg-[var(--collection-accent)] text-white hover:opacity-90 shadow-xs"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Añadir ítem</span>
+                  </Button>
+                </div>
               </div>
 
               {/* Barra de progreso global */}
@@ -462,6 +479,7 @@ export function CollectionPage() {
                   item={item}
                   statuses={collection.statuses}
                   accentColor={collection.accentColor}
+                  provider={collection.provider}
                   onSelect={(clicked) => setSelectedItemId(clicked.id)}
                 />
               ))}
@@ -494,6 +512,16 @@ export function CollectionPage() {
         open={isEditSheetOpen}
         onOpenChange={setIsEditSheetOpen}
       />
+
+      {/* Diálogo de importación desde Letterboxd (solo Películas y Series) */}
+      {collection.provider === 'tmdb' && (
+        <LetterboxdImportDialog
+          open={isLetterboxdOpen}
+          onOpenChange={setIsLetterboxdOpen}
+          collection={collection}
+          existingItems={items}
+        />
+      )}
 
       {/* Diálogo de confirmación para eliminar la colección */}
       <ConfirmDialog

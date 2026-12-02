@@ -422,6 +422,7 @@ export function AddItemSheet({
                       key={result.externalId}
                       result={result}
                       isAdded={addedIds.has(result.externalId)}
+                      provider={collection.provider}
                       onAdd={handleAddSearchResult}
                     />
                   ))}

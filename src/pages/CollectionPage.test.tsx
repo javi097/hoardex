@@ -95,4 +95,33 @@ describe('CollectionPage', () => {
     expect(screen.getByText('Celeste')).toBeDefined();
     expect(screen.getAllByText(/Mostrando 1 de 2 ítems/i).length).toBeGreaterThan(0);
   });
+
+  it('shows Importar Letterboxd button only for tmdb movie collections and opens dialog', () => {
+    const { unmount } = renderPage();
+    // rawg collection should not show Letterboxd import button
+    expect(screen.queryByRole('button', { name: /Importar Letterboxd/i })).toBeNull();
+    unmount();
+
+    useCollectionsStore.setState({
+      collections: [
+        {
+          ...MOCK_COLLECTION,
+          id: 'col-1',
+          name: 'Películas y Series',
+          provider: 'tmdb',
+        },
+      ],
+    });
+
+    renderPage();
+    const importBtn = screen.getByRole('button', {
+      name: /Importar Letterboxd/i,
+    });
+    expect(importBtn).toBeDefined();
+
+    fireEvent.click(importBtn);
+    expect(
+      screen.getByRole('dialog', { name: /Importar desde Letterboxd/i })
+    ).toBeDefined();
+  });
 });

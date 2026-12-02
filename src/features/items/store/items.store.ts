@@ -12,6 +12,7 @@ import { createAuthAwareStorage } from '@/lib/authAwareStorage';
 export interface ItemsState {
   items: Item[];
   addItem: (item: Item) => void;
+  addItems: (items: Item[]) => void;
   removeItem: (id: string) => void;
   removeItemsByCollection: (collectionId: string) => void;
   updateItemStatus: (
@@ -39,6 +40,11 @@ export const useItemsStore = create<ItemsState>()(
       addItem: (item) =>
         set((state) => ({
           items: [...state.items, item],
+        })),
+
+      addItems: (newItems) =>
+        set((state) => ({
+          items: newItems.length > 0 ? [...state.items, ...newItems] : state.items,
         })),
 
       removeItem: (id) => {

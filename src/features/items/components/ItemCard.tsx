@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { Trash2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Item } from '@/interfaces/item.interface';
-import type { CollectionStatus } from '@/interfaces/collection.interface';
+import type {
+  CollectionStatus,
+  ProviderType,
+} from '@/interfaces/collection.interface';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
-import { CoverImage } from '@/components/custom/CoverImage';
+import {
+  CoverImage,
+  type CoverAspectRatio,
+  type CoverFitMode,
+} from '@/components/custom/CoverImage';
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,14 +30,29 @@ export interface Props {
   item: Item;
   statuses: CollectionStatus[];
   accentColor: string;
+  provider?: ProviderType;
   onSelect?: (item: Item) => void;
   className?: string;
+}
+
+function getCoverConfigForProvider(provider?: ProviderType): {
+  aspectRatio: CoverAspectRatio;
+  fitMode: CoverFitMode;
+} {
+  if (provider === 'rawg') {
+    return { aspectRatio: 'four-three', fitMode: 'contain-blur' };
+  }
+  if (provider === 'musicbrainz' || provider === 'bgg') {
+    return { aspectRatio: 'square', fitMode: 'auto' };
+  }
+  return { aspectRatio: 'portrait', fitMode: 'auto' };
 }
 
 export function ItemCard({
   item,
   statuses,
   accentColor,
+  provider,
   onSelect,
   className,
 }: Props) {
@@ -117,14 +139,20 @@ export function ItemCard({
         >
           {/* Carátula y badges */}
           <div className="relative">
-            <div className="overflow-hidden rounded-lg shadow-2xs">
-              <CoverImage
-                src={item.coverUrl}
-                alt={item.title}
-                aspectRatio="portrait"
-                className="w-full transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-            </div>
+            {(() => {
+              const coverConfig = getCoverConfigForProvider(provider);
+              return (
+                <div className="overflow-hidden rounded-lg shadow-2xs">
+                  <CoverImage
+                    src={item.coverUrl}
+                    alt={item.title}
+                    aspectRatio={coverConfig.aspectRatio}
+                    fitMode={coverConfig.fitMode}
+                    className="w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                </div>
+              );
+            })()}
 
             {/* Badge de completado sobre la carátula */}
             {isCompleted && (

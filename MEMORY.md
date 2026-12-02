@@ -8,8 +8,9 @@
   - **Plantillas y proveedores:** `"Películas y Series"` (`tmdbProvider` + fallback TVMaze), `musicbrainzProvider`, `bggProvider` (Wikidata SPARQL `wd:Q131436` + `wdt:P2339` + token opcional BGG).
   - **Pulido móvil (`360px–393px`), iOS Safari y contraste claro/oscuro:** `Header` con menú móvil `Sheet` y `pt-[env(safe-area-inset-top)]`, `HomePage` con `pt-8`, formularios `text-base md:text-sm` sin `autoFocus` en `< 768px`, `signOut` inmediato (`scope: 'local'` + global no bloqueante, limpieza en memoria y redirección a `/`), fondo `#eceef2` con tarjetas blancas, `BackToCollectionsLink` táctil, `CollectionCard` con contador en píldora y `CollectionPage` con selector móvil de estado.
   - **PWA iOS/Android + safe-areas:** `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `favicon.svg` (`Layers`), `viewport-fit=cover` y `safe-area-inset` en `Header`, `SheetContent` y `NotificationsMenu`.
-  - **Recompensas, feedback XP y retos legibles:** catálogo puro `rewards.ts` (5 marcos, 5 avatares SVG, 5 títulos equipables sin gastar XP) en `useGamificationStore` + pestaña *Recompensas* en `AchievementsPage`, animación CSS dorada + vibración `navigator.vibrate?.(30)` al reclamar XP, y `formatWeekRangeLabel` (`Esta semana · ...` + días restantes).
-- **Métricas globales:** 78 suites, 485 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
+  - **Recompensas, feedback XP y avatar unificado:** catálogo puro `rewards.ts` (sin gastar XP) + pestaña *Recompensas* en `AchievementsPage`, animación CSS dorada + `navigator.vibrate?.(30)`, `formatWeekRangeLabel` (`Esta semana · ...`) y componente único `FramedAvatar`.
+  - **Carátulas sin recorte e importador Letterboxd:** `CoverImage` con `fitMode="auto"` / `contain-blur` (fondo difuminado + `object-contain` en `rawg` `4/3`, `portrait` en `tmdb`/`openLibrary` y `square` en `musicbrainz`/`bgg`), más `letterboxdImporter.ts` (`.csv` y `.zip` nativo con `DecompressionStream`) y `LetterboxdImportDialog`.
+- **Métricas globales:** 80 suites, 495 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
 
 ## Decisiones de arquitectura (y su porqué)
 - **Controles compartidos en `Header` sin duplicar nodos:** `NotificationsMenu` y selector de tema se renderizan una vez y la navegación de escritorio usa `hidden md:*`, evitando duplicados en DOM/tests y manteniendo `360px` limpio.
