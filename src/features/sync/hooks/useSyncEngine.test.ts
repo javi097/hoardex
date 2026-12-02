@@ -32,6 +32,10 @@ let mockDbItems: ItemRow[] = [];
 let mockDbGamification: GamificationStateRow | null = null;
 let mockThrowErrorOnQuery = false;
 let mockItemsUpsertErrorMessage: string | null = null;
+let mockRealtimeThrow = false;
+const mockExistingChannels: Array<{ topic: string }> = [];
+const mockCreatedChannelNames: string[] = [];
+const mockRemovedChannels: unknown[] = [];
 
 const collectionsDeleted: string[][] = [];
 const itemsDeleted: string[][] = [];
@@ -45,6 +49,27 @@ const selectEqFilters: Array<{ table: string; column: string; value: string }> =
 vi.mock('@/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
+    getChannels: () => mockExistingChannels,
+    removeChannel: (ch: unknown) => {
+      mockRemovedChannels.push(ch);
+      return Promise.resolve('ok');
+    },
+    channel: (name: string) => {
+      mockCreatedChannelNames.push(name);
+      const fakeChannel = {
+        topic: `realtime:${name}`,
+        on: () => {
+          if (mockRealtimeThrow) {
+            throw new Error(
+              `cannot add 'postgres_changes' callbacks for 'realtime:${name}' after 'subscribe()'`
+            );
+          }
+          return fakeChannel;
+        },
+        subscribe: () => fakeChannel,
+      };
+      return fakeChannel;
+    },
     from: (table: string) => {
       let mode: 'select' | 'delete' = 'select';
       let inColumn: string | null = null;
@@ -774,5 +799,35 @@ describe('useSyncEngine', () => {
     expect(itemsUpserted.length).toBeGreaterThan(0);
     expect(itemsUpserted[itemsUpserted.length - 1][0].id).toBe(localItem.id);
     consoleErrorSpy.mockRestore();
+  });
+
+  it('cleans up prior hoardex-sync channels, uses unique channel names, and catches Realtime errors without crashing', () => {
+    mockCreatedChannelNames.length = 0;
+    mockRemovedChannels.length = 0;
+    mockExistingChannels.length = 0;
+    const staleChannel = { topic: 'realtime:hoardex-sync-user-456' };
+    mockExistingChannels.push(staleChannel);
+    mockRealtimeThrow = false;
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { unmount } = renderHook(() => useSyncEngine());
+
+    expect(mockRemovedChannels).toContain(staleChannel);
+    expect(mockCreatedChannelNames).toHaveLength(1);
+    expect(mockCreatedChannelNames[0]).toMatch(
+      /^hoardex-sync-user-456-[0-9a-f-]+$/i
+    );
+
+    unmount();
+    expect(mockRemovedChannels.length).toBeGreaterThanOrEqual(2);
+
+    // Si Supabase Realtime lanza error al registrar callbacks, no debe romper el renderizado
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockRealtimeThrow = true;
+    expect(() => renderHook(() => useSyncEngine())).not.toThrow();
+    expect(warnSpy).toHaveBeenCalled();
+
+    mockRealtimeThrow = false;
+    warnSpy.mockRestore();
   });
 });

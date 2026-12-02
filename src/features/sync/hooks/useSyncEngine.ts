@@ -555,10 +555,11 @@ export function useSyncEngine(): UseSyncEngineReturn {
   }, []);
 
   // Suscripción Realtime por usuario para propagar cambios entre dispositivos sin esperar recarga
+  const userId = user?.id;
   useEffect(() => {
     const client = supabase;
     if (
-      !user ||
+      !userId ||
       !isSupabaseConfigured ||
       !client ||
       typeof client.channel !== 'function'
@@ -578,37 +579,64 @@ export function useSyncEngine(): UseSyncEngineReturn {
       }, 400);
     };
 
-    const channel = client
-      .channel(`hoardex-sync-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'collections',
-          filter: `user_id=eq.${user.id}`,
-        },
-        scheduleRealtimeSync
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'items',
-          filter: `user_id=eq.${user.id}`,
-        },
-        scheduleRealtimeSync
-      )
-      .subscribe();
+    let channel: ReturnType<typeof client.channel> | null = null;
+
+    try {
+      if (
+        typeof client.getChannels === 'function' &&
+        typeof client.removeChannel === 'function'
+      ) {
+        const existingChannels = client.getChannels();
+        for (const existing of existingChannels) {
+          if (
+            typeof existing?.topic === 'string' &&
+            existing.topic.includes('hoardex-sync-')
+          ) {
+            void client.removeChannel(existing);
+          }
+        }
+      }
+
+      const channelName = `hoardex-sync-${userId}-${crypto.randomUUID()}`;
+      channel = client
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'collections',
+            filter: `user_id=eq.${userId}`,
+          },
+          scheduleRealtimeSync
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'items',
+            filter: `user_id=eq.${userId}`,
+          },
+          scheduleRealtimeSync
+        )
+        .subscribe();
+    } catch (err: unknown) {
+      console.warn('No se pudo inicializar la suscripción Realtime:', err);
+      channel = null;
+    }
 
     return () => {
       clearRealtimeTimer();
-      if (typeof client.removeChannel === 'function') {
-        void client.removeChannel(channel);
+      if (channel && typeof client.removeChannel === 'function') {
+        try {
+          void client.removeChannel(channel);
+        } catch {
+          // Ignorar errores al limpiar canales ya cerrados
+        }
       }
     };
-  }, [user]);
+  }, [userId]);
 
   return {
     syncNow: triggerManualSyncNow,

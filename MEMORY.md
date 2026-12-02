@@ -10,7 +10,7 @@
   - **PWA iOS/Android + safe-areas:** `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `favicon.svg` (`Layers`), `viewport-fit=cover` y `safe-area-inset` en `Header`, `SheetContent` y `NotificationsMenu`.
   - **Recompensas, feedback XP y avatar unificado:** catálogo puro `rewards.ts` (sin gastar XP) + pestaña *Recompensas* en `AchievementsPage`, animación CSS dorada + `navigator.vibrate?.(30)`, `formatWeekRangeLabel` (`Esta semana · ...`) y componente único `FramedAvatar`.
   - **Carátulas, Letterboxd y sincronización masiva:** `CoverImage` adaptativo; `ItemCard` con badges `z-20` y `★ X,5`; `letterboxdImporter.ts` (UUID v4, fecha `Date`, desempate `rowIndex * 1000` ms, ratings `0.5` protegidos al fusionar CSVs); `mappers.ts` sanitizado (`rating`, `release_year`, `meta`, ISO timestamps); `useSyncEngine` con borrado atómico por `collection_id`, escudo anti-resurrección, toast visible en errores + reintento automático (`MAX_AUTO_RETRIES=3`), Realtime (`postgres_changes` + `visibilitychange`) y botón **"Sincronizar ahora"** en `Header` (escritorio y móvil).
-- **Métricas globales:** 80 suites, 511 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
+- **Métricas globales:** 80 suites, 512 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
 
 ## Decisiones de arquitectura (y su porqué)
 - **Controles compartidos en `Header` sin duplicar nodos:** `NotificationsMenu` y selector de tema se renderizan una vez y la navegación de escritorio usa `hidden md:*`, evitando duplicados en DOM/tests y manteniendo `360px` limpio.
