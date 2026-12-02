@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
@@ -27,6 +28,7 @@ export { LAST_SYNCED_USER_STORAGE_KEY };
 const UPSERT_CHUNK_SIZE = 200;
 const DELETE_CHUNK_SIZE = 100;
 const RECENT_DELETION_TTL_MS = 30_000;
+const MAX_AUTO_RETRIES = 3;
 
 export interface UseSyncEngineReturn {
   syncNow: () => Promise<void>;
@@ -111,8 +113,10 @@ const syncRuntime = {
   isSyncing: false,
   isHydrating: false,
   hasPendingChanges: false,
+  retryCount: 0,
   debounceTimer: null as ReturnType<typeof setTimeout> | null,
   realtimeTimer: null as ReturnType<typeof setTimeout> | null,
+  retryTimer: null as ReturnType<typeof setTimeout> | null,
   hydratingTimer: null as ReturnType<typeof setTimeout> | null,
   lastAutoSyncedUserId: null as string | null,
   activeMounts: 0,
@@ -131,6 +135,13 @@ function clearRealtimeTimer() {
   if (syncRuntime.realtimeTimer) {
     clearTimeout(syncRuntime.realtimeTimer);
     syncRuntime.realtimeTimer = null;
+  }
+}
+
+function clearRetryTimer() {
+  if (syncRuntime.retryTimer) {
+    clearTimeout(syncRuntime.retryTimer);
+    syncRuntime.retryTimer = null;
   }
 }
 
@@ -176,11 +187,13 @@ function resetRuntimeFlags() {
   syncRuntime.isSyncing = false;
   syncRuntime.isHydrating = false;
   syncRuntime.hasPendingChanges = false;
+  syncRuntime.retryCount = 0;
   syncRuntime.lastAutoSyncedUserId = null;
   syncRuntime.recentDeletedCols.clear();
   syncRuntime.recentDeletedItems.clear();
   clearDebounceTimer();
   clearRealtimeTimer();
+  clearRetryTimer();
   if (syncRuntime.hydratingTimer) {
     clearTimeout(syncRuntime.hydratingTimer);
     syncRuntime.hydratingTimer = null;
@@ -368,7 +381,13 @@ async function executeSyncNow(): Promise<void> {
         const { error: upsertColError } = await supabase
           .from('collections')
           .upsert(chunk);
-        if (upsertColError) throw upsertColError;
+        if (upsertColError) {
+          console.error(
+            'Error al sincronizar colecciones con Supabase:',
+            upsertColError
+          );
+          throw upsertColError;
+        }
       }
     }
 
@@ -380,7 +399,13 @@ async function executeSyncNow(): Promise<void> {
         const { error: upsertItemError } = await supabase
           .from('items')
           .upsert(chunk);
-        if (upsertItemError) throw upsertItemError;
+        if (upsertItemError) {
+          console.error(
+            'Error al sincronizar ítems con Supabase:',
+            upsertItemError
+          );
+          throw upsertItemError;
+        }
       }
     }
 
@@ -395,6 +420,8 @@ async function executeSyncNow(): Promise<void> {
     if (upsertGamError) throw upsertGamError;
 
     // 8. Actualizar estado de sincronización y registrar el último usuario sincronizado
+    clearRetryTimer();
+    syncRuntime.retryCount = 0;
     setLastSyncedUserId(currentUser.id);
     const latestStore = useSyncStore.getState();
     latestStore.setLastSyncedAt(now);
@@ -407,16 +434,32 @@ async function executeSyncNow(): Promise<void> {
     const latestStore = useSyncStore.getState();
     latestStore.setSyncError(message);
     latestStore.setSyncStatus('error');
-    syncRuntime.hasPendingChanges = false;
+    toast.warning(`No se pudo sincronizar con la nube: ${message}`, {
+      id: 'hoardex-sync-error',
+      description:
+        'Tus ítems siguen guardados en local. Pulsa «Sincronizar ahora» para reintentar.',
+    });
+    if (useSyncStore.getState().user) {
+      syncRuntime.hasPendingChanges = true;
+    }
   } finally {
     syncRuntime.isSyncing = false;
 
-    // Solo reprogramar si no hubo error y llegaron mutaciones locales mientras sincronizaba
-    if (
+    if (hadError && useSyncStore.getState().user) {
+      if (syncRuntime.retryCount < MAX_AUTO_RETRIES) {
+        syncRuntime.retryCount += 1;
+        const delayMs = 5000 * syncRuntime.retryCount;
+        clearRetryTimer();
+        syncRuntime.retryTimer = setTimeout(() => {
+          void executeSyncNow();
+        }, delayMs);
+      }
+    } else if (
       !hadError &&
       syncRuntime.hasPendingChanges &&
       useSyncStore.getState().user
     ) {
+      // Reprogramar solo si llegaron mutaciones locales mientras sincronizaba
       syncRuntime.hasPendingChanges = false;
       clearDebounceTimer();
       syncRuntime.debounceTimer = setTimeout(() => {
@@ -426,9 +469,11 @@ async function executeSyncNow(): Promise<void> {
   }
 }
 
-/**
- * Orquestador central de sincronización cloud entre los stores locales de Zustand y Supabase.
- */
+export async function triggerManualSyncNow(): Promise<void> {
+  syncRuntime.retryCount = 0;
+  clearRetryTimer();
+  await executeSyncNow();
+}
 export function useSyncEngine(): UseSyncEngineReturn {
   const user = useSyncStore((state) => state.user);
   const syncStatus = useSyncStore((state) => state.syncStatus);
@@ -566,7 +611,7 @@ export function useSyncEngine(): UseSyncEngineReturn {
   }, [user]);
 
   return {
-    syncNow: executeSyncNow,
+    syncNow: triggerManualSyncNow,
     syncStatus,
     syncError,
     lastSyncedAt,

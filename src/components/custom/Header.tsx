@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  Cloud,
+  CloudAlert,
   ExternalLink,
   Flame,
   FolderKanban,
@@ -9,12 +11,14 @@ import {
   LogOut,
   Menu,
   Moon,
+  RefreshCw,
   Sparkles,
   Sun,
   Trophy,
   UserCog,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,7 +38,9 @@ import { useAuth } from '@/features/sync/hooks/useAuth';
 import {
   clearLastSyncedUserId,
   clearLocalUserData,
+  useSyncEngine,
 } from '@/features/sync/hooks/useSyncEngine';
+import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useProfileStore } from '@/features/users/store/profile.store';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
@@ -52,6 +58,7 @@ export interface Props {
 export function Header({ className }: Props) {
   const { theme, toggleTheme } = useTheme();
   const { user, isSupabaseConfigured, signOut } = useAuth();
+  const { syncNow, syncStatus, syncError } = useSyncEngine();
   const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
   const profile = useProfileStore((state) => state.profile);
@@ -94,6 +101,14 @@ export function Header({ className }: Props) {
     clearLocalUserData();
     window.scrollTo({ top: 0 });
     navigate('/', { replace: true });
+  };
+
+  const handleManualSync = async () => {
+    await syncNow();
+    const latest = useSyncStore.getState();
+    if (latest.syncStatus === 'synced') {
+      toast.success('Sincronización completada.');
+    }
   };
 
   return (
@@ -165,9 +180,41 @@ export function Header({ className }: Props) {
           </Button>
 
           {/* Menú de cuenta / Iniciar sesión (solo escritorio) */}
-          <div className="hidden md:flex items-center">
+          <div className="hidden md:flex items-center gap-1.5">
             {user ? (
-              <AccountMenu />
+              <>
+                {isSupabaseConfigured && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => void handleManualSync()}
+                    disabled={syncStatus === 'syncing'}
+                    aria-label="Sincronizar ahora"
+                    title={
+                      syncStatus === 'error'
+                        ? `Error de sincronización: ${syncError ?? 'Reintentar'}`
+                        : syncStatus === 'syncing'
+                          ? 'Sincronizando...'
+                          : 'Sincronizar ahora'
+                    }
+                    className={
+                      syncStatus === 'error'
+                        ? 'h-8 w-8 rounded-full text-amber-500 hover:bg-amber-500/10 hover:text-amber-600'
+                        : 'h-8 w-8 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }
+                  >
+                    {syncStatus === 'syncing' ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : syncStatus === 'error' ? (
+                      <CloudAlert className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Cloud className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                )}
+                <AccountMenu />
+              </>
             ) : (
               isSupabaseConfigured && (
                 <Button
@@ -391,6 +438,40 @@ export function Header({ className }: Props) {
                     <UserCog className="h-4 w-4 text-primary" />
                     <span>Editar perfil</span>
                   </button>
+
+                  {isSupabaseConfigured && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        void handleManualSync();
+                      }}
+                      disabled={syncStatus === 'syncing'}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <span className="flex items-center gap-3">
+                        <RefreshCw
+                          className={`h-4 w-4 ${
+                            syncStatus === 'syncing'
+                              ? 'animate-spin text-primary'
+                              : syncStatus === 'error'
+                                ? 'text-amber-500'
+                                : 'text-primary'
+                          }`}
+                        />
+                        <span>
+                          {syncStatus === 'syncing'
+                            ? 'Sincronizando...'
+                            : syncStatus === 'error'
+                              ? 'Reintentar sincronización'
+                              : 'Sincronizar ahora'}
+                        </span>
+                      </span>
+                      {syncStatus === 'error' && (
+                        <CloudAlert className="h-4 w-4 text-amber-500 shrink-0" />
+                      )}
+                    </button>
+                  )}
 
                   <button
                     type="button"

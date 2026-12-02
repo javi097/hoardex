@@ -43,6 +43,51 @@ export function mapCollectionRowToCollection(row: CollectionRow): Collection {
   };
 }
 
+function sanitizeIsoTimestamp(
+  value: string | undefined,
+  fallback: string
+): string {
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) {
+      return new Date(ms).toISOString();
+    }
+  }
+  const fallbackMs = Date.parse(fallback);
+  return Number.isFinite(fallbackMs)
+    ? new Date(fallbackMs).toISOString()
+    : new Date(0).toISOString();
+}
+
+function sanitizeReleaseYear(year: number | undefined): number | null {
+  if (typeof year === 'number' && Number.isFinite(year)) {
+    return Math.trunc(year);
+  }
+  return null;
+}
+
+function sanitizeRating(rating: number | undefined): number | null {
+  if (typeof rating === 'number' && Number.isFinite(rating) && rating > 0) {
+    return Math.round(rating * 10) / 10;
+  }
+  return null;
+}
+
+function sanitizeMetaJson(
+  meta: Record<string, string | number | boolean> | undefined
+): Record<string, string | number | boolean> {
+  if (!meta || typeof meta !== 'object') return {};
+  const clean: Record<string, string | number | boolean> = {};
+  for (const [key, val] of Object.entries(meta)) {
+    if (typeof val === 'string' || typeof val === 'boolean') {
+      clean[key] = val;
+    } else if (typeof val === 'number' && Number.isFinite(val)) {
+      clean[key] = val;
+    }
+  }
+  return clean;
+}
+
 /**
  * Convierte una entidad Collection de dominio en una fila para PostgreSQL/Supabase.
  */
@@ -61,8 +106,8 @@ export function mapCollectionToRow(
     provider: collection.provider,
     statuses: collection.statuses,
     is_public: collection.isPublic ?? true,
-    created_at: collection.createdAt,
-    updated_at: collection.updatedAt ?? now,
+    created_at: sanitizeIsoTimestamp(collection.createdAt, now),
+    updated_at: sanitizeIsoTimestamp(collection.updatedAt, now),
   };
 }
 
@@ -102,16 +147,16 @@ export function mapItemToRow(
     collection_id: item.collectionId,
     title: item.title,
     subtitle: item.subtitle ?? null,
-    release_year: item.releaseYear ?? null,
+    release_year: sanitizeReleaseYear(item.releaseYear),
     cover_url: item.coverUrl ?? null,
     status_id: item.statusId,
-    rating: item.rating ?? null,
+    rating: sanitizeRating(item.rating),
     notes: item.notes ?? null,
-    meta: item.meta ?? {},
+    meta: sanitizeMetaJson(item.meta),
     xp_awarded: Boolean(item.xpAwarded),
     review_xp_awarded: Boolean(item.reviewXpAwarded),
-    created_at: item.createdAt,
-    updated_at: item.updatedAt ?? now,
+    created_at: sanitizeIsoTimestamp(item.createdAt, now),
+    updated_at: sanitizeIsoTimestamp(item.updatedAt, now),
   };
 }
 

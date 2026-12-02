@@ -8,6 +8,7 @@ import {
   parseLetterboxdFiles,
 } from './letterboxdImporter';
 import type { Collection } from '@/interfaces/collection.interface';
+import { mapItemToRow } from '@/features/sync/core/mappers';
 
 const WATCHED_CSV = `Date,Name,Year,Letterboxd URI
 2025-11-10,Parasite,2019,https://boxd.it/hoho
@@ -293,5 +294,56 @@ describe('letterboxdImporter', () => {
     );
     expect(items[0].rating).toBe(3.5);
     expect(items[0].notes).toBe('Obra maestra de ciencia ficción');
+  });
+
+  it('generates valid v4 UUIDs and Supabase-compatible payloads for all imported items', () => {
+    const ratingsCsv = `Date,Name,Year,Letterboxd URI,Rating
+2025-11-10,Parasite,2019,https://boxd.it/hoho,4.5
+2025-11-12,Dune: Part Two,2024,https://boxd.it/dune2,3.5
+`;
+    const { entries } = parseLetterboxdFiles({
+      'ratings.csv': ratingsCsv,
+      'watched.csv': WATCHED_CSV,
+    });
+    const mockCollection: Collection = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Películas y Series',
+      icon: 'Film',
+      accentColor: '#ec4899',
+      provider: 'tmdb',
+      statuses: [
+        { id: 'mv-pending', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'mv-completed', label: 'Vista', isCompleted: true, order: 1 },
+      ],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const items = buildItemsFromLetterboxdEntries(
+      entries,
+      mockCollection,
+      '2026-12-02T20:00:00.000Z'
+    );
+
+    const uuidV4Regex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    for (const item of items) {
+      expect(item.id).toMatch(uuidV4Regex);
+      const row = mapItemToRow(
+        item,
+        '22222222-2222-4222-8222-222222222222',
+        '2026-12-02T20:00:00.000Z'
+      );
+
+      expect(row.id).toBe(item.id);
+      expect(row.collection_id).toBe(mockCollection.id);
+      expect(row.user_id).toBe('22222222-2222-4222-8222-222222222222');
+      expect(typeof row.title).toBe('string');
+      expect(row.rating === null || typeof row.rating === 'number').toBe(true);
+      expect(Number.isNaN(row.rating)).toBe(false);
+      expect(Number.isFinite(Date.parse(row.created_at))).toBe(true);
+      expect(Number.isFinite(Date.parse(row.updated_at))).toBe(true);
+      expect(Object.values(row.meta).every((v) => v !== undefined)).toBe(true);
+    }
   });
 });

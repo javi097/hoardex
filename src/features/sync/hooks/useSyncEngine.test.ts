@@ -16,11 +16,22 @@ import type {
 } from '@/interfaces/sync.interface';
 import type { Collection } from '@/interfaces/collection.interface';
 
-// Mocks de Supabase
+// Mocks de Supabase y notificaciones
+const mockToastWarning = vi.fn();
+vi.mock('sonner', () => ({
+  toast: {
+    warning: (...args: unknown[]) => mockToastWarning(...args),
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  },
+}));
+
 let mockDbCollections: CollectionRow[] = [];
 let mockDbItems: ItemRow[] = [];
 let mockDbGamification: GamificationStateRow | null = null;
 let mockThrowErrorOnQuery = false;
+let mockItemsUpsertErrorMessage: string | null = null;
 
 const collectionsDeleted: string[][] = [];
 const itemsDeleted: string[][] = [];
@@ -98,6 +109,9 @@ vi.mock('@/lib/supabase', () => ({
         upsert: async (rows: unknown) => {
           if (mockThrowErrorOnQuery) {
             return { error: new Error('Network error on upsert') };
+          }
+          if (table === 'items' && mockItemsUpsertErrorMessage) {
+            return { error: new Error(mockItemsUpsertErrorMessage) };
           }
           if (table === 'collections') {
             collectionsUpserted.push(rows as CollectionRow[]);
@@ -696,5 +710,69 @@ describe('useSyncEngine', () => {
     });
     expect(useItemsStore.getState().items).toHaveLength(0);
     expect(useCollectionsStore.getState().collections).toHaveLength(0);
+  });
+
+  it('shows visible warning toast and preserves local items for retry when items upsert fails', async () => {
+    mockToastWarning.mockClear();
+    itemsUpserted.length = 0;
+
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    const col: Collection = {
+      id: 'col-lb-retry',
+      name: 'Películas y Series',
+      icon: 'Film',
+      accentColor: '#ec4899',
+      provider: 'tmdb',
+      statuses: [{ id: 'mv-done', label: 'Vista', isCompleted: true, order: 0 }],
+      createdAt: '2026-12-02T20:00:00.000Z',
+    };
+
+    const localItem = {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      collectionId: 'col-lb-retry',
+      title: 'Dune: Part Two',
+      subtitle: 'Película',
+      releaseYear: 2024,
+      statusId: 'mv-done',
+      rating: 3.5,
+      xpAwarded: true,
+      meta: { source: 'letterboxd' },
+      createdAt: '2026-12-02T20:00:00.000Z',
+      updatedAt: '2026-12-02T20:00:00.000Z',
+    };
+
+    useSyncStore.getState().setUser(sampleUser);
+    useCollectionsStore.getState().hydrateCollections([col]);
+    useItemsStore.getState().hydrateItems([localItem]);
+    mockItemsUpsertErrorMessage = 'invalid input syntax for type integer: "3.5"';
+
+    const { result } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(useSyncStore.getState().syncStatus).toBe('error');
+    expect(useSyncStore.getState().syncError).toContain('3.5');
+    expect(mockToastWarning).toHaveBeenCalledWith(
+      expect.stringContaining('3.5'),
+      expect.objectContaining({ id: 'hoardex-sync-error' })
+    );
+    // Los ítems locales permanecen intactos para reintentar
+    expect(useItemsStore.getState().items).toHaveLength(1);
+    expect(useItemsStore.getState().items[0].id).toBe(localItem.id);
+
+    // Al resolver el fallo en Supabase y pulsar "Sincronizar ahora", se suben sin pérdida
+    mockItemsUpsertErrorMessage = null;
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(useSyncStore.getState().syncStatus).toBe('synced');
+    expect(itemsUpserted.length).toBeGreaterThan(0);
+    expect(itemsUpserted[itemsUpserted.length - 1][0].id).toBe(localItem.id);
+    consoleErrorSpy.mockRestore();
   });
 });

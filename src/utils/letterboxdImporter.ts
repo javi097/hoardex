@@ -490,19 +490,34 @@ export function buildItemsFromLetterboxdEntries(
       meta.letterboxdUri = entry.letterboxdUri;
     }
 
+    const validReleaseYear =
+      typeof entry.releaseYear === 'number' && Number.isInteger(entry.releaseYear)
+        ? entry.releaseYear
+        : undefined;
+    const validRating =
+      typeof entry.rating === 'number' &&
+      Number.isFinite(entry.rating) &&
+      entry.rating > 0
+        ? Math.round(entry.rating * 10) / 10
+        : undefined;
+    const cleanNotes =
+      typeof entry.notes === 'string' && entry.notes.trim().length > 0
+        ? entry.notes.trim()
+        : undefined;
+
     return {
       id: crypto.randomUUID(),
       collectionId: collection.id,
       title: entry.title,
       subtitle: 'Película',
-      releaseYear: entry.releaseYear,
+      releaseYear: validReleaseYear,
       coverUrl: entry.coverUrl,
       statusId: targetStatus.id,
-      rating: entry.rating,
-      notes: entry.notes,
+      rating: validRating,
+      notes: cleanNotes,
       meta,
       xpAwarded: Boolean(targetStatus.isCompleted),
-      reviewXpAwarded: Boolean(entry.notes && entry.rating),
+      reviewXpAwarded: Boolean(cleanNotes && validRating),
       completedAt: targetStatus.isCompleted ? itemCreatedAt : undefined,
       createdAt: itemCreatedAt,
       updatedAt: itemCreatedAt,
