@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 
 export type CoverAspectRatio = 'portrait' | 'square' | 'video' | 'four-three';
 export type CoverFitMode = 'cover' | 'contain-blur' | 'auto';
+export type CoverOrientation = 'portrait' | 'square' | 'landscape';
 
 export interface Props {
   src?: string;
@@ -12,6 +13,7 @@ export interface Props {
   className?: string;
   aspectRatio?: CoverAspectRatio;
   fitMode?: CoverFitMode;
+  onAspectDetected?: (orientation: CoverOrientation) => void;
 }
 
 const ASPECT_CLASSES: Record<CoverAspectRatio, string> = {
@@ -28,6 +30,7 @@ export function CoverImage({
   className,
   aspectRatio = 'portrait',
   fitMode = 'cover',
+  onAspectDetected,
 }: Props) {
   const [prevSrc, setPrevSrc] = useState(src);
   const [prevFallback, setPrevFallback] = useState(fallbackSrc);
@@ -62,6 +65,16 @@ export function CoverImage({
     if (naturalWidth <= 0 || naturalHeight <= 0) return;
 
     const ratio = naturalWidth / naturalHeight;
+    if (onAspectDetected) {
+      const orientation: CoverOrientation =
+        ratio > 1.15
+          ? 'landscape'
+          : Math.abs(ratio - 1) <= 0.18
+            ? 'square'
+            : 'portrait';
+      onAspectDetected(orientation);
+    }
+
     if (aspectRatio === 'portrait' && ratio > 1.15) {
       setDetectedRatioMismatch(true);
     } else if (aspectRatio === 'square' && Math.abs(ratio - 1) > 0.18) {

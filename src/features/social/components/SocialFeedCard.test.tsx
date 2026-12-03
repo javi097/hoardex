@@ -303,4 +303,132 @@ describe('SocialFeedCard', () => {
     expect(commentBtn.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('¡Juegazo!')).toBeNull();
   });
+
+  it('keeps compact lateral layout for landscape (w-28 aspect-video contain-blur) and portrait covers without <p> nesting errors', () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    const gameEvent: SocialFeedEvent = {
+      id: 'item_completed:game-wide',
+      type: 'item_completed',
+      timestamp: '2026-06-05T14:00:00Z',
+      author: {
+        ...author,
+        equippedFrameId: 'frame_cyber',
+        equippedTitleId: 'title_expert_curator',
+      },
+      collection: {
+        id: 'col-games',
+        name: 'Videojuegos',
+        icon: 'Gamepad2',
+        accentColor: '#6366f1',
+      },
+      item: {
+        id: 'game-wide',
+        title: 'Forza Horizon 5',
+        coverUrl: 'https://media.rawg.io/media/games/fh5-wide.jpg',
+        rating: 4.5,
+      },
+    };
+
+    const { container } = renderWithRouter(<SocialFeedCard event={gameEvent} />);
+
+    // Sin <p> anidando <div> (Badge del título equipado en cabecera)
+    expect(container.querySelector('header p div')).toBeNull();
+    expect(screen.getByText('Curador Experto')).toBeDefined();
+
+    // Al cargar imagen horizontal 16:9 (1600x900), mantiene disposición lateral compacta (w-28 / aspect-video)
+    const img = screen.getByRole('img', { name: 'Forza Horizon 5' });
+    Object.defineProperty(img, 'naturalWidth', { value: 1600, configurable: true });
+    Object.defineProperty(img, 'naturalHeight', { value: 900, configurable: true });
+    fireEvent.load(img);
+
+    const layout = container.querySelector('[data-feed-layout="compact"]');
+    expect(layout).not.toBeNull();
+    expect(layout?.className).toContain('items-start');
+    expect(layout?.className).not.toContain('flex-col');
+
+    const landscapeWrapper = container.querySelector(
+      '[data-cover-orientation="landscape"]'
+    );
+    expect(landscapeWrapper).not.toBeNull();
+    expect(landscapeWrapper?.className).toContain('aspect-video');
+    expect(landscapeWrapper?.parentElement?.className).toContain('w-28');
+    expect(landscapeWrapper?.parentElement?.className).toContain('self-start');
+    expect(
+      container.querySelector('[data-fit-mode="contain-blur"]')
+    ).not.toBeNull();
+
+    // Pastilla de categoría debajo de la portada en móvil (sm:hidden, w-max max-w-none) y en la derecha en >= sm cuando hay valoración/comentario
+    const collectionPills = screen.getAllByText('Videojuegos');
+    expect(
+      collectionPills.some(
+        (el) =>
+          el.parentElement?.className.includes('sm:hidden') &&
+          el.parentElement?.className.includes('w-max') &&
+          el.parentElement?.className.includes('max-w-none')
+      )
+    ).toBe(true);
+    expect(
+      collectionPills.some((el) =>
+        el.parentElement?.className.includes('hidden sm:inline-flex')
+      )
+    ).toBe(true);
+
+    // Portada landscape SIN valoración ni comentario: pastilla a la derecha junto al título (sin sm:hidden abajo)
+    const plainGameEvent: SocialFeedEvent = {
+      ...gameEvent,
+      id: 'item_added:game-plain',
+      type: 'item_added',
+      item: {
+        id: 'game-plain',
+        title: 'Hollow Knight',
+        coverUrl: 'https://media.rawg.io/media/games/hk-wide.jpg',
+      },
+    };
+    renderWithRouter(<SocialFeedCard event={plainGameEvent} />);
+    const plainImg = screen.getByRole('img', { name: 'Hollow Knight' });
+    Object.defineProperty(plainImg, 'naturalWidth', {
+      value: 1600,
+      configurable: true,
+    });
+    Object.defineProperty(plainImg, 'naturalHeight', {
+      value: 900,
+      configurable: true,
+    });
+    fireEvent.load(plainImg);
+
+    const plainTitle = screen.getByText('Hollow Knight');
+    const rightColumnPill = plainTitle.parentElement?.querySelector('div');
+    expect(rightColumnPill?.textContent).toContain('Videojuegos');
+    expect(rightColumnPill?.className).toContain('inline-flex');
+    expect(rightColumnPill?.className).not.toContain('hidden sm:inline-flex');
+
+    // Comprobar también portada vertical (600x900) manteniendo diseño lateral compacto
+    const verticalEvent: SocialFeedEvent = {
+      ...gameEvent,
+      id: 'item_completed:movie-vert',
+      item: {
+        id: 'movie-vert',
+        title: 'Dune',
+        coverUrl: 'https://image.tmdb.org/t/p/w500/dune.jpg',
+      },
+    };
+
+    const { container: vertContainer } = renderWithRouter(
+      <SocialFeedCard event={verticalEvent} />
+    );
+    const vertImg = screen.getByRole('img', { name: 'Dune' });
+    Object.defineProperty(vertImg, 'naturalWidth', { value: 600, configurable: true });
+    Object.defineProperty(vertImg, 'naturalHeight', { value: 900, configurable: true });
+    fireEvent.load(vertImg);
+
+    expect(
+      vertContainer.querySelector('[data-feed-layout="compact"]')
+    ).not.toBeNull();
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
+  });
 });

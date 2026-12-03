@@ -25,7 +25,10 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CoverImage } from '@/components/custom/CoverImage';
+import {
+  CoverImage,
+  type CoverOrientation,
+} from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
@@ -142,6 +145,31 @@ function getActionLabel(type: SocialFeedEvent['type']): string {
   }
 }
 
+function renderCollectionPill(
+  collection: NonNullable<SocialFeedEvent['collection']>,
+  extraClassName?: string,
+  unclippedLabel = false
+) {
+  return (
+    <div
+      className={cn(
+        'items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100/80 dark:border-border/70 dark:bg-muted/40 px-2.5 py-0.5 text-2xs font-medium text-foreground',
+        extraClassName ?? 'inline-flex'
+      )}
+    >
+      <span
+        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm text-white"
+        style={{ backgroundColor: collection.accentColor }}
+      >
+        <CollectionIcon name={collection.icon} className="h-2.5 w-2.5" />
+      </span>
+      <span className={unclippedLabel ? 'whitespace-nowrap' : 'truncate max-w-[180px]'}>
+        {collection.name}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Tarjeta editorial estilo Letterboxd para mostrar un evento público del feed social
  * con barra de reacciones ("Me gusta") e hilo colapsable de comentarios cortos.
@@ -160,6 +188,14 @@ export function SocialFeedCard({
 }: Props) {
   const [prevHighlighted, setPrevHighlighted] = useState(isHighlighted);
   const [isCommentsOpen, setIsCommentsOpen] = useState(defaultCommentsOpen);
+  const [prevCoverUrl, setPrevCoverUrl] = useState(event.item?.coverUrl);
+  const [coverOrientation, setCoverOrientation] =
+    useState<CoverOrientation | null>(null);
+
+  if (event.item?.coverUrl !== prevCoverUrl) {
+    setPrevCoverUrl(event.item?.coverUrl);
+    setCoverOrientation(null);
+  }
   const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
   const equippedTitleId = useGamificationStore((state) => state.equippedTitleId);
   const totalXp = useGamificationStore((state) => state.totalXp);
@@ -275,7 +311,7 @@ export function SocialFeedCard({
             />
           </Link>
 
-          <p className="text-xs sm:text-sm text-muted-foreground leading-snug min-w-0">
+          <div className="text-xs sm:text-sm text-muted-foreground leading-snug min-w-0">
             <Link
               to={profileUrl}
               className="font-heading font-bold text-foreground hover:text-primary hover:underline"
@@ -299,7 +335,7 @@ export function SocialFeedCard({
               @{event.author.username}
             </Link>{' '}
             <span>{actionLabel}</span>
-          </p>
+          </div>
         </div>
 
         {formattedDate && (
@@ -314,40 +350,74 @@ export function SocialFeedCard({
 
       {/* Cuerpo para eventos de catálogo (item_added / item_completed) */}
       {(event.type === 'item_added' || event.type === 'item_completed') &&
-        event.item && (
-          <div className="mt-3.5 flex gap-3.5 sm:gap-4">
-            <div className="h-24 w-16 sm:h-28 sm:w-20 shrink-0 overflow-hidden rounded-lg bg-muted shadow-xs">
-              <CoverImage
-                src={event.item.coverUrl}
-                alt={event.item.title}
-                className="h-full w-full"
-              />
-            </div>
+        event.item &&
+        (() => {
+          const hasRating =
+            event.item.rating != null && event.item.rating > 0;
+          const hasNotes = Boolean(event.item.notes?.trim());
+          const showMobileBottomPill =
+            coverOrientation === 'landscape' && (hasRating || hasNotes);
 
-            <div className="min-w-0 flex-1 space-y-2">
-              {event.collection && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100/80 dark:border-border/70 dark:bg-muted/40 px-2.5 py-0.5 text-2xs font-medium text-foreground">
-                  <span
-                    className="flex h-3.5 w-3.5 items-center justify-center rounded-sm text-white"
-                    style={{ backgroundColor: event.collection.accentColor }}
+          return (
+            <div
+              data-feed-layout="compact"
+              className="mt-3.5 flex items-start gap-3.5 sm:gap-4"
+            >
+              {coverOrientation === 'landscape' ? (
+                <div className="w-28 sm:w-36 shrink-0 self-start flex flex-col gap-1.5">
+                  <div
+                    data-cover-orientation="landscape"
+                    className="w-full aspect-video overflow-hidden rounded-xl bg-zinc-900/60 shadow-xs"
                   >
-                    <CollectionIcon
-                      name={event.collection.icon}
-                      className="h-2.5 w-2.5"
+                    <CoverImage
+                      src={event.item.coverUrl}
+                      alt={event.item.title}
+                      aspectRatio="video"
+                      fitMode="contain-blur"
+                      onAspectDetected={setCoverOrientation}
+                      className="h-full w-full"
                     />
-                  </span>
-                  <span className="truncate max-w-[180px]">
-                    {event.collection.name}
-                  </span>
+                  </div>
+                  {event.collection &&
+                    showMobileBottomPill &&
+                    renderCollectionPill(
+                      event.collection,
+                      'inline-flex sm:hidden w-max max-w-none text-[11px] px-2 py-0.5',
+                      true
+                    )}
+                </div>
+              ) : (
+                <div
+                  data-cover-orientation={coverOrientation ?? 'portrait'}
+                  className="w-20 sm:w-24 shrink-0 self-start overflow-hidden rounded-lg bg-muted shadow-xs"
+                >
+                  <CoverImage
+                    src={event.item.coverUrl}
+                    alt={event.item.title}
+                    aspectRatio={
+                      coverOrientation === 'square' ? 'square' : 'portrait'
+                    }
+                    fitMode="auto"
+                    onAspectDetected={setCoverOrientation}
+                    className="w-full"
+                  />
                 </div>
               )}
 
-              <h3 className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground leading-snug">
-                {event.item.title}
-              </h3>
+              <div className="min-w-0 flex-1 space-y-2">
+                {event.collection &&
+                  renderCollectionPill(
+                    event.collection,
+                    showMobileBottomPill
+                      ? 'hidden sm:inline-flex'
+                      : 'inline-flex'
+                  )}
 
-              {typeof event.item.rating === 'number' &&
-                event.item.rating > 0 && (
+                <h3 className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground leading-snug">
+                  {event.item.title}
+                </h3>
+
+                {hasRating && (
                   <div className="flex items-center">
                     <StarRating
                       value={event.item.rating}
@@ -357,14 +427,15 @@ export function SocialFeedCard({
                   </div>
                 )}
 
-              {event.item.notes && (
-                <blockquote className="rounded-lg border border-zinc-200/80 border-l-3 border-l-primary/70 dark:border-border/50 dark:border-l-primary/60 bg-zinc-50 dark:bg-muted/45 px-3 py-2 text-xs sm:text-sm text-foreground italic leading-relaxed">
-                  &ldquo;{event.item.notes}&rdquo;
-                </blockquote>
-              )}
+                {hasNotes && (
+                  <blockquote className="rounded-lg border border-zinc-200/80 border-l-3 border-l-primary/70 dark:border-border/50 dark:border-l-primary/60 bg-zinc-50 dark:bg-muted/45 px-3 py-2 text-xs sm:text-sm text-foreground italic leading-relaxed">
+                    &ldquo;{event.item.notes}&rdquo;
+                  </blockquote>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
       {/* Cuerpo para logros desbloqueados */}
       {event.type === 'achievement_unlocked' && event.achievement && (
