@@ -348,4 +348,18 @@ describe('PublicProfilePage', () => {
     const coverContainers = container.querySelectorAll('[data-fit-mode="contain-blur"]');
     expect(coverContainers.length).toBeGreaterThan(0);
   });
+
+  it('opens enriched item detail modal when clicking item cover or title in public profile', async () => {
+    renderProfilePage('/u/alex');
+
+    const trigger = screen.getByRole('button', {
+      name: /Ver detalles de Chrono Trigger/i,
+    });
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeDefined();
+    expect(dialog.textContent).toContain('Chrono Trigger');
+    expect(dialog.textContent).toContain('Una obra maestra atemporal.');
+  });
 });

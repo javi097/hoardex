@@ -23,6 +23,11 @@ import { Badge } from '@/components/ui/badge';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
 import { AchievementCard } from '@/features/gamification/components/AchievementCard';
+import {
+  SocialItemDetailModal,
+  type SocialItemDetailTarget,
+} from '@/features/social/components/SocialItemDetailModal';
+import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 import { CollectionIcon } from '@/lib/icons';
 import { usePublicProfile } from '@/features/users/hooks/usePublicProfile';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
@@ -62,6 +67,7 @@ export function PublicProfilePage() {
 
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<SocialItemDetailTarget | null>(null);
 
   // Colecciones públicas (garantiza que ninguna colección con isPublic === false sea expuesta)
   const publicCollections = (data?.collections ?? []).filter(
@@ -476,18 +482,51 @@ export function PublicProfilePage() {
                                         ? item.meta.fallbackCoverUrl
                                         : undefined;
 
+                                    const openDetail = () => {
+                                      setDetailTarget({
+                                        id: item.id,
+                                        title: item.title,
+                                        subtitle: item.subtitle,
+                                        releaseYear: item.releaseYear,
+                                        externalId: item.externalId,
+                                        coverUrl: item.coverUrl,
+                                        fallbackCoverUrl: fallbackSrc,
+                                        provider:
+                                          resolveEffectiveProvider(
+                                            activeCollection
+                                          ),
+                                        collectionName: activeCollection.name,
+                                        collectionIcon: activeCollection.icon,
+                                        collectionAccentColor:
+                                          activeCollection.accentColor,
+                                        meta: item.meta,
+                                        rating: item.rating,
+                                        notes: item.notes,
+                                        statusLabel: status?.label,
+                                        ownerName: data.profile.displayName,
+                                        ownerUsername: data.profile.username,
+                                      });
+                                    };
+
                                     return (
                                       <div className="relative w-full overflow-hidden rounded-lg bg-muted shadow-2xs">
-                                        <CoverImage
-                                          src={item.coverUrl}
-                                          fallbackSrc={fallbackSrc}
-                                          alt={item.title}
-                                          aspectRatio={isWideGameCover ? 'four-three' : 'portrait'}
-                                          fitMode={isWideGameCover ? 'contain-blur' : 'auto'}
-                                          className="w-full transition-transform group-hover:scale-105"
-                                        />
+                                        <button
+                                          type="button"
+                                          onClick={openDetail}
+                                          aria-label={`Ver detalles de ${item.title}`}
+                                          className="group/cover block w-full cursor-pointer text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                                        >
+                                          <CoverImage
+                                            src={item.coverUrl}
+                                            fallbackSrc={fallbackSrc}
+                                            alt={item.title}
+                                            aspectRatio={isWideGameCover ? 'four-three' : 'portrait'}
+                                            fitMode={isWideGameCover ? 'contain-blur' : 'auto'}
+                                            className="w-full transition-transform duration-200 group-hover:scale-105 group-hover/cover:scale-105"
+                                          />
+                                        </button>
                                         {status && (
-                                          <div className="absolute top-1.5 left-1.5 z-20">
+                                          <div className="pointer-events-none absolute top-1.5 left-1.5 z-20">
                                             <Badge
                                               variant="secondary"
                                               className="text-3xs py-0 px-1.5 backdrop-blur-md bg-background/85 font-medium shadow-2xs"
@@ -502,7 +541,42 @@ export function PublicProfilePage() {
 
                                   {/* Título */}
                                   <h3 className="mt-2 font-heading text-xs sm:text-sm font-bold text-foreground line-clamp-2">
-                                    {item.title}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDetailTarget({
+                                          id: item.id,
+                                          title: item.title,
+                                          subtitle: item.subtitle,
+                                          releaseYear: item.releaseYear,
+                                          externalId: item.externalId,
+                                          coverUrl: item.coverUrl,
+                                          fallbackCoverUrl:
+                                            typeof item.meta?.fallbackCoverUrl ===
+                                            'string'
+                                              ? item.meta.fallbackCoverUrl
+                                              : undefined,
+                                          provider:
+                                            resolveEffectiveProvider(
+                                              activeCollection
+                                            ),
+                                          collectionName: activeCollection.name,
+                                          collectionIcon: activeCollection.icon,
+                                          collectionAccentColor:
+                                            activeCollection.accentColor,
+                                          meta: item.meta,
+                                          rating: item.rating,
+                                          notes: item.notes,
+                                          statusLabel: status?.label,
+                                          ownerName: data.profile.displayName,
+                                          ownerUsername: data.profile.username,
+                                        })
+                                      }
+                                      aria-label={`Abrir ficha de ${item.title}`}
+                                      className="text-left cursor-pointer hover:text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors"
+                                    >
+                                      {item.title}
+                                    </button>
                                   </h3>
                                 </div>
 
@@ -576,6 +650,17 @@ export function PublicProfilePage() {
                 onOpenChange={setIsEditProfileOpen}
               />
             )}
+
+            {/* Modal enriquecido de detalle de ítem */}
+            <SocialItemDetailModal
+              open={detailTarget !== null}
+              onOpenChange={(nextOpen) => {
+                if (!nextOpen) {
+                  setDetailTarget(null);
+                }
+              }}
+              target={detailTarget}
+            />
           </div>
         )}
       </main>

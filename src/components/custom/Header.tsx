@@ -50,6 +50,11 @@ import { AccountMenu } from '@/features/sync/components/AccountMenu';
 import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
 import { NotificationsMenu } from '@/features/social/components/NotificationsMenu';
+import {
+  APP_STAGE,
+  APP_VERSION,
+  APP_VERSION_BADGE_LABEL,
+} from '@/config/version';
 
 export interface Props {
   className?: string;
@@ -118,18 +123,27 @@ export function Header({ className }: Props) {
       }`}
     >
       <div className="container mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
-        <Link
-          to="/"
-          aria-label="Hoardex — Inicio"
-          className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
-        >
-          <div className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs">
-            <Layers className="h-4 w-4" />
-          </div>
-          <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground">
-            Hoardex
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 min-w-0">
+          <Link
+            to="/"
+            aria-label="Hoardex — Inicio"
+            className="flex shrink-0 items-center gap-2 sm:gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+          >
+            <div className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs">
+              <Layers className="h-4 w-4" />
+            </div>
+            <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground">
+              Hoardex
+            </span>
+          </Link>
+          <span
+            data-testid="header-version-badge"
+            title={`Hoardex ${APP_STAGE} v${APP_VERSION}`}
+            className="inline-flex shrink-0 items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px] font-semibold tracking-tight leading-none text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300 whitespace-nowrap select-none"
+          >
+            {APP_VERSION_BADGE_LABEL}
           </span>
-        </Link>
+        </div>
 
         <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
           {/* Barra de gamificación (solo escritorio) */}
@@ -521,6 +535,17 @@ export function Header({ className }: Props) {
                   </Button>
                 )
               )}
+            </div>
+
+            {/* Pie del menú lateral con etapa y versión */}
+            <div className="border-t border-border/60 pt-3 flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium">Versión actual</span>
+              <span
+                data-testid="mobile-menu-version-badge"
+                className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-tight leading-none text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                {APP_VERSION_BADGE_LABEL}
+              </span>
             </div>
           </div>
         </SheetContent>

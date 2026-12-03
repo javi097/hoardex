@@ -400,7 +400,7 @@ describe('SocialFeedCard', () => {
     fireEvent.load(plainImg);
 
     const plainTitle = screen.getByText('Hollow Knight');
-    const rightColumnPill = plainTitle.parentElement?.querySelector('div');
+    const rightColumnPill = plainTitle.closest('.min-w-0')?.querySelector('div');
     expect(rightColumnPill?.textContent).toContain('Videojuegos');
     expect(rightColumnPill?.className).toContain('inline-flex');
     expect(rightColumnPill?.className).not.toContain('hidden sm:inline-flex');
@@ -430,5 +430,122 @@ describe('SocialFeedCard', () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 
     consoleErrorSpy.mockRestore();
+  });
+
+  it('opens enriched detail modal when clicking cover or title and allows quick-adding to compatible collection', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 550,
+        title: 'El club de la lucha',
+        original_title: 'Fight Club',
+        overview: 'Un empleado de oficina insomne forma un club clandestino.',
+        release_date: '1999-10-15',
+        runtime: 139,
+        genres: [{ id: 18, name: 'Drama' }],
+        vote_average: 8.4,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
+
+    const { useSyncStore } = await import('@/features/sync/store/sync.store');
+    const { useCollectionsStore } = await import(
+      '@/features/collections/store/collections.store'
+    );
+    const { useItemsStore } = await import('@/features/items/store/items.store');
+    const { clearMediaDetailsCache } = await import(
+      '@/providers/mediaDetailsService'
+    );
+
+    clearMediaDetailsCache();
+    useSyncStore.getState().setUser({
+      id: 'usr-me',
+      app_metadata: {},
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: '2026-01-01T00:00:00Z',
+      email: 'me@hoardex.app',
+      phone: '',
+      role: 'authenticated',
+      updated_at: '2026-01-01T00:00:00Z',
+    });
+    useCollectionsStore.setState({
+      collections: [
+        {
+          id: 'col-my-movies',
+          name: 'Películas y Series',
+          icon: 'Film',
+          accentColor: '#ec4899',
+          provider: 'tmdb',
+          statuses: [
+            { id: 'mv-pending', label: 'Pendiente', isCompleted: false, order: 0 },
+            { id: 'mv-done', label: 'Vista', isCompleted: true, order: 1 },
+          ],
+          isPublic: true,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    useItemsStore.setState({ items: [] });
+
+    const movieEvent: SocialFeedEvent = {
+      id: 'item_completed:mv-1',
+      type: 'item_completed',
+      timestamp: '2026-06-05T14:00:00Z',
+      author,
+      collection: {
+        id: 'col-friend-movies',
+        name: 'Cine',
+        icon: 'Film',
+        accentColor: '#ec4899',
+        provider: 'tmdb',
+      },
+      item: {
+        id: 'mv-1',
+        externalId: 'tmdb:movie:550',
+        title: 'El club de la lucha',
+        coverUrl: 'https://image.tmdb.org/t/p/w500/fc.jpg',
+        rating: 4.5,
+        notes: 'Final inolvidable.',
+        meta: { tmdbId: 550, mediaType: 'movie' },
+      },
+    };
+
+    renderWithRouter(<SocialFeedCard event={movieEvent} />);
+
+    // Pulsar sobre el título abre el modal
+    const titleBtn = screen.getByRole('button', {
+      name: /Abrir ficha de El club de la lucha/i,
+    });
+    fireEvent.click(titleBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeDefined();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Un empleado de oficina insomne forma un club clandestino/i)
+      ).toBeDefined();
+    });
+    expect(screen.getByText('Título original: Fight Club')).toBeDefined();
+    expect(screen.getByText('139 min')).toBeDefined();
+
+    // Acción rápida "+ Añadir a mi colección"
+    const addBtn = screen.getByRole('button', {
+      name: /Añadir a mi colección/i,
+    });
+    fireEvent.click(addBtn);
+
+    expect(useItemsStore.getState().items).toHaveLength(1);
+    expect(useItemsStore.getState().items[0].collectionId).toBe('col-my-movies');
+    expect(useItemsStore.getState().items[0].statusId).toBe('mv-pending');
+    expect(useItemsStore.getState().items[0].xpAwarded).toBe(false);
+
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    useSyncStore.getState().resetSyncState();
+    useCollectionsStore.setState({ collections: [] });
+    useItemsStore.setState({ items: [] });
   });
 });

@@ -8,6 +8,7 @@ import type {
   SocialFeedEvent,
   UserSearchResult,
 } from '@/interfaces/social.interface';
+import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 
 export interface FriendPublicActivityInput {
   profile: UserSearchResult;
@@ -79,13 +80,18 @@ export function buildSocialFeed({
           name: collection.name,
           icon: collection.icon,
           accentColor: collection.accentColor,
+          provider: resolveEffectiveProvider(collection),
         },
         item: {
           id: item.id,
           title: item.title,
+          subtitle: item.subtitle,
+          releaseYear: item.releaseYear,
+          externalId: item.externalId,
           coverUrl: item.coverUrl,
           rating: item.rating,
           notes: item.notes,
+          meta: item.meta,
         },
       });
     }

@@ -1,4 +1,5 @@
 import type { AchievementTier } from './gamification.interface';
+import type { ProviderType } from './collection.interface';
 
 /**
  * Estado persistido en base de datos para una relación de amistad.
@@ -82,13 +83,18 @@ export interface SocialFeedEvent {
     name: string;
     icon: string;
     accentColor: string;
+    provider?: ProviderType;
   };
   item?: {
     id: string;
     title: string;
+    subtitle?: string;
+    releaseYear?: number;
+    externalId?: string;
     coverUrl?: string;
     rating?: number;
     notes?: string;
+    meta?: Record<string, string | number | boolean>;
   };
   achievement?: {
     id: string;

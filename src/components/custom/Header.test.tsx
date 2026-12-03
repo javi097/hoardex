@@ -56,6 +56,9 @@ describe('Header', () => {
     );
 
     expect(screen.getByText('Hoardex')).toBeDefined();
+    expect(screen.getByTestId('header-version-badge').textContent).toBe(
+      'BETA · v0.9.1.0'
+    );
     expect(screen.getByRole('button', { name: /Iniciar sesión/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Ver Hoardex Wrapped/i })).toBeDefined();
     const socialLink = screen.getByRole('link', { name: /Social/i });
@@ -181,6 +184,9 @@ describe('Header', () => {
     expect(screen.getByText(/Nv\. 1 · Iniciado/i)).toBeDefined();
     expect(screen.getByText(/Racha:/i)).toBeDefined();
     expect(screen.getByText(/Logros:/i)).toBeDefined();
+    expect(screen.getByTestId('mobile-menu-version-badge').textContent).toBe(
+      'BETA · v0.9.1.0'
+    );
   });
 
   it('links mobile menu user header directly to /u/:username and labels Ver mi perfil', async () => {

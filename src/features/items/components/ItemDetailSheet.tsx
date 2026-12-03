@@ -1,7 +1,10 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Award,
   Calendar,
   Clock,
+  ExternalLink,
+  Star,
   Trash2,
   Save,
   CheckCircle2,
@@ -15,6 +18,12 @@ import type {
   Collection,
   ProviderType,
 } from '@/interfaces/collection.interface';
+import type { EnrichedMediaDetails } from '@/interfaces/provider.interface';
+import {
+  buildFallbackDetails,
+  fetchEnrichedMediaDetails,
+  type MediaDetailsInput,
+} from '@/providers/mediaDetailsService';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
@@ -47,6 +56,101 @@ export interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (itemId: string) => void;
+}
+
+const HIDDEN_META_KEYS = new Set([
+  'rawgid',
+  'tmdbid',
+  'tvmazeid',
+  'steamappid',
+  'openlibrarykey',
+  'musicbrainzid',
+  'bggid',
+  'coverorientation',
+  'fallbackcoverurl',
+  'importsource',
+]);
+
+const ENRICHED_SUPERSEDED_META_KEYS = new Set([
+  'genres',
+  'platforms',
+  'rating',
+  'tmdbrating',
+  'tvmazerating',
+  'metacritic',
+  'synopsis',
+]);
+
+const META_LABEL_ES: Record<string, string> = {
+  genres: 'Géneros',
+  platforms: 'Plataformas',
+  rating: 'Valoración',
+  tmdbrating: 'Valoración',
+  tvmazerating: 'Valoración',
+  metacritic: 'Metacritic',
+  source: 'Origen',
+  letterboxduri: 'Enlace Letterboxd',
+  letterboxdurl: 'Enlace Letterboxd',
+  synopsis: 'Sinopsis',
+  mediatype: 'Tipo',
+  releasetype: 'Formato',
+  authors: 'Autor',
+  author: 'Autor',
+  artist: 'Artista',
+  creator: 'Creador',
+  developer: 'Estudio',
+  developers: 'Estudio',
+  publisher: 'Editorial',
+  pages: 'Páginas',
+  runtime: 'Duración',
+  watcheddate: 'Fecha de visionado',
+  rewatch: 'Revisionado',
+};
+
+const SOURCE_VALUES_ES: Record<string, string> = {
+  letterboxd: 'Letterboxd',
+  wikidata: 'Wikidata / BGG',
+  bgg: 'BoardGameGeek',
+  tmdb: 'TMDB',
+  rawg: 'RAWG',
+  openlibrary: 'Open Library',
+  musicbrainz: 'MusicBrainz',
+};
+
+function formatMetaLabelEs(key: string): string {
+  const mapped = META_LABEL_ES[key.trim().toLowerCase()];
+  if (mapped) return mapped;
+  return key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+}
+
+function formatMetaValueEs(
+  key: string,
+  val: string | number | boolean
+): string {
+  const lowerKey = key.trim().toLowerCase();
+  if (typeof val === 'boolean') {
+    return val ? 'Sí' : 'No';
+  }
+  if (lowerKey === 'source' && typeof val === 'string') {
+    return SOURCE_VALUES_ES[val.trim().toLowerCase()] ?? val;
+  }
+  if (lowerKey === 'mediatype' && typeof val === 'string') {
+    if (val === 'movie') return 'Película';
+    if (val === 'tv') return 'Serie';
+  }
+  if (lowerKey === 'runtime' && typeof val === 'number') {
+    return `${val} min`;
+  }
+  return String(val);
+}
+
+function isSafeExternalUrl(val: unknown): val is string {
+  return (
+    typeof val === 'string' && /^https?:\/\/[^\s]+$/i.test(val.trim())
+  );
 }
 
 function getDetailCoverConfig(provider: ProviderType): {
@@ -119,6 +223,66 @@ function ItemDetailContent({
   const [isCompressingCover, setIsCompressingCover] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const coverFileInputRef = useRef<HTMLInputElement>(null);
+
+  const effectiveProvider = resolveEffectiveProvider(collection);
+  const [enrichedState, setEnrichedState] = useState<{
+    key: string;
+    data: EnrichedMediaDetails;
+  } | null>(null);
+  const enrichKey = `${liveItem.id}:${effectiveProvider}:${liveItem.externalId ?? liveItem.title}`;
+  const isLoadingEnriched = enrichedState?.key !== enrichKey;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let isActive = true;
+    const input: MediaDetailsInput = {
+      title: liveItem.title,
+      subtitle: liveItem.subtitle,
+      releaseYear: liveItem.releaseYear,
+      externalId: liveItem.externalId,
+      coverUrl: liveItem.coverUrl,
+      fallbackCoverUrl:
+        typeof liveItem.meta?.fallbackCoverUrl === 'string'
+          ? liveItem.meta.fallbackCoverUrl
+          : undefined,
+      provider: effectiveProvider,
+      collectionName: collection.name,
+      collectionIcon: collection.icon,
+      meta: liveItem.meta,
+    };
+
+    fetchEnrichedMediaDetails(input, { signal: controller.signal })
+      .then((data) => {
+        if (isActive) {
+          setEnrichedState({ key: enrichKey, data });
+        }
+      })
+      .catch(() => {
+        if (isActive) {
+          setEnrichedState({
+            key: enrichKey,
+            data: buildFallbackDetails(input, effectiveProvider),
+          });
+        }
+      });
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
+  }, [
+    enrichKey,
+    effectiveProvider,
+    collection.name,
+    collection.icon,
+    liveItem.id,
+    liveItem.title,
+    liveItem.subtitle,
+    liveItem.releaseYear,
+    liveItem.externalId,
+    liveItem.coverUrl,
+    liveItem.meta,
+  ]);
 
   const handleCoverFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -385,26 +549,255 @@ function ItemDetailContent({
           </Button>
         </form>
 
-        {/* Metadatos adicionales */}
-        {liveItem.meta && Object.keys(liveItem.meta).length > 0 && (
-          <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/30 p-3 text-xs">
-            <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[11px]">
-              Información adicional
-            </span>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {Object.entries(liveItem.meta).map(([key, val]) => (
-                <div key={key} className="flex flex-col">
-                  <dt className="text-muted-foreground capitalize font-medium">
-                    {key}
-                  </dt>
-                  <dd className="font-medium text-foreground break-words">
-                    {String(val)}
-                  </dd>
+        {/* Información adicional enriquecida y traducida al español */}
+        {(() => {
+          const fallbackInput: MediaDetailsInput = {
+            title: liveItem.title,
+            subtitle: liveItem.subtitle,
+            releaseYear: liveItem.releaseYear,
+            externalId: liveItem.externalId,
+            coverUrl: liveItem.coverUrl,
+            provider: effectiveProvider,
+            collectionName: collection.name,
+            collectionIcon: collection.icon,
+            meta: liveItem.meta,
+          };
+          const details =
+            enrichedState?.key === enrichKey
+              ? enrichedState.data
+              : buildFallbackDetails(fallbackInput, effectiveProvider);
+
+          const externalScoreSource =
+            details.ratingSource ??
+            (effectiveProvider === 'tmdb'
+              ? 'TMDB'
+              : effectiveProvider === 'rawg'
+                ? 'RAWG'
+                : undefined);
+
+          const visibleMetaEntries = Object.entries(liveItem.meta ?? {}).filter(
+            ([key, val]) => {
+              if (val === undefined || val === null || val === '') return false;
+              const lower = key.trim().toLowerCase();
+              if (HIDDEN_META_KEYS.has(lower)) return false;
+              if (ENRICHED_SUPERSEDED_META_KEYS.has(lower)) return false;
+              if (
+                (lower === 'developer' || lower === 'developers') &&
+                details.creatorOrStudio
+              ) {
+                return false;
+              }
+              if (
+                (lower === 'authors' || lower === 'author' || lower === 'artist' || lower === 'creator') &&
+                details.creatorOrStudio
+              ) {
+                return false;
+              }
+              return true;
+            }
+          );
+
+          const hasEnrichedContent = Boolean(
+            isLoadingEnriched ||
+              details.synopsis ||
+              details.tagline ||
+              details.directorOrCreator ||
+              details.cast.length > 0 ||
+              details.creatorOrStudio ||
+              details.genres.length > 0 ||
+              details.platforms.length > 0 ||
+              details.watchProviders.length > 0 ||
+              details.averageRating ||
+              details.metacriticScore ||
+              visibleMetaEntries.length > 0
+          );
+
+          if (!hasEnrichedContent) return null;
+
+          return (
+            <section
+              aria-label="Información adicional"
+              className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[11px]">
+                  Información adicional
+                </span>
+                {isLoadingEnriched && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    <span>Cargando ficha...</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Valoración externa con fuente */}
+              {(details.averageRating || details.metacriticScore) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {typeof details.averageRating === 'number' &&
+                    details.averageRating > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        <Star
+                          className="h-3 w-3 fill-amber-500 text-amber-500"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Valoración:{' '}
+                          {externalScoreSource ? `${externalScoreSource} ` : ''}
+                          {details.averageRating} / {details.ratingScale ?? 10}
+                        </span>
+                      </span>
+                    )}
+                  {typeof details.metacriticScore === 'number' && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Award className="h-3 w-3" aria-hidden="true" />
+                      <span>Metacritic {details.metacriticScore}</span>
+                    </span>
+                  )}
                 </div>
-              ))}
-            </dl>
-          </div>
-        )}
+              )}
+
+              {details.tagline && (
+                <p className="italic text-muted-foreground">
+                  &ldquo;{details.tagline}&rdquo;
+                </p>
+              )}
+
+              {details.synopsis && (
+                <div className="space-y-1">
+                  <span className="font-medium text-muted-foreground">
+                    Sinopsis
+                  </span>
+                  <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
+                    {details.synopsis}
+                  </p>
+                </div>
+              )}
+
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                {details.directorOrCreator && (
+                  <div className="flex flex-col">
+                    <dt className="text-muted-foreground font-medium">
+                      Dirección
+                    </dt>
+                    <dd className="font-medium text-foreground break-words">
+                      {details.directorOrCreator}
+                    </dd>
+                  </div>
+                )}
+
+                {details.creatorOrStudio && (
+                  <div className="flex flex-col">
+                    <dt className="text-muted-foreground font-medium">
+                      {effectiveProvider === 'rawg'
+                        ? 'Estudio'
+                        : effectiveProvider === 'openLibrary'
+                          ? 'Autor'
+                          : effectiveProvider === 'musicbrainz'
+                            ? 'Artista'
+                            : 'Creador'}
+                    </dt>
+                    <dd className="font-medium text-foreground break-words">
+                      {details.creatorOrStudio}
+                    </dd>
+                  </div>
+                )}
+
+                {details.genres.length > 0 && (
+                  <div className="flex flex-col">
+                    <dt className="text-muted-foreground font-medium">
+                      Géneros
+                    </dt>
+                    <dd className="font-medium text-foreground break-words">
+                      {details.genres.join(', ')}
+                    </dd>
+                  </div>
+                )}
+
+                {details.platforms.length > 0 && (
+                  <div className="flex flex-col">
+                    <dt className="text-muted-foreground font-medium">
+                      Plataformas
+                    </dt>
+                    <dd className="font-medium text-foreground break-words">
+                      {details.platforms.join(', ')}
+                    </dd>
+                  </div>
+                )}
+
+                {details.cast.length > 0 && (
+                  <div className="flex flex-col sm:col-span-2">
+                    <dt className="text-muted-foreground font-medium">
+                      Reparto principal
+                    </dt>
+                    <dd className="font-medium text-foreground break-words">
+                      {details.cast.join(', ')}
+                    </dd>
+                  </div>
+                )}
+
+                {visibleMetaEntries.map(([key, val]) => {
+                  const lowerKey = key.trim().toLowerCase();
+                  const isLink =
+                    (lowerKey === 'letterboxduri' ||
+                      lowerKey === 'letterboxdurl') &&
+                    isSafeExternalUrl(val);
+
+                  return (
+                    <div key={key} className="flex flex-col">
+                      <dt className="text-muted-foreground font-medium">
+                        {formatMetaLabelEs(key)}
+                      </dt>
+                      <dd className="font-medium text-foreground break-words">
+                        {isLink ? (
+                          <a
+                            href={val}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                          >
+                            <span>Ver en Letterboxd</span>
+                            <ExternalLink
+                              className="h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        ) : (
+                          formatMetaValueEs(key, val)
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+
+              {details.watchProviders.length > 0 && (
+                <div className="space-y-1.5 border-t border-border/50 pt-2">
+                  <span className="text-muted-foreground font-medium block">
+                    Dónde ver
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {details.watchProviders.map((wp) => (
+                      <span
+                        key={wp.providerId}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium text-foreground"
+                      >
+                        {wp.logoUrl && (
+                          <img
+                            src={wp.logoUrl}
+                            alt={wp.providerName}
+                            className="h-4 w-4 rounded-sm object-cover"
+                          />
+                        )}
+                        <span>{wp.providerName}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* Fechas de registro y actualización */}
         <div className="flex flex-col gap-1 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">

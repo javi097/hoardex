@@ -39,6 +39,10 @@ import {
 import { CollectionIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import {
+  SocialItemDetailModal,
+  type SocialItemDetailTarget,
+} from './SocialItemDetailModal';
+import {
   COMMENT_MAX_LENGTH,
   validateCommentContent,
 } from '../core/interactions';
@@ -228,6 +232,33 @@ export function SocialFeedCard({
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
     null
   );
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+
+  const detailTarget: SocialItemDetailTarget | null = event.item
+    ? {
+        id: event.item.id,
+        title: event.item.title,
+        subtitle: event.item.subtitle,
+        releaseYear: event.item.releaseYear,
+        externalId: event.item.externalId,
+        coverUrl: event.item.coverUrl,
+        fallbackCoverUrl:
+          typeof event.item.meta?.fallbackCoverUrl === 'string'
+            ? event.item.meta.fallbackCoverUrl
+            : undefined,
+        provider: event.collection?.provider,
+        collectionName: event.collection?.name,
+        collectionIcon: event.collection?.icon,
+        collectionAccentColor: event.collection?.accentColor,
+        meta: event.item.meta,
+        rating: event.item.rating,
+        notes: event.item.notes,
+        statusLabel:
+          event.type === 'item_completed' ? 'Completado' : 'Añadido',
+        ownerName: event.author.displayName,
+        ownerUsername: event.author.username,
+      }
+    : null;
 
   const profileUrl = `/u/${event.author.username}`;
   const actionLabel = getActionLabel(event.type);
@@ -369,14 +400,22 @@ export function SocialFeedCard({
                     data-cover-orientation="landscape"
                     className="w-full aspect-video overflow-hidden rounded-xl bg-zinc-900/60 shadow-xs"
                   >
-                    <CoverImage
-                      src={event.item.coverUrl}
-                      alt={event.item.title}
-                      aspectRatio="video"
-                      fitMode="contain-blur"
-                      onAspectDetected={setCoverOrientation}
-                      className="h-full w-full"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsDetailOpen(true)}
+                      aria-label={`Ver detalles de ${event.item.title}`}
+                      className="group/cover block h-full w-full cursor-pointer text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+                    >
+                      <CoverImage
+                        src={event.item.coverUrl}
+                        fallbackSrc={detailTarget?.fallbackCoverUrl}
+                        alt={event.item.title}
+                        aspectRatio="video"
+                        fitMode="contain-blur"
+                        onAspectDetected={setCoverOrientation}
+                        className="h-full w-full transition-transform duration-200 group-hover/cover:scale-[1.03]"
+                      />
+                    </button>
                   </div>
                   {event.collection &&
                     showMobileBottomPill &&
@@ -391,16 +430,24 @@ export function SocialFeedCard({
                   data-cover-orientation={coverOrientation ?? 'portrait'}
                   className="w-20 sm:w-24 shrink-0 self-start overflow-hidden rounded-lg bg-muted shadow-xs"
                 >
-                  <CoverImage
-                    src={event.item.coverUrl}
-                    alt={event.item.title}
-                    aspectRatio={
-                      coverOrientation === 'square' ? 'square' : 'portrait'
-                    }
-                    fitMode="auto"
-                    onAspectDetected={setCoverOrientation}
-                    className="w-full"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailOpen(true)}
+                    aria-label={`Ver detalles de ${event.item.title}`}
+                    className="group/cover block w-full cursor-pointer text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                  >
+                    <CoverImage
+                      src={event.item.coverUrl}
+                      fallbackSrc={detailTarget?.fallbackCoverUrl}
+                      alt={event.item.title}
+                      aspectRatio={
+                        coverOrientation === 'square' ? 'square' : 'portrait'
+                      }
+                      fitMode="auto"
+                      onAspectDetected={setCoverOrientation}
+                      className="w-full transition-transform duration-200 group-hover/cover:scale-[1.03]"
+                    />
+                  </button>
                 </div>
               )}
 
@@ -414,7 +461,14 @@ export function SocialFeedCard({
                   )}
 
                 <h3 className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground leading-snug">
-                  {event.item.title}
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailOpen(true)}
+                    aria-label={`Abrir ficha de ${event.item.title}`}
+                    className="text-left cursor-pointer hover:text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors"
+                  >
+                    {event.item.title}
+                  </button>
                 </h3>
 
                 {hasRating && (
@@ -670,6 +724,15 @@ export function SocialFeedCard({
             </div>
           </form>
         </section>
+      )}
+
+      {/* Modal enriquecido de detalle del ítem */}
+      {detailTarget && (
+        <SocialItemDetailModal
+          open={isDetailOpen}
+          onOpenChange={setIsDetailOpen}
+          target={detailTarget}
+        />
       )}
     </article>
   );

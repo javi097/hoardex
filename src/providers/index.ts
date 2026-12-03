@@ -15,6 +15,16 @@ export { musicbrainzProvider } from './musicbrainz';
 export { openLibraryProvider } from './openLibrary';
 export { rawgProvider } from './rawg';
 export { fetchMoviePoster, tmdbProvider } from './tmdb';
+export {
+  buildFallbackDetails,
+  clearMediaDetailsCache,
+  fetchEnrichedMediaDetails,
+  isLikelyEnglishText,
+  resolveDetailProvider,
+  stripHtmlTags,
+  translateToSpanishIfNeeded,
+  type MediaDetailsInput,
+} from './mediaDetailsService';
 
 export function getSearchProvider(type: ProviderType): SearchProvider {
   switch (type) {

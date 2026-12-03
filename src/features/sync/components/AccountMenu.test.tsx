@@ -122,6 +122,9 @@ describe('AccountMenu', () => {
     expect(
       screen.getByRole('menuitem', { name: /Cerrar sesión/i })
     ).toBeDefined();
+    expect(
+      screen.getByTestId('account-menu-version-badge').textContent
+    ).toBe('BETA · v0.9.1.0');
 
     // Opciones técnicas de sincronización retiradas de la UI
     expect(

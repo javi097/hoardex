@@ -132,13 +132,29 @@ describe('StarRating', () => {
     expect(handleChange).toHaveBeenLastCalledWith(undefined);
   });
 
-  it('renders 4.5 stars in readonly mode with half-star indicator and optional value', () => {
-    const { container } = render(<StarRating value={4.5} readonly showValue />);
+  it('renders 4.5 stars in readonly mode with uniform clipPath half-star alignment and optional value', () => {
+    const { container } = render(
+      <StarRating value={4.5} readonly size="sm" showValue />
+    );
 
-    expect(
-      screen.getByRole('img', { name: 'Valoración: 4.5 de 5 estrellas' })
-    ).toBeDefined();
+    const ratingImg = screen.getByRole('img', {
+      name: 'Valoración: 4.5 de 5 estrellas',
+    });
+    expect(ratingImg.className).toContain('inline-flex');
+    expect(ratingImg.className).toContain('items-center');
+    expect(ratingImg.className).toContain('gap-0.5');
     expect(screen.getByText('4,5 / 5')).toBeDefined();
-    expect(container.querySelector('.w-1\\/2.overflow-hidden')).not.toBeNull();
+
+    const svgs = Array.from(container.querySelectorAll('svg'));
+    expect(svgs).toHaveLength(5);
+    for (const svg of svgs) {
+      expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(svg.getAttribute('class')).toContain('h-4 w-4');
+      expect(svg.getAttribute('class')).toContain('shrink-0');
+    }
+
+    const halfStar = container.querySelector('svg[data-half-star="true"]');
+    expect(halfStar).not.toBeNull();
+    expect(halfStar?.querySelector('clipPath rect')?.getAttribute('width')).toBe('12');
   });
 });

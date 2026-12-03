@@ -1,22 +1,20 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth Google/GitHub, `/u/:username`, cuentas privadas estilo Instagram, Storage `avatars`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed`, `/social`).
-- **Etapa 3 + UX Móvil y Contraste:**
-  - **Spec 010 + Notificaciones:** `feed_likes`, `feed_comments`, `useFeedInteractions`, `SocialFeedCard` con hilo colapsable, `useSocialFeed` (propio + amigos), `NotificationsMenu` con deep-link `/social?event=...` y cierre al clic fuera.
-  - **Modo invitado sin persistencia (`authAwareStateStorage`):** Los stores solo persisten en `localStorage` con sesión o `hoardex-last-synced-user-id`; `HomePage` muestra banner de invitado.
-  - **Plantillas y proveedores:** `"Películas y Series"` (`tmdbProvider` + fallback TVMaze), `musicbrainzProvider`, `bggProvider` (Wikidata SPARQL `wd:Q131436` + `wdt:P2339` + token opcional BGG).
-  - **Pulido móvil (`360px–393px`), iOS Safari y contraste claro/oscuro:** `Header` con menú móvil `Sheet` y `pt-[env(safe-area-inset-top)]`, `HomePage` con `pt-8`, formularios `text-base md:text-sm` sin `autoFocus` en `< 768px`, `signOut` inmediato (`scope: 'local'` + global no bloqueante, limpieza en memoria y redirección a `/`), fondo `#eceef2` con tarjetas blancas, `BackToCollectionsLink` táctil, `CollectionCard` con contador en píldora y `CollectionPage` con selector móvil de estado.
-  - **PWA iOS/Android + safe-areas:** `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `favicon.svg` (`Layers`), `viewport-fit=cover` y `safe-area-inset` en `Header`, `SheetContent` y `NotificationsMenu`.
-  - **Portadas Steam/RAWG, muro social y consola limpia:** `rawg.ts` resuelve `appId` vía `/api/games/:id/stores` o `/api/steam-cover` (`api/steam-cover.ts` + `vite.config.ts`) para portadas `600x900` con `fallbackCoverUrl` vía `onError` en `CoverImage`, y *Completar portadas* actualiza carátulas RAWG antiguas; `SocialFeedCard` mantiene layout lateral compacto (`w-28 sm:w-36 aspect-video` + `contain-blur` en horizontales) y usa `<div>` en cabecera evitando `<p> > <div>`; `useAuth.signOut` usa solo `{ scope: 'local' }` sin 403 y `usePublicProfile` omite `friendships` y silencia `401/403` en anónimos.
-- **Métricas globales:** 81 suites, 529 tests en verde, 0 errores `tsc`, 0 `any`, 0 warnings lint, build limpio.
+- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.1.0` (`package.json` en `"0.9.1"`). Incrementar 4.º dígito para correcciones y 3.º dígito para nuevas funciones antes de `1.0.0.0`. Badge visible en `Header` y `AccountMenu`.
+- **Etapa 2 completada al 100%:** Specs `008-oauth-public-profiles` (OAuth Google/GitHub con `prompt: 'select_account'`, `/u/:username`, cuentas privadas, Storage `avatars`) y `009-friends-social-feed` (`friendships`, `buildSocialFeed`, `/social`).
+- **Etapa 3 + UX Móvil, Contraste y Detalles Enriquecidos:**
+  - **Spec 010 + Notificaciones:** `feed_likes`, `feed_comments`, `useFeedInteractions`, `SocialFeedCard`, `useSocialFeed`, `NotificationsMenu` (`/social?event=...`).
+  - **Fichas enriquecidas en español (`SocialItemDetailModal`, `ItemDetailSheet`, `mediaDetailsService`, `api/translate.ts`):** Carga bajo demanda cacheada en memoria con traducción automática al castellano (`/api/translate` Google GTX + middleware Vite), portada inicial inmediata (`eager`/`sync`) precargada con `new Image()`, TMDB completo (`tagline`, dirección, reparto principal, `watch/providers` ES, nota `TMDB X / 10`), RAWG (`Metacritic` / `RAWG X / 5`), metadatos en español ocultando claves técnicas en `ItemDetailSheet`, medias estrellas alineadas con `<clipPath>` en `StarRating` y `+ Añadir a mi colección`.
+  - **Modo invitado sin persistencia (`authAwareStateStorage`):** Persistencia local condicionada a sesión o `hoardex-last-synced-user-id`.
+  - **Pulido móvil (`360px–393px`), PWA y portadas Steam/RAWG:** `Header` con `Sheet` móvil y `safe-area-inset`, `manifest.webmanifest`, cápsulas Steam `600x900` con `fallbackCoverUrl`.
 
 ## Decisiones de arquitectura (y su porqué)
-- **Controles compartidos en `Header` sin duplicar nodos:** `NotificationsMenu` y selector de tema se renderizan una vez y la navegación de escritorio usa `hidden md:*`, evitando duplicados en DOM/tests y manteniendo `360px` limpio.
-- **`.collection-accent-title` con `color-mix`:** Garantiza contraste AA del color acento sobre blanco y oscuro sin hardcodear paletas.
-- **`overflow-x: clip` en `html, body`:** Previene desbordamiento horizontal sin romper `sticky` en `Header`.
+- **Traducción bajo demanda en `/api/translate` (`api/translate.ts` + `vite.config.ts`):** Evita CORS de Google GTX en navegador, cachea respuestas en memoria y degrada al texto original sin bloquear la ficha.
+- **Media estrella SVG en `StarRating.tsx` con `<clipPath>` único (`useId()`):** Unifica `viewBox="0 0 24 24"` y dimensiones (`shrink-0 block`) en todas las estrellas evitando el desalineado vertical entre `<span>` e `<svg>`.
+- **`SocialItemDetailModal` con `DialogPrimitive.Content`:** Combina drawer inferior móvil y modal centrado escritorio sin colisiones de `tailwind-merge`.
 
 ## Errores a evitar
+- **No exportar funciones utilitarias desde componentes `.tsx`:** Provoca avisos `react-refresh/only-export-components` en `eslint`.
 - **No llamar a `clearProfile()` si `!isSupabaseConfigured`:** Solo limpiar el store de perfil cuando `!user`.
-- **Evitar `asChild` en `@base-ui/react`:** Envolver `<Button>` en `<Link>` o estilizar enlaces directamente.
-- **Encadenar en PowerShell Windows:** Usar `;` en lugar de `&&`.
+- **Evitar `asChild` en `@base-ui/react` y encadenar en PowerShell con `;` en lugar de `&&`.**

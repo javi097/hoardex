@@ -12,6 +12,7 @@ import { useProfileStore } from '@/features/users/store/profile.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
+import { APP_VERSION_BADGE_LABEL } from '@/config/version';
 
 export interface Props {
   className?: string;
@@ -188,6 +189,17 @@ export function AccountMenu({ className }: Props) {
             <LogOut className="h-4 w-4" />
             <span>Cerrar sesión</span>
           </button>
+
+          {/* Pie con versión */}
+          <div className="mt-1.5 border-t border-border/50 px-2.5 pt-2 pb-0.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>Hoardex</span>
+            <span
+              data-testid="account-menu-version-badge"
+              className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-tight leading-none text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              {APP_VERSION_BADGE_LABEL}
+            </span>
+          </div>
         </div>
       )}
 

@@ -5,6 +5,7 @@ import path from 'path';
 import type { Plugin } from 'vite';
 import boardgamesHandler from './api/boardgames.ts';
 import steamCoverHandler from './api/steam-cover.ts';
+import translateHandler from './api/translate.ts';
 
 function devApiPlugin(): Plugin {
   return {
@@ -15,6 +16,9 @@ function devApiPlugin(): Plugin {
       });
       server.middlewares.use('/api/steam-cover', (req, res) => {
         void steamCoverHandler(req, res);
+      });
+      server.middlewares.use('/api/translate', (req, res) => {
+        void translateHandler(req, res);
       });
     },
   };

@@ -13,6 +13,8 @@ export interface Props {
   className?: string;
   aspectRatio?: CoverAspectRatio;
   fitMode?: CoverFitMode;
+  loading?: 'lazy' | 'eager';
+  decoding?: 'async' | 'sync' | 'auto';
   onAspectDetected?: (orientation: CoverOrientation) => void;
 }
 
@@ -30,6 +32,8 @@ export function CoverImage({
   className,
   aspectRatio = 'portrait',
   fitMode = 'cover',
+  loading = 'lazy',
+  decoding = 'async',
   onAspectDetected,
 }: Props) {
   const [prevSrc, setPrevSrc] = useState(src);
@@ -100,7 +104,7 @@ export function CoverImage({
         className
       )}
     >
-      {status === 'loading' && (
+      {status === 'loading' && loading !== 'eager' && (
         <div
           data-testid="cover-skeleton"
           className="absolute inset-0 animate-pulse bg-muted-foreground/15"
@@ -112,10 +116,11 @@ export function CoverImage({
           src={activeSrc}
           alt=""
           aria-hidden="true"
-          loading="lazy"
+          loading={loading}
+          decoding={decoding}
           className={cn(
             'pointer-events-none absolute inset-0 h-full w-full object-cover blur-xl scale-110 transition-opacity duration-300',
-            status === 'loaded' ? 'opacity-40' : 'opacity-0'
+            status === 'loaded' || loading === 'eager' ? 'opacity-40' : 'opacity-0'
           )}
         />
       )}
@@ -124,13 +129,14 @@ export function CoverImage({
         <img
           src={activeSrc}
           alt={alt}
-          loading="lazy"
+          loading={loading}
+          decoding={decoding}
           onLoad={handleImageLoad}
           onError={handleImageError}
           className={cn(
             'relative z-1 h-full w-full transition-opacity duration-300',
             useBlurredContain ? 'object-contain p-1 rounded-md' : 'object-cover',
-            status === 'loaded' ? 'opacity-100' : 'opacity-0'
+            status === 'loaded' || loading === 'eager' ? 'opacity-100' : 'opacity-0'
           )}
         />
       )}

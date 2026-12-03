@@ -1,5 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Star } from 'lucide-react';
+import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface Props {
@@ -23,6 +22,9 @@ const GAPS = {
   lg: 'gap-1.5',
 } as const;
 
+const STAR_PATH =
+  'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z';
+
 function normalizeHalfStep(raw: number): number {
   const clamped = Math.min(5, Math.max(1, raw));
   return Math.round(clamped * 2) / 2;
@@ -41,42 +43,45 @@ function StarGlyph({
   effectiveValue: number;
   sizeClass: string;
 }) {
+  const clipId = useId();
   const fillLevel = effectiveValue - (star - 1);
   const isFull = fillLevel >= 1;
   const isHalf = !isFull && fillLevel >= 0.5;
 
-  if (isHalf) {
-    return (
-      <span className={cn('relative inline-flex shrink-0', sizeClass)} aria-hidden="true">
-        <Star
-          className={cn(
-            sizeClass,
-            'fill-transparent text-muted-foreground/30 transition-colors'
-          )}
-        />
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-1/2 overflow-hidden">
-          <Star
-            className={cn(
-              sizeClass,
-              'fill-amber-400 text-amber-400 dark:fill-amber-300 dark:text-amber-300 transition-colors'
-            )}
-          />
-        </span>
-      </span>
-    );
-  }
-
   return (
-    <Star
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
-      className={cn(
-        sizeClass,
-        'transition-colors',
-        isFull
-          ? 'fill-amber-400 text-amber-400 dark:fill-amber-300 dark:text-amber-300'
-          : 'fill-transparent text-muted-foreground/30'
+      data-half-star={isHalf ? 'true' : undefined}
+      className={cn(sizeClass, 'shrink-0 block transition-colors')}
+    >
+      {isHalf && (
+        <defs>
+          <clipPath id={clipId}>
+            <rect x="0" y="0" width="12" height="24" />
+          </clipPath>
+        </defs>
       )}
-    />
+      <path
+        d={STAR_PATH}
+        className={cn(
+          isFull
+            ? 'fill-amber-400 stroke-amber-400 dark:fill-amber-300 dark:stroke-amber-300'
+            : 'fill-transparent stroke-muted-foreground/30'
+        )}
+      />
+      {isHalf && (
+        <path
+          d={STAR_PATH}
+          clipPath={`url(#${clipId})`}
+          className="fill-amber-400 stroke-amber-400 dark:fill-amber-300 dark:stroke-amber-300"
+        />
+      )}
+    </svg>
   );
 }
 
@@ -186,7 +191,7 @@ export function StarRating({
             onFocus={() => setHoverValue(star)}
             onBlur={() => setHoverValue(null)}
             onKeyDown={(e) => handleKeyDown(e, star)}
-            className="rounded-xs p-0.5 text-muted-foreground transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xs p-0.5 leading-none text-muted-foreground transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
           >
             <StarGlyph
               star={star}
