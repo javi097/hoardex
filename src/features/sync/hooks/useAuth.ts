@@ -21,6 +21,7 @@ export interface UseAuthReturn {
   signInWithOAuth: (
     provider: 'google' | 'apple' | 'github'
   ) => Promise<AuthActionResult>;
+  signInWithGoogle: () => Promise<AuthActionResult>;
   signUp: (email: string, password: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
 }
@@ -136,6 +137,13 @@ export function useAuth(): UseAuthReturn {
           provider,
           options: {
             redirectTo: window.location.origin,
+            ...(provider === 'google'
+              ? {
+                  queryParams: {
+                    prompt: 'select_account',
+                  },
+                }
+              : {}),
           },
         });
 
@@ -153,6 +161,11 @@ export function useAuth(): UseAuthReturn {
       }
     },
     []
+  );
+
+  const signInWithGoogle = useCallback(
+    () => signInWithOAuth('google'),
+    [signInWithOAuth]
   );
 
   const signOut = useCallback(async (): Promise<void> => {
@@ -181,6 +194,7 @@ export function useAuth(): UseAuthReturn {
     signIn,
     signInWithPassword: signIn,
     signInWithOAuth,
+    signInWithGoogle,
     signUp,
     signOut,
   };

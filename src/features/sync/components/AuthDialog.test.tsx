@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { AuthDialog } from './AuthDialog';
@@ -142,12 +142,31 @@ describe('AuthDialog', () => {
     expect(screen.queryByRole('button', { name: /Continuar con Apple/i })).toBeNull();
   });
 
-  it('calls signInWithOAuth with correct provider when clicked', async () => {
+  it('calls signInWithOAuth with correct provider when clicked and shows loading label', async () => {
+    const oauthDeferred: { resolve?: (val: { success: boolean }) => void } = {};
+    mockSignInWithOAuth.mockImplementationOnce(
+      () =>
+        new Promise<{ success: boolean }>((resolve) => {
+          oauthDeferred.resolve = resolve;
+        })
+    );
+
     const user = userEvent.setup();
     render(<AuthDialog open={true} onOpenChange={onOpenChange} />);
 
-    await user.click(screen.getByRole('button', { name: /Continuar con Google/i }));
+    const googleBtn = screen.getByRole('button', {
+      name: /Continuar con Google/i,
+    });
+    expect(googleBtn.getAttribute('type')).toBe('button');
+
+    await user.click(googleBtn);
     expect(mockSignInWithOAuth).toHaveBeenCalledWith('google');
+    expect(screen.getByText('Redirigiendo a Google...')).toBeDefined();
+
+    oauthDeferred.resolve?.({ success: true });
+    await waitFor(() => {
+      expect(screen.getByText('Continuar con Google')).toBeDefined();
+    });
 
     await user.click(screen.getByRole('button', { name: /Continuar con GitHub/i }));
     expect(mockSignInWithOAuth).toHaveBeenCalledWith('github');

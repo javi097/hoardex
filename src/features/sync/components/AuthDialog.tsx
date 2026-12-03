@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
 import { Loader2, LogIn, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -145,7 +145,12 @@ export function AuthDialog({
     }
   };
 
-  const handleOAuth = async (provider: 'google' | 'github') => {
+  const handleOAuth = async (
+    provider: 'google' | 'github',
+    e?: MouseEvent<HTMLButtonElement>
+  ) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     setOauthLoading(provider);
     setErrorMessage(null);
 
@@ -311,7 +316,7 @@ export function AuthDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => handleOAuth('google')}
+                onClick={(e) => void handleOAuth('google', e)}
                 disabled={isAnyLoading}
                 className="w-full justify-center gap-2.5 font-medium"
               >
@@ -320,13 +325,17 @@ export function AuthDialog({
                 ) : (
                   <GoogleIcon className="h-4 w-4 shrink-0" />
                 )}
-                <span>Continuar con Google</span>
+                <span>
+                  {oauthLoading === 'google'
+                    ? 'Redirigiendo a Google...'
+                    : 'Continuar con Google'}
+                </span>
               </Button>
 
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => handleOAuth('github')}
+                onClick={(e) => void handleOAuth('github', e)}
                 disabled={isAnyLoading}
                 className="w-full justify-center gap-2.5 font-medium"
               >

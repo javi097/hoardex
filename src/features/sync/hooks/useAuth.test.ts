@@ -264,20 +264,23 @@ describe('useAuth', () => {
     );
   });
 
-  it('calls signInWithOAuth with correct provider and redirect URL', async () => {
+  it('calls signInWithOAuth and signInWithGoogle with select_account prompt and redirect URL', async () => {
     mockSignInWithOAuth.mockResolvedValue({ error: null });
 
     const { result } = renderHook(() => useAuth());
 
     let res: { success: boolean; error?: string } = { success: false };
     await act(async () => {
-      res = await result.current.signInWithOAuth('google');
+      res = await result.current.signInWithGoogle();
     });
 
     expect(mockSignInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
     expect(res.success).toBe(true);
