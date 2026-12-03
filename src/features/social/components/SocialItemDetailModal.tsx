@@ -3,6 +3,10 @@ import { Link, useNavigate } from 'react-router';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
 import {
+  sanitizeExternalLinkUrl,
+  sanitizeSafeUrl,
+} from '@/utils/securitySanitizer';
+import {
   Award,
   Bookmark,
   BookOpen,
@@ -332,9 +336,9 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
           <div className="relative flex-1 overflow-y-auto overscroll-contain">
             {/* Cabecera con fondo difuminado de portada */}
             <div className="relative overflow-hidden border-b border-border/60 px-5 pt-4 pb-5 sm:px-6 sm:pt-6 sm:pb-6">
-              {displayPoster && (
+              {sanitizeSafeUrl(displayPoster, { allowDataImage: true }) && (
                 <img
-                  src={displayPoster}
+                  src={sanitizeSafeUrl(displayPoster, { allowDataImage: true })}
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-15 dark:opacity-20"
@@ -589,9 +593,9 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
                         <Tv className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Dónde ver en España</span>
                       </h3>
-                      {displayDetails.watchLink && (
+                      {sanitizeExternalLinkUrl(displayDetails.watchLink) && (
                         <a
-                          href={displayDetails.watchLink}
+                          href={sanitizeExternalLinkUrl(displayDetails.watchLink)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-[11px] font-medium text-primary hover:underline"
@@ -601,21 +605,26 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {displayDetails.watchProviders.map((wp) => (
-                        <div
-                          key={wp.providerId}
-                          className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-1.5 text-xs font-medium text-foreground"
-                        >
-                          {wp.logoUrl && (
-                            <img
-                              src={wp.logoUrl}
-                              alt={wp.providerName}
-                              className="h-6 w-6 rounded-md object-cover shadow-2xs"
-                            />
-                          )}
-                          <span>{wp.providerName}</span>
-                        </div>
-                      ))}
+                      {displayDetails.watchProviders.map((wp) => {
+                        const safeLogo = sanitizeSafeUrl(wp.logoUrl, {
+                          allowDataImage: true,
+                        });
+                        return (
+                          <div
+                            key={wp.providerId}
+                            className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-1.5 text-xs font-medium text-foreground"
+                          >
+                            {safeLogo && (
+                              <img
+                                src={safeLogo}
+                                alt={wp.providerName}
+                                className="h-6 w-6 rounded-md object-cover shadow-2xs"
+                              />
+                            )}
+                            <span>{wp.providerName}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </section>
                 )}

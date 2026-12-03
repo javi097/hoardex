@@ -1,5 +1,13 @@
 import { useState, type FormEvent, type MouseEvent } from 'react';
-import { Loader2, LogIn, UserPlus } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -12,6 +20,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import { validateStrongPassword } from '@/features/sync/core/passwordPolicy';
+import { cn } from '@/lib/utils';
 
 export interface Props {
   open: boolean;
@@ -63,15 +73,31 @@ export function AuthDialog({
   const [mode, setMode] = useState<'signIn' | 'signUp'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<'google' | 'github' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isAnyLoading = isLoading || oauthLoading !== null;
+  const passwordValidation = validateStrongPassword(password);
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+  const hasPasswordMismatch =
+    mode === 'signUp' &&
+    confirmPassword.length > 0 &&
+    password !== confirmPassword;
+  const isSubmitDisabled =
+    isAnyLoading ||
+    (mode === 'signUp' && (!passwordValidation.isValid || !passwordsMatch));
 
   const resetForm = () => {
     setEmail('');
     setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setErrorMessage(null);
     setIsLoading(false);
     setOauthLoading(null);
@@ -86,6 +112,9 @@ export function AuthDialog({
 
   const handleSwitchMode = (nextMode: 'signIn' | 'signUp') => {
     setMode(nextMode);
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setErrorMessage(null);
   };
 
@@ -99,9 +128,23 @@ export function AuthDialog({
       setErrorMessage('El formato de correo electrónico no es válido.');
       return false;
     }
-    if (password.length < 6) {
-      setErrorMessage('La contraseña debe tener al menos 6 caracteres.');
-      return false;
+    if (mode === 'signIn') {
+      if (password.length < 6) {
+        setErrorMessage('La contraseña debe tener al menos 6 caracteres.');
+        return false;
+      }
+    } else {
+      if (!passwordValidation.isValid) {
+        setErrorMessage(
+          passwordValidation.error ??
+            'La contraseña no cumple los requisitos mínimos de seguridad.'
+        );
+        return false;
+      }
+      if (password !== confirmPassword) {
+        setErrorMessage('Las contraseñas no coinciden.');
+        return false;
+      }
     }
     setErrorMessage(null);
     return true;
@@ -255,25 +298,134 @@ export function AuthDialog({
 
           <div className="space-y-2">
             <Label htmlFor="auth-password">Contraseña</Label>
-            <Input
-              id="auth-password"
-              type="password"
-              autoComplete={
-                mode === 'signIn' ? 'current-password' : 'new-password'
-              }
-              placeholder="Mínimo 6 caracteres"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isAnyLoading}
-              minLength={6}
-              required
-            />
+            <div className="relative">
+              <Input
+                id="auth-password"
+                type={
+                  mode === 'signUp' && showPassword ? 'text' : 'password'
+                }
+                autoComplete={
+                  mode === 'signIn' ? 'current-password' : 'new-password'
+                }
+                placeholder={
+                  mode === 'signUp'
+                    ? 'Mínimo 10 caracteres'
+                    : 'Mínimo 6 caracteres'
+                }
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={isAnyLoading}
+                minLength={mode === 'signUp' ? 10 : 6}
+                required
+                className={mode === 'signUp' ? 'pr-10' : undefined}
+              />
+              {mode === 'signUp' && (
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? 'Ocultar contraseña'
+                      : 'Mostrar contraseña'
+                  }
+                  disabled={isAnyLoading}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-r-md cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
+
+          {mode === 'signUp' && (
+            <>
+              <ul
+                data-testid="password-checklist"
+                aria-label="Requisitos de seguridad de la contraseña"
+                className="space-y-1.5 rounded-lg border border-border/70 bg-muted/30 p-3 text-xs"
+              >
+                {passwordValidation.rules.map((rule) => (
+                  <li
+                    key={rule.id}
+                    data-met={rule.met ? 'true' : 'false'}
+                    className={cn(
+                      'flex items-center gap-2 transition-colors',
+                      rule.met
+                        ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                        : 'text-muted-foreground'
+                    )}
+                  >
+                    {rule.met ? (
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Circle
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="space-y-2">
+                <Label htmlFor="auth-confirm-password">
+                  Confirmar contraseña
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="auth-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Repite tu contraseña"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    disabled={isAnyLoading}
+                    aria-invalid={hasPasswordMismatch}
+                    required
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={
+                      showConfirmPassword
+                        ? 'Ocultar confirmación de contraseña'
+                        : 'Mostrar confirmación de contraseña'
+                    }
+                    disabled={isAnyLoading}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-r-md cursor-pointer"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {hasPasswordMismatch && (
+                  <p
+                    role="status"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    Las contraseñas no coinciden.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
 
           <Button
             type="submit"
             className="w-full gap-2 font-medium"
-            disabled={isAnyLoading}
+            disabled={isSubmitDisabled}
           >
             {isLoading ? (
               <>

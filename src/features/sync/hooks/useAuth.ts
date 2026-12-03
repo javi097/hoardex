@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useProfileStore } from '@/features/users/store/profile.store';
+import { validateStrongPassword } from '@/features/sync/core/passwordPolicy';
 
 export interface AuthActionResult {
   success: boolean;
@@ -96,6 +97,16 @@ export function useAuth(): UseAuthReturn {
     async (email: string, password: string): Promise<AuthActionResult> => {
       if (!isSupabaseConfigured || !supabase) {
         return { success: false, error: 'Supabase no está configurado.' };
+      }
+
+      const passwordCheck = validateStrongPassword(password);
+      if (!passwordCheck.isValid) {
+        return {
+          success: false,
+          error:
+            passwordCheck.error ??
+            'La contraseña no cumple los requisitos mínimos de seguridad.',
+        };
       }
 
       try {

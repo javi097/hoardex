@@ -122,6 +122,10 @@ begin
     null
   );
 
+  if avatar is not null and avatar !~* '^https?://' then
+    avatar := null;
+  end if;
+
   -- Sanitizar base para @username: solo minúsculas [a-z0-9_], truncar a 14 chars
   base_username := lower(regexp_replace(split_part(new.email, '@', 1), '[^a-z0-9_]', '_', 'g'));
   if char_length(base_username) < 3 then
@@ -138,7 +142,7 @@ begin
   end loop;
 
   insert into public.profiles (id, username, display_name, avatar_url, is_public, created_at, updated_at)
-  values (new.id, final_username, full_name, avatar, true, now(), now())
+  values (new.id, final_username, left(full_name, 50), avatar, true, now(), now())
   on conflict (id) do nothing;
 
   return new;
@@ -164,30 +168,56 @@ alter table public.gamification_state enable row level security;
 -- Los usuarios autenticados pueden leer perfiles básicos para buscar por @username o ver amigos;
 -- los visitantes anónimos solo leen perfiles públicos (is_public = true).
 drop policy if exists "profiles_select_policy" on public.profiles;
-create policy "profiles_select_policy" on public.profiles
-  for select using (
+drop policy if exists "profiles_select_anon_policy" on public.profiles;
+drop policy if exists "profiles_select_authenticated_policy" on public.profiles;
+
+create policy "profiles_select_anon_policy" on public.profiles
+  for select to anon
+  using (is_public = true);
+
+create policy "profiles_select_authenticated_policy" on public.profiles
+  for select to authenticated
+  using (
     is_public = true
-    or auth.uid() = id
-    or auth.uid() is not null
+    or (select auth.uid()) = id
+    or (select auth.uid()) is not null
   );
 
 drop policy if exists "profiles_insert_policy" on public.profiles;
 create policy "profiles_insert_policy" on public.profiles
-  for insert with check (auth.uid() = id);
+  for insert to authenticated
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_update_policy" on public.profiles;
 create policy "profiles_update_policy" on public.profiles
-  for update using (auth.uid() = id) with check (auth.uid() = id);
+  for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_delete_policy" on public.profiles;
 create policy "profiles_delete_policy" on public.profiles
-  for delete using (auth.uid() = id);
+  for delete to authenticated
+  using ((select auth.uid()) = id);
 
 -- 2. Políticas para collections
 drop policy if exists "collections_select_policy" on public.collections;
-create policy "collections_select_policy" on public.collections
-  for select using (
-    auth.uid() = user_id or (
+drop policy if exists "collections_select_anon_policy" on public.collections;
+drop policy if exists "collections_select_authenticated_policy" on public.collections;
+
+create policy "collections_select_anon_policy" on public.collections
+  for select to anon
+  using (
+    is_public = true
+    and exists (
+      select 1 from public.profiles
+      where profiles.id = collections.user_id and profiles.is_public = true
+    )
+  );
+
+create policy "collections_select_authenticated_policy" on public.collections
+  for select to authenticated
+  using (
+    (select auth.uid()) = user_id or (
       is_public = true and (
         exists (
           select 1 from public.profiles
@@ -197,8 +227,8 @@ create policy "collections_select_policy" on public.collections
           select 1 from public.friendships
           where status = 'accepted'
             and (
-              (requester_id = auth.uid() and addressee_id = collections.user_id)
-              or (addressee_id = auth.uid() and requester_id = collections.user_id)
+              (requester_id = (select auth.uid()) and addressee_id = collections.user_id)
+              or (addressee_id = (select auth.uid()) and requester_id = collections.user_id)
             )
         )
       )
@@ -207,21 +237,41 @@ create policy "collections_select_policy" on public.collections
 
 drop policy if exists "collections_insert_policy" on public.collections;
 create policy "collections_insert_policy" on public.collections
-  for insert with check (auth.uid() = user_id);
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "collections_update_policy" on public.collections;
 create policy "collections_update_policy" on public.collections
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "collections_delete_policy" on public.collections;
 create policy "collections_delete_policy" on public.collections
-  for delete using (auth.uid() = user_id);
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- 3. Políticas para items
 drop policy if exists "items_select_policy" on public.items;
-create policy "items_select_policy" on public.items
-  for select using (
-    auth.uid() = user_id or exists (
+drop policy if exists "items_select_anon_policy" on public.items;
+drop policy if exists "items_select_authenticated_policy" on public.items;
+
+create policy "items_select_anon_policy" on public.items
+  for select to anon
+  using (
+    exists (
+      select 1 from public.collections
+      join public.profiles on profiles.id = collections.user_id
+      where collections.id = items.collection_id
+        and collections.is_public = true
+        and profiles.is_public = true
+    )
+  );
+
+create policy "items_select_authenticated_policy" on public.items
+  for select to authenticated
+  using (
+    (select auth.uid()) = user_id or exists (
       select 1 from public.collections
       where collections.id = items.collection_id
         and collections.is_public = true
@@ -234,8 +284,8 @@ create policy "items_select_policy" on public.items
             select 1 from public.friendships
             where status = 'accepted'
               and (
-                (requester_id = auth.uid() and addressee_id = collections.user_id)
-                or (addressee_id = auth.uid() and requester_id = collections.user_id)
+                (requester_id = (select auth.uid()) and addressee_id = collections.user_id)
+                or (addressee_id = (select auth.uid()) and requester_id = collections.user_id)
               )
           )
         )
@@ -244,21 +294,52 @@ create policy "items_select_policy" on public.items
 
 drop policy if exists "items_insert_policy" on public.items;
 create policy "items_insert_policy" on public.items
-  for insert with check (auth.uid() = user_id);
+  for insert to authenticated
+  with check (
+    (select auth.uid()) = user_id
+    and exists (
+      select 1 from public.collections
+      where collections.id = items.collection_id
+        and collections.user_id = (select auth.uid())
+    )
+  );
 
 drop policy if exists "items_update_policy" on public.items;
 create policy "items_update_policy" on public.items
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (
+      select 1 from public.collections
+      where collections.id = items.collection_id
+        and collections.user_id = (select auth.uid())
+    )
+  );
 
 drop policy if exists "items_delete_policy" on public.items;
 create policy "items_delete_policy" on public.items
-  for delete using (auth.uid() = user_id);
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- 4. Políticas para gamification_state
 drop policy if exists "gamification_state_select_policy" on public.gamification_state;
-create policy "gamification_state_select_policy" on public.gamification_state
-  for select using (
-    auth.uid() = user_id or exists (
+drop policy if exists "gamification_state_select_anon_policy" on public.gamification_state;
+drop policy if exists "gamification_state_select_authenticated_policy" on public.gamification_state;
+
+create policy "gamification_state_select_anon_policy" on public.gamification_state
+  for select to anon
+  using (
+    exists (
+      select 1 from public.profiles
+      where profiles.id = gamification_state.user_id and profiles.is_public = true
+    )
+  );
+
+create policy "gamification_state_select_authenticated_policy" on public.gamification_state
+  for select to authenticated
+  using (
+    (select auth.uid()) = user_id or exists (
       select 1 from public.profiles
       where profiles.id = gamification_state.user_id and profiles.is_public = true
     )
@@ -266,23 +347,27 @@ create policy "gamification_state_select_policy" on public.gamification_state
       select 1 from public.friendships
       where status = 'accepted'
         and (
-          (requester_id = auth.uid() and addressee_id = gamification_state.user_id)
-          or (addressee_id = auth.uid() and requester_id = gamification_state.user_id)
+          (requester_id = (select auth.uid()) and addressee_id = gamification_state.user_id)
+          or (addressee_id = (select auth.uid()) and requester_id = gamification_state.user_id)
         )
     )
   );
 
 drop policy if exists "gamification_state_insert_policy" on public.gamification_state;
 create policy "gamification_state_insert_policy" on public.gamification_state
-  for insert with check (auth.uid() = user_id);
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "gamification_state_update_policy" on public.gamification_state;
 create policy "gamification_state_update_policy" on public.gamification_state
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "gamification_state_delete_policy" on public.gamification_state;
 create policy "gamification_state_delete_policy" on public.gamification_state
-  for delete using (auth.uid() = user_id);
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- ==============================================================================
 -- ÍNDICES DE RENDIMIENTO
@@ -291,9 +376,15 @@ create policy "gamification_state_delete_policy" on public.gamification_state
 create index if not exists idx_profiles_username on public.profiles(username);
 create index if not exists idx_collections_user_id on public.collections(user_id);
 create index if not exists idx_collections_is_public on public.collections(is_public);
+create index if not exists idx_collections_user_updated_at on public.collections(user_id, updated_at desc);
+create index if not exists idx_collections_user_public on public.collections(user_id, is_public);
 create index if not exists idx_items_user_id on public.items(user_id);
 create index if not exists idx_items_collection_id on public.items(collection_id);
 create index if not exists idx_items_updated_at on public.items(updated_at desc);
+create index if not exists idx_items_user_updated_at on public.items(user_id, updated_at desc);
+create index if not exists idx_items_collection_updated_at on public.items(collection_id, updated_at desc);
+create index if not exists idx_items_collection_user on public.items(collection_id, user_id);
+create index if not exists idx_gamification_state_updated_at on public.gamification_state(updated_at desc);
 
 -- ==============================================================================
 -- PERMISOS EXPLÍCITOS DE ESQUEMA Y TABLAS (GRANTS)
@@ -331,7 +422,12 @@ create policy "avatars_authenticated_insert_policy" on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'avatars'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp')
+    and (
+      metadata->>'mimetype' is null
+      or lower(metadata->>'mimetype') in ('image/jpeg', 'image/png', 'image/webp')
+    )
   );
 
 drop policy if exists "avatars_authenticated_update_policy" on storage.objects;
@@ -339,11 +435,16 @@ create policy "avatars_authenticated_update_policy" on storage.objects
   for update to authenticated
   using (
     bucket_id = 'avatars'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   )
   with check (
     bucket_id = 'avatars'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp')
+    and (
+      metadata->>'mimetype' is null
+      or lower(metadata->>'mimetype') in ('image/jpeg', 'image/png', 'image/webp')
+    )
   );
 
 drop policy if exists "avatars_authenticated_delete_policy" on storage.objects;
@@ -351,7 +452,7 @@ create policy "avatars_authenticated_delete_policy" on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'avatars'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- ==============================================================================
@@ -366,6 +467,8 @@ create unique index if not exists idx_friendships_unique_pair
 create index if not exists idx_friendships_requester_id on public.friendships(requester_id);
 create index if not exists idx_friendships_addressee_id on public.friendships(addressee_id);
 create index if not exists idx_friendships_status on public.friendships(status);
+create index if not exists idx_friendships_requester_status on public.friendships(requester_id, status);
+create index if not exists idx_friendships_addressee_status on public.friendships(addressee_id, status);
 
 -- Permisos explícitos y RLS
 grant select, insert, update, delete on public.friendships to authenticated;
@@ -375,23 +478,23 @@ alter table public.friendships enable row level security;
 drop policy if exists "friendships_select_policy" on public.friendships;
 create policy "friendships_select_policy" on public.friendships
   for select to authenticated
-  using (auth.uid() = requester_id or auth.uid() = addressee_id);
+  using ((select auth.uid()) = requester_id or (select auth.uid()) = addressee_id);
 
 drop policy if exists "friendships_insert_policy" on public.friendships;
 create policy "friendships_insert_policy" on public.friendships
   for insert to authenticated
-  with check (auth.uid() = requester_id and status = 'pending');
+  with check ((select auth.uid()) = requester_id and status = 'pending');
 
 drop policy if exists "friendships_update_policy" on public.friendships;
 create policy "friendships_update_policy" on public.friendships
   for update to authenticated
-  using (auth.uid() = addressee_id)
-  with check (auth.uid() = addressee_id and status = 'accepted');
+  using ((select auth.uid()) = addressee_id)
+  with check ((select auth.uid()) = addressee_id and status = 'accepted');
 
 drop policy if exists "friendships_delete_policy" on public.friendships;
 create policy "friendships_delete_policy" on public.friendships
   for delete to authenticated
-  using (auth.uid() = requester_id or auth.uid() = addressee_id);
+  using ((select auth.uid()) = requester_id or (select auth.uid()) = addressee_id);
 
 -- ==============================================================================
 -- SPEC 010: INTERACCIONES EN EL FEED SOCIAL (public.feed_likes y public.feed_comments)
@@ -418,8 +521,11 @@ create table if not exists public.feed_comments (
 -- Índices auxiliares de consulta
 create index if not exists idx_feed_likes_target_event_id on public.feed_likes(target_event_id);
 create index if not exists idx_feed_likes_target_owner_id on public.feed_likes(target_owner_id);
+create index if not exists idx_feed_likes_owner_created on public.feed_likes(target_owner_id, created_at desc);
 create index if not exists idx_feed_comments_target_event_id on public.feed_comments(target_event_id);
 create index if not exists idx_feed_comments_target_owner_id on public.feed_comments(target_owner_id);
+create index if not exists idx_feed_comments_owner_created on public.feed_comments(target_owner_id, created_at desc);
+create index if not exists idx_feed_comments_event_created on public.feed_comments(target_event_id, created_at asc);
 
 -- Permisos explícitos
 grant select, insert, delete on public.feed_likes, public.feed_comments to authenticated;
@@ -431,13 +537,13 @@ drop policy if exists "feed_likes_select_policy" on public.feed_likes;
 create policy "feed_likes_select_policy" on public.feed_likes
   for select to authenticated
   using (
-    auth.uid() = target_owner_id
+    (select auth.uid()) = target_owner_id
     or exists (
       select 1 from public.friendships
       where status = 'accepted'
         and (
-          (requester_id = auth.uid() and addressee_id = feed_likes.target_owner_id)
-          or (addressee_id = auth.uid() and requester_id = feed_likes.target_owner_id)
+          (requester_id = (select auth.uid()) and addressee_id = feed_likes.target_owner_id)
+          or (addressee_id = (select auth.uid()) and requester_id = feed_likes.target_owner_id)
         )
     )
   );
@@ -446,15 +552,15 @@ drop policy if exists "feed_likes_insert_policy" on public.feed_likes;
 create policy "feed_likes_insert_policy" on public.feed_likes
   for insert to authenticated
   with check (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     and (
-      auth.uid() = target_owner_id
+      (select auth.uid()) = target_owner_id
       or exists (
         select 1 from public.friendships
         where status = 'accepted'
           and (
-            (requester_id = auth.uid() and addressee_id = feed_likes.target_owner_id)
-            or (addressee_id = auth.uid() and requester_id = feed_likes.target_owner_id)
+            (requester_id = (select auth.uid()) and addressee_id = feed_likes.target_owner_id)
+            or (addressee_id = (select auth.uid()) and requester_id = feed_likes.target_owner_id)
           )
       )
     )
@@ -463,7 +569,7 @@ create policy "feed_likes_insert_policy" on public.feed_likes
 drop policy if exists "feed_likes_delete_policy" on public.feed_likes;
 create policy "feed_likes_delete_policy" on public.feed_likes
   for delete to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- Políticas RLS estrictas para public.feed_comments
 alter table public.feed_comments enable row level security;
@@ -472,13 +578,13 @@ drop policy if exists "feed_comments_select_policy" on public.feed_comments;
 create policy "feed_comments_select_policy" on public.feed_comments
   for select to authenticated
   using (
-    auth.uid() = target_owner_id
+    (select auth.uid()) = target_owner_id
     or exists (
       select 1 from public.friendships
       where status = 'accepted'
         and (
-          (requester_id = auth.uid() and addressee_id = feed_comments.target_owner_id)
-          or (addressee_id = auth.uid() and requester_id = feed_comments.target_owner_id)
+          (requester_id = (select auth.uid()) and addressee_id = feed_comments.target_owner_id)
+          or (addressee_id = (select auth.uid()) and requester_id = feed_comments.target_owner_id)
         )
     )
   );
@@ -487,15 +593,15 @@ drop policy if exists "feed_comments_insert_policy" on public.feed_comments;
 create policy "feed_comments_insert_policy" on public.feed_comments
   for insert to authenticated
   with check (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     and (
-      auth.uid() = target_owner_id
+      (select auth.uid()) = target_owner_id
       or exists (
         select 1 from public.friendships
         where status = 'accepted'
           and (
-            (requester_id = auth.uid() and addressee_id = feed_comments.target_owner_id)
-            or (addressee_id = auth.uid() and requester_id = feed_comments.target_owner_id)
+            (requester_id = (select auth.uid()) and addressee_id = feed_comments.target_owner_id)
+            or (addressee_id = (select auth.uid()) and requester_id = feed_comments.target_owner_id)
           )
       )
     )
@@ -504,7 +610,7 @@ create policy "feed_comments_insert_policy" on public.feed_comments
 drop policy if exists "feed_comments_delete_policy" on public.feed_comments;
 create policy "feed_comments_delete_policy" on public.feed_comments
   for delete to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- ==============================================================================
 -- 8. TABLA: saved_items
@@ -533,10 +639,33 @@ create table if not exists public.saved_items (
 create index if not exists idx_saved_items_user_subcollection
   on public.saved_items (user_id, subcollection);
 
+create index if not exists idx_saved_items_user_saved_at
+  on public.saved_items (user_id, saved_at desc);
+
+revoke all on public.saved_items from anon;
+grant select, insert, update, delete on public.saved_items to authenticated;
+
 alter table public.saved_items enable row level security;
 
 drop policy if exists "saved_items_owner_policy" on public.saved_items;
-create policy "saved_items_owner_policy" on public.saved_items
-  for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+drop policy if exists "saved_items_select_policy" on public.saved_items;
+drop policy if exists "saved_items_insert_policy" on public.saved_items;
+drop policy if exists "saved_items_update_policy" on public.saved_items;
+drop policy if exists "saved_items_delete_policy" on public.saved_items;
+
+create policy "saved_items_select_policy" on public.saved_items
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "saved_items_insert_policy" on public.saved_items
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "saved_items_update_policy" on public.saved_items
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create policy "saved_items_delete_policy" on public.saved_items
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);

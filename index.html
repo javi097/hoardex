@@ -33,14 +33,7 @@
     <meta name="twitter:image" content="/favicon.svg" />
 
     <!-- Anti-FOUC: aplica .dark antes de que React hidrate -->
-    <script>
-      (function () {
-        var theme = localStorage.getItem('hoardex-theme');
-        if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
 
   <body>

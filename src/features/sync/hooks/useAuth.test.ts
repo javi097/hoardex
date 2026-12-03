@@ -165,11 +165,24 @@ describe('useAuth', () => {
 
     let res: { success: boolean; error?: string } | undefined;
     await act(async () => {
-      res = await result.current.signUp('new@hoardex.app', 'securepass123');
+      res = await result.current.signUp('new@hoardex.app', 'SecurePass123!');
     });
 
     expect(res).toEqual({ success: true });
     expect(useSyncStore.getState().user).toEqual(sampleUser);
+  });
+
+  it('rejects weak passwords in signUp before calling Supabase', async () => {
+    const { result } = renderHook(() => useAuth());
+
+    let res: { success: boolean; error?: string } | undefined;
+    await act(async () => {
+      res = await result.current.signUp('new@hoardex.app', 'weakpass');
+    });
+
+    expect(res?.success).toBe(false);
+    expect(res?.error).toContain('requisitos');
+    expect(mockSignUp).not.toHaveBeenCalled();
   });
 
   it('handles signUp failure gracefully', async () => {
@@ -182,7 +195,7 @@ describe('useAuth', () => {
 
     let res: { success: boolean; error?: string } | undefined;
     await act(async () => {
-      res = await result.current.signUp('existing@hoardex.app', 'securepass123');
+      res = await result.current.signUp('existing@hoardex.app', 'SecurePass123!');
     });
 
     expect(res).toEqual({

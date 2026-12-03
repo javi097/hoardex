@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sanitizeSafeUrl } from '@/utils/securitySanitizer';
 
 export type CoverAspectRatio = 'portrait' | 'square' | 'video' | 'four-three';
 export type CoverFitMode = 'cover' | 'contain-blur' | 'auto';
@@ -36,26 +37,36 @@ export function CoverImage({
   decoding = 'async',
   onAspectDetected,
 }: Props) {
-  const [prevSrc, setPrevSrc] = useState(src);
-  const [prevFallback, setPrevFallback] = useState(fallbackSrc);
-  const [activeSrc, setActiveSrc] = useState<string | undefined>(src || fallbackSrc);
+  const safeSrc = sanitizeSafeUrl(src, {
+    allowDataImage: true,
+    allowBlobImage: true,
+  });
+  const safeFallbackSrc = sanitizeSafeUrl(fallbackSrc, {
+    allowDataImage: true,
+    allowBlobImage: true,
+  });
+  const [prevSrc, setPrevSrc] = useState(safeSrc);
+  const [prevFallback, setPrevFallback] = useState(safeFallbackSrc);
+  const [activeSrc, setActiveSrc] = useState<string | undefined>(
+    safeSrc || safeFallbackSrc
+  );
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(() =>
-    src || fallbackSrc ? 'loading' : 'error'
+    safeSrc || safeFallbackSrc ? 'loading' : 'error'
   );
   const [detectedRatioMismatch, setDetectedRatioMismatch] = useState(false);
 
-  if (src !== prevSrc || fallbackSrc !== prevFallback) {
-    setPrevSrc(src);
-    setPrevFallback(fallbackSrc);
-    const nextSrc = src || fallbackSrc;
+  if (safeSrc !== prevSrc || safeFallbackSrc !== prevFallback) {
+    setPrevSrc(safeSrc);
+    setPrevFallback(safeFallbackSrc);
+    const nextSrc = safeSrc || safeFallbackSrc;
     setActiveSrc(nextSrc);
     setStatus(nextSrc ? 'loading' : 'error');
     setDetectedRatioMismatch(false);
   }
 
   const handleImageError = () => {
-    if (fallbackSrc && activeSrc !== fallbackSrc) {
-      setActiveSrc(fallbackSrc);
+    if (safeFallbackSrc && activeSrc !== safeFallbackSrc) {
+      setActiveSrc(safeFallbackSrc);
       setStatus('loading');
       setDetectedRatioMismatch(false);
       return;

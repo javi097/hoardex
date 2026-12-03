@@ -9,6 +9,49 @@ export interface BoardgameApiItem {
 }
 
 const BGG_USER_AGENT = 'Hoardex/1.0 (https://hoardex.app)';
+const BGG_ORIGIN = 'https://boardgamegeek.com';
+const MAX_QUERY_LENGTH = 120;
+const UPSTREAM_TIMEOUT_MS = 8000;
+
+function stripControlChars(raw: string): string {
+  let result = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code >= 32 && code !== 127) {
+      result += raw[i];
+    }
+  }
+  return result.trim();
+}
+
+function sendJson(
+  res: ServerResponse,
+  statusCode: number,
+  body: unknown,
+  cacheControl = 'no-store'
+): void {
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', cacheControl);
+  res.end(JSON.stringify(body));
+}
+
+function sanitizeSafeHttpsUrl(rawUrl: string | undefined): string | undefined {
+  if (!rawUrl) return undefined;
+  const cleaned = stripControlChars(rawUrl);
+  if (!cleaned) return undefined;
+  const upgraded = cleaned.replace(/^http:\/\//i, 'https://');
+  try {
+    const parsed = new URL(upgraded);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
 
 function decodeXmlEntities(text: string): string {
   return text
@@ -34,7 +77,7 @@ function parseSearchItemsFromXml(xml: string): BoardgameApiItem[] {
     const attrs = match[1];
     const body = match[2];
     const id = extractAttr(attrs, 'id');
-    if (!id) continue;
+    if (!id || !/^\d+$/.test(id)) continue;
 
     const primaryNameMatch =
       /<name\b[^>]*type=["']primary["'][^>]*>/i.exec(body) ??
@@ -69,15 +112,13 @@ function parseThingDetailsFromXml(
 
   while ((match = itemRegex.exec(xml)) !== null) {
     const id = extractAttr(match[1], 'id');
-    if (!id) continue;
+    if (!id || !/^\d+$/.test(id)) continue;
 
     const body = match[2];
     const thumbMatch = /<thumbnail>([\s\S]*?)<\/thumbnail>/i.exec(body);
     const imageMatch = /<image>([\s\S]*?)<\/image>/i.exec(body);
     const rawCover = (thumbMatch?.[1] ?? imageMatch?.[1])?.trim();
-    const coverUrl = rawCover
-      ? rawCover.replace(/^http:\/\//i, 'https://')
-      : undefined;
+    const coverUrl = sanitizeSafeHttpsUrl(rawCover);
 
     const minPlayersMatch = /<minplayers\b[^>]*>/i.exec(body);
     const maxPlayersMatch = /<maxplayers\b[^>]*>/i.exec(body);
@@ -108,17 +149,21 @@ export async function fetchBoardgamesFromBgg(
   query: string,
   authHeader?: string
 ): Promise<BoardgameApiItem[]> {
-  const cleanQuery = query.trim();
+  const cleanQuery = stripControlChars(query);
   if (!cleanQuery) {
     return [];
   }
 
-  const searchUrl = `https://boardgamegeek.com/xmlapi2/search?query=${encodeURIComponent(
-    cleanQuery
-  )}&type=boardgame`;
+  const searchUrl = new URL('/xmlapi2/search', BGG_ORIGIN);
+  searchUrl.searchParams.set('query', cleanQuery);
+  searchUrl.searchParams.set('type', 'boardgame');
 
+  const safeClientAuth =
+    authHeader && /^Bearer\s+[\w\-._~+/]+=*$/i.test(authHeader.trim())
+      ? authHeader.trim()
+      : '';
   const token =
-    authHeader?.trim() ||
+    safeClientAuth ||
     (process.env.VITE_BGG_API_TOKEN
       ? `Bearer ${process.env.VITE_BGG_API_TOKEN.trim()}`
       : '');
@@ -131,7 +176,10 @@ export async function fetchBoardgamesFromBgg(
     headers.Authorization = token;
   }
 
-  const searchRes = await fetch(searchUrl, { headers });
+  const searchRes = await fetch(searchUrl.toString(), {
+    headers,
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  });
 
   if (!searchRes.ok) {
     throw new Error(`BGG search HTTP ${searchRes.status}`);
@@ -145,10 +193,12 @@ export async function fetchBoardgamesFromBgg(
 
   try {
     const ids = baseItems.map((item) => item.id).join(',');
-    const thingUrl = `https://boardgamegeek.com/xmlapi2/thing?id=${encodeURIComponent(
-      ids
-    )}`;
-    const thingRes = await fetch(thingUrl, { headers });
+    const thingUrl = new URL('/xmlapi2/thing', BGG_ORIGIN);
+    thingUrl.searchParams.set('id', ids);
+    const thingRes = await fetch(thingUrl.toString(), {
+      headers,
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
 
     if (thingRes.ok) {
       const thingXml = await thingRes.text();
@@ -174,15 +224,26 @@ export default async function handler(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const host = req.headers.host ?? 'localhost';
-  const url = new URL(req.url ?? '/', `http://${host}`);
-  const q = url.searchParams.get('q')?.trim() ?? '';
+  const method = req.method?.toUpperCase() ?? 'GET';
+  if (method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    sendJson(res, 405, { error: 'Método no permitido', items: [] });
+    return;
+  }
 
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const reqUrl = new URL(req.url ?? '/', 'http://localhost');
+  const q = stripControlChars(reqUrl.searchParams.get('q') ?? '');
 
   if (!q) {
-    res.statusCode = 200;
-    res.end(JSON.stringify({ items: [] }));
+    sendJson(res, 200, { items: [] });
+    return;
+  }
+
+  if (q.length > MAX_QUERY_LENGTH) {
+    sendJson(res, 400, {
+      error: `La búsqueda supera el límite máximo permitido (${MAX_QUERY_LENGTH} caracteres).`,
+      items: [],
+    });
     return;
   }
 
@@ -192,12 +253,15 @@ export default async function handler(
         ? req.headers.authorization
         : undefined;
     const items = await fetchBoardgamesFromBgg(q, authHeader);
-    res.statusCode = 200;
-    res.end(JSON.stringify({ items }));
+    sendJson(
+      res,
+      200,
+      { items },
+      'public, s-maxage=3600, stale-while-revalidate=86400'
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Error al consultar BoardGameGeek';
-    res.statusCode = 502;
-    res.end(JSON.stringify({ error: message, items: [] }));
+    sendJson(res, 502, { error: message, items: [] });
   }
 }

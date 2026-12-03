@@ -7,12 +7,33 @@ interface TranslateRequestBody {
 
 const MAX_CACHE_ENTRIES = 500;
 const MAX_CHUNK_LENGTH = 1400;
+const MAX_TEXT_LENGTH = 5000;
+const UPSTREAM_TIMEOUT_MS = 8000;
+const TRANSLATE_ORIGIN = 'https://translate.googleapis.com';
 const translationCache = new Map<string, string>();
 
-function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
+function sendJson(
+  res: ServerResponse,
+  statusCode: number,
+  body: unknown,
+  cacheControl = 'no-store'
+): void {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', cacheControl);
   res.end(JSON.stringify(body));
+}
+
+function sanitizeInputText(raw: string): string {
+  let result = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code === 127) continue;
+    if (code < 32 && code !== 9 && code !== 10 && code !== 13) continue;
+    result += raw[i];
+  }
+  return result.trim();
 }
 
 function setCachedTranslation(key: string, value: string): void {
@@ -101,7 +122,7 @@ export async function translateTextToSpanish(
   text: string,
   targetLang = 'es'
 ): Promise<string> {
-  const cleanText = text.trim();
+  const cleanText = sanitizeInputText(text).slice(0, MAX_TEXT_LENGTH);
   if (!cleanText) {
     return '';
   }
@@ -119,15 +140,19 @@ export async function translateTextToSpanish(
   const translatedChunks: string[] = [];
 
   for (const chunk of chunks) {
-    const endpoint = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
-      safeTargetLang
-    )}&dt=t&q=${encodeURIComponent(chunk)}`;
+    const endpointUrl = new URL('/translate_a/single', TRANSLATE_ORIGIN);
+    endpointUrl.searchParams.set('client', 'gtx');
+    endpointUrl.searchParams.set('sl', 'auto');
+    endpointUrl.searchParams.set('tl', safeTargetLang);
+    endpointUrl.searchParams.set('dt', 't');
+    endpointUrl.searchParams.set('q', chunk);
 
-    const response = await fetch(endpoint, {
+    const response = await fetch(endpointUrl.toString(), {
       headers: {
         Accept: 'application/json',
         'User-Agent': 'Hoardex/1.0 (https://hoardex.app)',
       },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -150,6 +175,7 @@ export default async function handler(
 ): Promise<void> {
   const method = req.method?.toUpperCase() ?? 'GET';
   if (method !== 'GET' && method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST');
     sendJson(res, 405, { error: 'Método no permitido' });
     return;
   }
@@ -160,16 +186,18 @@ export default async function handler(
 
     if (method === 'GET') {
       const reqUrl = new URL(req.url ?? '/', 'http://localhost');
-      text = reqUrl.searchParams.get('text')?.trim() ?? '';
-      targetLang = reqUrl.searchParams.get('tl')?.trim() || 'es';
+      text = sanitizeInputText(reqUrl.searchParams.get('text') ?? '');
+      targetLang =
+        sanitizeInputText(reqUrl.searchParams.get('tl') ?? '') || 'es';
     } else {
       const rawBody = await readRequestBody(req);
       if (rawBody.trim()) {
         const parsed = JSON.parse(rawBody) as TranslateRequestBody;
-        text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
+        text =
+          typeof parsed.text === 'string' ? sanitizeInputText(parsed.text) : '';
         targetLang =
           typeof parsed.tl === 'string' && parsed.tl.trim()
-            ? parsed.tl.trim()
+            ? sanitizeInputText(parsed.tl)
             : 'es';
       }
     }
@@ -179,8 +207,20 @@ export default async function handler(
       return;
     }
 
+    if (text.length > MAX_TEXT_LENGTH) {
+      sendJson(res, 400, {
+        error: `El texto supera el límite máximo permitido (${MAX_TEXT_LENGTH} caracteres).`,
+        translatedText: '',
+      });
+      return;
+    }
+
     const translatedText = await translateTextToSpanish(text, targetLang);
-    sendJson(res, 200, { translatedText });
+    const cacheHeader =
+      method === 'GET'
+        ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+        : 'no-store';
+    sendJson(res, 200, { translatedText }, cacheHeader);
   } catch {
     sendJson(res, 200, { translatedText: '' });
   }

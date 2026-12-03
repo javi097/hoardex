@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { compressImageToDataUrl } from '@/utils/imageCompressor';
+import {
+  sanitizeExternalLinkUrl,
+  sanitizeSafeUrl,
+} from '@/utils/securitySanitizer';
 import type { Item } from '@/interfaces/item.interface';
 import type {
   Collection,
@@ -743,15 +747,19 @@ function ItemDetailContent({
                       lowerKey === 'letterboxdurl') &&
                     isSafeExternalUrl(val);
 
+                  const safeExternalLink = isLink
+                    ? sanitizeExternalLinkUrl(val)
+                    : undefined;
+
                   return (
                     <div key={key} className="flex flex-col">
                       <dt className="text-muted-foreground font-medium">
                         {formatMetaLabelEs(key)}
                       </dt>
                       <dd className="font-medium text-foreground break-words">
-                        {isLink ? (
+                        {safeExternalLink ? (
                           <a
-                            href={val}
+                            href={safeExternalLink}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-primary hover:underline"
@@ -777,21 +785,26 @@ function ItemDetailContent({
                     Dónde ver
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {details.watchProviders.map((wp) => (
-                      <span
-                        key={wp.providerId}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium text-foreground"
-                      >
-                        {wp.logoUrl && (
-                          <img
-                            src={wp.logoUrl}
-                            alt={wp.providerName}
-                            className="h-4 w-4 rounded-sm object-cover"
-                          />
-                        )}
-                        <span>{wp.providerName}</span>
-                      </span>
-                    ))}
+                    {details.watchProviders.map((wp) => {
+                      const safeLogo = sanitizeSafeUrl(wp.logoUrl, {
+                        allowDataImage: true,
+                      });
+                      return (
+                        <span
+                          key={wp.providerId}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium text-foreground"
+                        >
+                          {safeLogo && (
+                            <img
+                              src={safeLogo}
+                              alt={wp.providerName}
+                              className="h-4 w-4 rounded-sm object-cover"
+                            />
+                          )}
+                          <span>{wp.providerName}</span>
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               )}

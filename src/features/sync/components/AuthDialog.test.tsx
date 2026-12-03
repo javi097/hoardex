@@ -124,14 +124,72 @@ describe('AuthDialog', () => {
     );
 
     await user.type(screen.getByLabelText(/Correo electrónico/i), 'new@hoardex.app');
-    await user.type(screen.getByLabelText(/Contraseña/i), 'secret123');
-    await user.click(screen.getByRole('button', { name: /Registrarme/i }));
+    await user.type(screen.getByLabelText(/^Contraseña$/i), 'StrongPass123!');
+    await user.type(
+      screen.getByLabelText(/^Confirmar contraseña$/i),
+      'StrongPass123!'
+    );
 
-    expect(mockSignUp).toHaveBeenCalledWith('new@hoardex.app', 'secret123');
+    const submitBtn = screen.getByRole('button', { name: /Registrarme/i });
+    expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
+    await user.click(submitBtn);
+
+    expect(mockSignUp).toHaveBeenCalledWith('new@hoardex.app', 'StrongPass123!');
     expect(toast.success).toHaveBeenCalledWith(
       'Cuenta creada con éxito. ¡Sesión iniciada!'
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('enforces strong password checklist, password confirmation and visibility toggles in signUp mode only', async () => {
+    const user = userEvent.setup();
+    render(
+      <AuthDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        initialMode="signUp"
+      />
+    );
+
+    const checklist = screen.getByTestId('password-checklist');
+    expect(checklist).toBeDefined();
+
+    const passwordInput = screen.getByLabelText(/^Contraseña$/i) as HTMLInputElement;
+    const confirmInput = screen.getByLabelText(
+      /^Confirmar contraseña$/i
+    ) as HTMLInputElement;
+    const submitBtn = screen.getByRole('button', {
+      name: /Registrarme/i,
+    }) as HTMLButtonElement;
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(passwordInput.type).toBe('password');
+    expect(confirmInput.type).toBe('password');
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(passwordInput.type).toBe('text');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Mostrar confirmación de contraseña' })
+    );
+    expect(confirmInput.type).toBe('text');
+
+    await user.type(screen.getByLabelText(/Correo electrónico/i), 'new@hoardex.app');
+    await user.type(passwordInput, 'weakpass');
+    expect(submitBtn.disabled).toBe(true);
+
+    await user.clear(passwordInput);
+    await user.type(passwordInput, 'StrongPass123!');
+    await user.type(confirmInput, 'DifferentPass123!');
+
+    expect(screen.getByText('Las contraseñas no coinciden.')).toBeDefined();
+    expect(submitBtn.disabled).toBe(true);
+    expect(mockSignUp).not.toHaveBeenCalled();
+
+    // Cambiar a Iniciar sesión oculta checklist y confirmación y mantiene login intacto
+    await user.click(screen.getByRole('tab', { name: /Iniciar sesión/i }));
+    expect(screen.queryByTestId('password-checklist')).toBeNull();
+    expect(screen.queryByLabelText(/^Confirmar contraseña$/i)).toBeNull();
   });
 
   it('renders OAuth buttons for Google and GitHub when isSupabaseConfigured is true', () => {

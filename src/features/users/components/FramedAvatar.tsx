@@ -3,6 +3,7 @@ import { generateInitials } from '../core/profiles';
 import { isPresetAvatarId } from '@/features/gamification/core/rewards';
 import { PresetAvatarIcon } from '@/features/gamification/components/PresetAvatarIcon';
 import { cn } from '@/lib/utils';
+import { sanitizeSafeUrl } from '@/utils/securitySanitizer';
 
 export type FramedAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -65,7 +66,10 @@ export function FramedAvatar({
 }: Props) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  const cleanUrl = avatarUrl?.trim();
+  const cleanUrl = sanitizeSafeUrl(avatarUrl, {
+    allowDataImage: true,
+    allowBlobImage: true,
+  });
   const hasPresetAvatar = isPresetAvatarId(presetAvatarId);
   const showImage = Boolean(!hasPresetAvatar && cleanUrl && failedUrl !== cleanUrl);
   const initials = generateInitials(displayName, username);

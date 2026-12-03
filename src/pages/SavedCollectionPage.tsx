@@ -28,6 +28,7 @@ import { BackToCollectionsLink } from '@/components/custom/BackToCollectionsLink
 import { EmptyState } from '@/components/custom/EmptyState';
 import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
+import { sanitizeSafeUrl } from '@/utils/securitySanitizer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -415,9 +416,9 @@ function SavedItemPromoteModal({
           <div className="relative flex-1 overflow-y-auto overscroll-contain">
             {/* Cabecera visual */}
             <div className="relative overflow-hidden border-b border-border/60 px-5 pt-4 pb-5 sm:px-6 sm:pt-6">
-              {displayPoster && (
+              {sanitizeSafeUrl(displayPoster, { allowDataImage: true }) && (
                 <img
-                  src={displayPoster}
+                  src={sanitizeSafeUrl(displayPoster, { allowDataImage: true })}
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-15 dark:opacity-20"
@@ -580,21 +581,26 @@ function SavedItemPromoteModal({
                       <span>Dónde ver en España</span>
                     </h3>
                     <div className="flex flex-wrap gap-2">
-                      {displayDetails.watchProviders.map((wp) => (
-                        <span
-                          key={wp.providerId}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium"
-                        >
-                          {wp.logoUrl && (
-                            <img
-                              src={wp.logoUrl}
-                              alt={wp.providerName}
-                              className="h-5 w-5 rounded object-cover"
-                            />
-                          )}
-                          <span>{wp.providerName}</span>
-                        </span>
-                      ))}
+                      {displayDetails.watchProviders.map((wp) => {
+                        const safeLogo = sanitizeSafeUrl(wp.logoUrl, {
+                          allowDataImage: true,
+                        });
+                        return (
+                          <span
+                            key={wp.providerId}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium"
+                          >
+                            {safeLogo && (
+                              <img
+                                src={safeLogo}
+                                alt={wp.providerName}
+                                className="h-5 w-5 rounded object-cover"
+                              />
+                            )}
+                            <span>{wp.providerName}</span>
+                          </span>
+                        );
+                      })}
                     </div>
                   </section>
                 )}
