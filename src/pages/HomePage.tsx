@@ -9,6 +9,12 @@ import { useCollectionsStore } from '@/features/collections/store/collections.st
 import { useItemsStore } from '@/features/items/store/items.store';
 import { CollectionCard } from '@/features/collections/components/CollectionCard';
 import { NewCollectionSheet } from '@/features/collections/components/NewCollectionSheet';
+import {
+  FIXED_SAVED_COLLECTION_NAME,
+  useSavedItemsStore,
+} from '@/stores/savedItems.store';
+import type { Collection } from '@/interfaces/collection.interface';
+import type { Item } from '@/interfaces/item.interface';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -17,6 +23,42 @@ export function HomePage() {
 
   const collections = useCollectionsStore((state) => state.collections);
   const items = useItemsStore((state) => state.items);
+  const savedItems = useSavedItemsStore((state) => state.savedItems);
+  const savedVisualConfig = useSavedItemsStore((state) => state.visualConfig);
+
+  const hasSavedItems = savedItems.length > 0;
+  const savedVirtualCollection: Collection = {
+    id: 'saved-items',
+    name: FIXED_SAVED_COLLECTION_NAME,
+    description:
+      'Ítems guardados desde Social y perfiles públicos para clasificar después.',
+    icon: savedVisualConfig.icon,
+    accentColor: savedVisualConfig.color,
+    provider: 'manual',
+    statuses: [],
+    isPublic: false,
+    createdAt: savedVisualConfig.updatedAt,
+  };
+  const savedAsCardItems: Item[] = savedItems.map((saved) => ({
+    id: saved.id,
+    collectionId: 'saved-items',
+    externalId: saved.externalId,
+    title: saved.title,
+    subtitle: saved.subtitle,
+    releaseYear: saved.releaseYear,
+    coverUrl: saved.coverUrl,
+    statusId: 'saved',
+    xpAwarded: false,
+    meta: {
+      ...saved.meta,
+      ...(saved.fallbackCoverUrl
+        ? { fallbackCoverUrl: saved.fallbackCoverUrl }
+        : {}),
+      savedProvider: saved.provider,
+    },
+    createdAt: saved.savedAt,
+    updatedAt: saved.updatedAt,
+  }));
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -75,7 +117,7 @@ export function HomePage() {
 
         {/* Cuadrícula o estado vacío */}
         <div className="mt-8">
-          {collections.length === 0 ? (
+          {collections.length === 0 && !hasSavedItems ? (
             <EmptyState
               icon={<Sparkles className="h-6 w-6 text-primary" />}
               title="Aún no tienes colecciones"
@@ -105,6 +147,18 @@ export function HomePage() {
                   />
                 );
               })}
+
+              {hasSavedItems && (
+                <CollectionCard
+                  collection={savedVirtualCollection}
+                  items={savedAsCardItems}
+                  to="/saved"
+                  countLabel={`${savedItems.length} ${
+                    savedItems.length === 1 ? 'guardado' : 'guardados'
+                  }`}
+                  progressPercentOverride={100}
+                />
+              )}
             </div>
           )}
         </div>

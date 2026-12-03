@@ -1,14 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { toast } from 'sonner';
 import { SocialItemDetailModal } from './SocialItemDetailModal';
 import { clearMediaDetailsCache } from '@/providers/mediaDetailsService';
+import { useItemsStore } from '@/features/items/store/items.store';
+import { useSavedItemsStore } from '@/stores/savedItems.store';
+
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <div data-testid="location-probe">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
+}
 
 describe('SocialItemDetailModal', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     clearMediaDetailsCache();
+    useItemsStore.setState({ items: [] });
+    useSavedItemsStore.getState().clearSavedItems();
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
     vi.stubEnv('VITE_RAWG_API_KEY', 'rawg-test-key');
@@ -158,5 +173,136 @@ describe('SocialItemDetailModal', () => {
     });
     expect(screen.getByText('Metacritic 97')).toBeDefined();
     expect(screen.getByText('Nintendo Switch')).toBeDefined();
+  });
+
+  it('handles Guardar en Guardados with Ver aquí toast action and Ver en Guardados navigating to /saved without deleting, separate Quitar de Guardados, and disabled ✓ Ya en tu colección', async () => {
+    const toastSuccessSpy = vi.spyOn(toast, 'success');
+    const toastDismissSpy = vi.spyOn(toast, 'dismiss');
+    const onOpenChange = vi.fn();
+
+    const baseTarget = {
+      id: 'itm-hades',
+      externalId: 'rawg:58751',
+      title: 'Hades',
+      coverUrl: 'https://example.com/hades.jpg',
+      provider: 'rawg' as const,
+      collectionName: 'Mis videojuegos de 2025',
+      ownerName: 'Alex',
+      ownerUsername: 'alex',
+    };
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/social']}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <>
+                <LocationProbe />
+                <SocialItemDetailModal
+                  open={true}
+                  onOpenChange={onOpenChange}
+                  target={baseTarget}
+                />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const saveBtn = screen.getByRole('button', { name: /Guardar en Guardados/i });
+    fireEvent.click(saveBtn);
+
+    expect(useSavedItemsStore.getState().savedItems).toHaveLength(1);
+    expect(useSavedItemsStore.getState().savedItems[0].subcollection).toBe(
+      'Videojuegos'
+    );
+
+    expect(toastSuccessSpy).toHaveBeenCalledWith(
+      'Guardado en Guardados · Videojuegos',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: 'Ver aquí',
+          onClick: expect.any(Function),
+        }),
+      })
+    );
+
+    // Pulsar "Ver aquí" en el toast cierra modal y navega sin eliminar el ítem
+    const toastOptions = toastSuccessSpy.mock.calls[0]?.[1] as {
+      action?: { label: string; onClick: () => void };
+    };
+    act(() => {
+      toastOptions.action?.onClick();
+    });
+
+    expect(toastDismissSpy).toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(useSavedItemsStore.getState().savedItems).toHaveLength(1);
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe').textContent).toBe(
+        '/saved?tab=Videojuegos'
+      );
+    });
+
+    // Pulsar "Ver en Guardados" navega a /saved manteniendo el ítem guardado
+    const viewSavedBtn = screen.getByRole('button', {
+      name: /Ver en Guardados/i,
+    });
+    act(() => {
+      fireEvent.click(viewSavedBtn);
+    });
+    expect(useSavedItemsStore.getState().savedItems).toHaveLength(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // Solo el botón discreto "Quitar de Guardados" elimina el ítem
+    const removeSavedBtn = screen.getByRole('button', {
+      name: /Quitar de Guardados/i,
+    });
+    fireEvent.click(removeSavedBtn);
+    expect(useSavedItemsStore.getState().savedItems).toHaveLength(0);
+
+    // Si ya está en una colección principal del usuario
+    useItemsStore.setState({
+      items: [
+        {
+          id: 'own-hades',
+          collectionId: 'col-own',
+          externalId: 'rawg:58751',
+          title: 'Hades',
+          statusId: 'st-1',
+          xpAwarded: true,
+          meta: {},
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={['/social']}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <>
+                <LocationProbe />
+                <SocialItemDetailModal
+                  open={true}
+                  onOpenChange={onOpenChange}
+                  target={baseTarget}
+                />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const inColBtn = screen.getByRole('button', {
+      name: /✓ Ya en tu colección/i,
+    }) as HTMLButtonElement;
+    expect(inColBtn.disabled).toBe(true);
   });
 });

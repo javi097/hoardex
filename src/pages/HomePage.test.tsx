@@ -6,6 +6,7 @@ import { HomePage } from './HomePage';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useSocialStore } from '@/features/social/store/social.store';
+import { useSavedItemsStore } from '@/stores/savedItems.store';
 
 let mockUser: User | null = null;
 
@@ -48,6 +49,7 @@ describe('HomePage', () => {
     useCollectionsStore.setState({ collections: [] });
     useItemsStore.setState({ items: [] });
     useSocialStore.getState().clearSocialState();
+    useSavedItemsStore.getState().clearSavedItems();
   });
 
   it('shows guest mode notice banner and opens AuthDialog on button click when unauthenticated', () => {
@@ -79,5 +81,37 @@ describe('HomePage', () => {
     expect(
       screen.queryByRole('button', { name: /Iniciar sesión o registrarse/i })
     ).toBeNull();
+  });
+
+  it('shows Guardados collection card automatically when >= 1 saved item exists and hides it when count reaches 0', () => {
+    const { rerender } = renderHomePage();
+    expect(screen.queryByText('Guardados')).toBeNull();
+
+    useSavedItemsStore.getState().saveItem({
+      title: 'Dune',
+      coverUrl: 'https://example.com/dune.jpg',
+      sourceCollectionName: 'Cine',
+      provider: 'tmdb',
+    });
+
+    rerender(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    );
+
+    const savedLink = screen.getByRole('link', { name: /Guardados/i });
+    expect(savedLink.getAttribute('href')).toBe('/saved');
+    expect(screen.getByText('1 guardado')).toBeDefined();
+
+    const savedId = useSavedItemsStore.getState().savedItems[0].id;
+    useSavedItemsStore.getState().removeSavedItem(savedId);
+
+    rerender(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText('Guardados')).toBeNull();
   });
 });

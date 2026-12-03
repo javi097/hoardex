@@ -9,12 +9,22 @@ import { cn } from '@/lib/utils';
 export interface Props {
   collection: Collection;
   items: Item[];
+  to?: string;
+  countLabel?: string;
+  progressPercentOverride?: number;
   className?: string;
 }
 
 const SHORT_TITLE_MAX_LENGTH = 18;
 
-export function CollectionCard({ collection, items, className }: Props) {
+export function CollectionCard({
+  collection,
+  items,
+  to,
+  countLabel,
+  progressPercentOverride,
+  className,
+}: Props) {
   // Ítems completados de la colección
   const completedCount = items.filter((item) => {
     // Es completado si xpAwarded es true o coincide con el status completado
@@ -23,7 +33,9 @@ export function CollectionCard({ collection, items, className }: Props) {
   }).length;
 
   const totalCount = items.length;
-  const progressPercent = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+  const progressPercent =
+    progressPercentOverride ??
+    (totalCount > 0 ? (completedCount / totalCount) * 100 : 0);
 
   // Hasta 4 portadas recientes
   const recentCovers = items
@@ -35,7 +47,7 @@ export function CollectionCard({ collection, items, className }: Props) {
 
   return (
     <Link
-      to={`/collection/${collection.id}`}
+      to={to ?? `/collection/${collection.id}`}
       style={
         {
           '--collection-accent': collection.accentColor,
@@ -83,7 +95,7 @@ export function CollectionCard({ collection, items, className }: Props) {
             )}
             <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:bg-muted/60 dark:border-border/60 dark:text-foreground">
               <span>
-                {completedCount} / {totalCount}
+                {countLabel ?? `${completedCount} / ${totalCount}`}
               </span>
               <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 text-zinc-500 dark:text-muted-foreground" />
             </span>
@@ -114,8 +126,11 @@ export function CollectionCard({ collection, items, className }: Props) {
         {recentCovers.length > 0 ? (
           <div className="flex items-center gap-1.5 mb-3">
             {recentCovers.map((item) => {
+              const isRawgProvider =
+                collection.provider === 'rawg' ||
+                item.meta?.savedProvider === 'rawg';
               const isWideGameCover =
-                collection.provider === 'rawg' &&
+                isRawgProvider &&
                 !item.meta?.steamAppId &&
                 !item.coverUrl?.includes('library_600x900');
               const fallbackSrc =

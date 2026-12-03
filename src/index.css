@@ -145,6 +145,16 @@
   color: color-mix(in srgb, var(--collection-accent) 90%, #ffffff);
 }
 
+/* Elevar Sonner por encima de Radix Dialog/Sheet y asegurar interactividad */
+[data-sonner-toaster] {
+  z-index: 9999 !important;
+}
+
+[data-sonner-toast],
+[data-sonner-toast] button {
+  pointer-events: auto !important;
+}
+
 /* Integrar el botón de cierre de Sonner a la derecha dentro de la tarjeta */
 [data-sonner-toast] [data-close-button].hoardex-toast-close {
   position: static;

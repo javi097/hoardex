@@ -6,6 +6,16 @@ import { useCollectionsStore } from '@/features/collections/store/collections.st
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import {
+  DEFAULT_SAVED_VISUAL_CONFIG,
+  useSavedItemsStore,
+} from '@/stores/savedItems.store';
+import {
+  fetchSavedStateFromCloud,
+  pushSavedStateToCloud,
+  reconcileSavedConfig,
+  reconcileSavedItems,
+} from '../core/savedItemsSync';
+import {
   mapCollectionRowToCollection,
   mapCollectionToRow,
   mapItemRowToItem,
@@ -99,10 +109,12 @@ export function clearLocalUserData(): void {
     useCollectionsStore.getState().hydrateCollections([]);
     useItemsStore.getState().hydrateItems([]);
     useGamificationStore.getState().resetGamification();
+    useSavedItemsStore.getState().clearSavedItems();
     useSyncStore.getState().clearPendingDeletions();
     useCollectionsStore.persist.clearStorage();
     useItemsStore.persist.clearStorage();
     useGamificationStore.persist.clearStorage();
+    useSavedItemsStore.persist.clearStorage();
   } finally {
     if (syncRuntime.hydratingTimer) {
       clearTimeout(syncRuntime.hydratingTimer);
@@ -493,6 +505,46 @@ async function executeSyncNow(): Promise<void> {
       useCollectionsStore.getState().hydrateCollections(reconciledCols);
       useItemsStore.getState().hydrateItems(reconciledItems);
       useGamificationStore.getState().hydrateGamification(reconciledGam);
+
+      // Conciliar y sincronizar colección Guardados (Supabase + user_metadata)
+      const localSavedStore = useSavedItemsStore.getState();
+      const hasLocalSavedActivity =
+        localSavedStore.savedItems.length > 0 ||
+        localSavedStore.deletedSavedIds.length > 0 ||
+        localSavedStore.visualConfig.updatedAt !==
+          DEFAULT_SAVED_VISUAL_CONFIG.updatedAt;
+      const hasCloudSavedMeta = Boolean(authMetadata?.hoardex_saved_state);
+
+      if (hasLocalSavedActivity || hasCloudSavedMeta) {
+        const remoteSaved = await fetchSavedStateFromCloud(
+          currentUser.id,
+          authMetadata
+        );
+        const reconciledSaved = reconcileSavedItems(
+          localSavedStore.savedItems,
+          remoteSaved?.items ?? [],
+          localSavedStore.deletedSavedIds
+        );
+        const reconciledSavedConfig = reconcileSavedConfig(
+          localSavedStore.visualConfig,
+          remoteSaved?.config
+        );
+
+        localSavedStore.hydrateSavedState({
+          savedItems: reconciledSaved,
+          visualConfig: reconciledSavedConfig,
+        });
+
+        const clearedSavedDeletes = await pushSavedStateToCloud({
+          userId: currentUser.id,
+          items: reconciledSaved,
+          config: reconciledSavedConfig,
+          deletedIds: localSavedStore.deletedSavedIds,
+        });
+        if (clearedSavedDeletes.length > 0) {
+          localSavedStore.clearDeletedSavedIds(clearedSavedDeletes);
+        }
+      }
     } finally {
       if (syncRuntime.hydratingTimer) {
         clearTimeout(syncRuntime.hydratingTimer);
@@ -686,6 +738,7 @@ export function useSyncEngine(): UseSyncEngineReturn {
     const unsubCols = useCollectionsStore.subscribe(triggerDebouncedSync);
     const unsubItems = useItemsStore.subscribe(triggerDebouncedSync);
     const unsubGam = useGamificationStore.subscribe(triggerDebouncedSync);
+    const unsubSaved = useSavedItemsStore.subscribe(triggerDebouncedSync);
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         handleReFocus();
@@ -700,6 +753,7 @@ export function useSyncEngine(): UseSyncEngineReturn {
       unsubCols();
       unsubItems();
       unsubGam();
+      unsubSaved();
       window.removeEventListener('focus', handleReFocus);
       window.removeEventListener('online', handleReFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

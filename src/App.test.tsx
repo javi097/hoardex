@@ -7,5 +7,8 @@ describe('App navigation & router', () => {
     render(<App />);
     expect(screen.getByText('Mis Colecciones')).toBeDefined();
     expect(screen.getByRole('button', { name: /Nueva colección/i })).toBeDefined();
+    const toastContainer = screen.getByTestId('toast-container');
+    expect(toastContainer.className).toContain('z-[9999]');
+    expect(toastContainer.className).toContain('pointer-events-auto');
   });
 });

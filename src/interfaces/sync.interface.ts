@@ -14,6 +14,25 @@ import type {
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
+export type SavedItemRow = {
+  id: string;
+  user_id: string;
+  external_id: string | null;
+  title: string;
+  subtitle: string | null;
+  release_year: number | null;
+  cover_url: string | null;
+  fallback_cover_url: string | null;
+  provider: string;
+  subcollection: string;
+  source_collection_name: string | null;
+  source_owner_username: string | null;
+  source_owner_name: string | null;
+  meta: Record<string, string | number | boolean>;
+  saved_at: string;
+  updated_at: string;
+};
+
 /**
  * Fila relacional en PostgreSQL para colecciones (Supabase snake_case).
  */
@@ -129,6 +148,12 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<FeedCommentRow>;
+        Relationships: [];
+      };
+      saved_items: {
+        Row: SavedItemRow;
+        Insert: SavedItemRow;
+        Update: Partial<SavedItemRow>;
         Relationships: [];
       };
     };

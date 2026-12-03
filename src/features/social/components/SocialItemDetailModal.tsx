@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
 import {
   Award,
+  Bookmark,
   BookOpen,
   Calendar,
-  Check,
   Clapperboard,
   Clock,
   Film,
   Gamepad2,
-  Plus,
   Quote,
   Sparkles,
   Star,
   Tag,
+  Trash2,
   Tv,
   User,
   Users,
@@ -34,11 +34,7 @@ import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
 import { CollectionIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import type {
-  Collection,
-  CollectionStatus,
-  ProviderType,
-} from '@/interfaces/collection.interface';
+import type { ProviderType } from '@/interfaces/collection.interface';
 import type { EnrichedMediaDetails } from '@/interfaces/provider.interface';
 import {
   buildFallbackDetails,
@@ -46,16 +42,13 @@ import {
   resolveDetailProvider,
   type MediaDetailsInput,
 } from '@/providers/mediaDetailsService';
-import { resolveEffectiveProvider } from '@/features/collections/core/templates';
-import {
-  createItemFromSearchResult,
-  createItemManual,
-} from '@/features/items/core/items';
-import { useSyncStore } from '@/features/sync/store/sync.store';
-import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
-import { useGamificationStore } from '@/features/gamification/store/gamification.store';
-import { notifyGamificationResult } from '@/features/gamification/core/notifications';
+import {
+  isItemInUserCollections,
+  normalizeCanonicalText,
+  resolveSavedSubcollection,
+  useSavedItemsStore,
+} from '@/stores/savedItems.store';
 
 export interface SocialItemDetailTarget extends MediaDetailsInput {
   id: string;
@@ -71,46 +64,6 @@ export interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   target: SocialItemDetailTarget | null;
-}
-
-function normalizeCompareText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase();
-}
-
-function findCompatibleCollections(
-  collections: Collection[],
-  targetProvider: ProviderType,
-  targetCollectionName?: string
-): Collection[] {
-  if (targetProvider !== 'manual') {
-    return collections.filter(
-      (col) => resolveEffectiveProvider(col) === targetProvider
-    );
-  }
-
-  if (!targetCollectionName?.trim()) {
-    return [];
-  }
-
-  const normalizedTarget = normalizeCompareText(targetCollectionName);
-  return collections.filter(
-    (col) => normalizeCompareText(col.name) === normalizedTarget
-  );
-}
-
-function resolvePendingStatus(
-  collection: Collection
-): CollectionStatus | undefined {
-  const sorted = [...collection.statuses].sort((a, b) => a.order - b.order);
-  return (
-    sorted.find((s) => !s.isCompleted && /pendiente/i.test(s.label)) ??
-    sorted.find((s) => !s.isCompleted) ??
-    sorted[0]
-  );
 }
 
 function getCreatorLabel(provider: ProviderType): string {
@@ -143,10 +96,11 @@ function getMetacriticBadgeClass(score: number): string {
  * de cualquier ítem pulsado desde Social o Perfiles Públicos.
  */
 export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
-  const user = useSyncStore((state) => state.user);
-  const userCollections = useCollectionsStore((state) => state.collections);
+  const navigate = useNavigate();
   const userItems = useItemsStore((state) => state.items);
-  const addItem = useItemsStore((state) => state.addItem);
+  const savedItems = useSavedItemsStore((state) => state.savedItems);
+  const saveItem = useSavedItemsStore((state) => state.saveItem);
+  const removeSavedItem = useSavedItemsStore((state) => state.removeSavedItem);
 
   const [resolvedState, setResolvedState] = useState<{
     key: string;
@@ -156,8 +110,6 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
     key: string;
     url: string;
   } | null>(null);
-  const [selectedCollectionId, setSelectedCollectionId] = useState<string>('');
-  const [justAddedForKey, setJustAddedForKey] = useState<string | null>(null);
 
   const targetKey = target ? `${target.id}:${target.title}` : '';
   const isLoadingDetails =
@@ -222,37 +174,36 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
     [target]
   );
 
-  const compatibleCollections = useMemo(
+  const resolvedSubcollection = useMemo(
     () =>
-      user && target
-        ? findCompatibleCollections(
-            userCollections,
-            effectiveProvider,
-            target.collectionName
+      target
+        ? resolveSavedSubcollection(
+            target.collectionName,
+            effectiveProvider !== 'manual' ? effectiveProvider : target.subtitle
           )
-        : [],
-    [user, target, userCollections, effectiveProvider]
+        : 'Otros',
+    [target, effectiveProvider]
   );
 
-  const activeTargetCollection = useMemo(() => {
-    if (compatibleCollections.length === 0) return null;
-    return (
-      compatibleCollections.find((col) => col.id === selectedCollectionId) ??
-      compatibleCollections[0]
-    );
-  }, [compatibleCollections, selectedCollectionId]);
+  const isAlreadyInMainCollection = useMemo(() => {
+    if (!target) return false;
+    return isItemInUserCollections(userItems, {
+      externalId: target.externalId,
+      title: target.title,
+    });
+  }, [target, userItems]);
 
-  const isAlreadyInTargetCollection = useMemo(() => {
-    if (!activeTargetCollection || !target) return false;
-    const normalizedTitle = normalizeCompareText(target.title);
-    return userItems.some((item) => {
-      if (item.collectionId !== activeTargetCollection.id) return false;
-      if (target.externalId && item.externalId === target.externalId) {
+  const savedEntry = useMemo(() => {
+    if (!target) return undefined;
+    const normTitle = normalizeCanonicalText(target.title);
+    const cleanExt = target.externalId?.trim();
+    return savedItems.find((saved) => {
+      if (cleanExt && saved.externalId && saved.externalId === cleanExt) {
         return true;
       }
-      return normalizeCompareText(item.title) === normalizedTitle;
+      return normalizeCanonicalText(saved.title) === normTitle;
     });
-  }, [activeTargetCollection, target, userItems]);
+  }, [target, savedItems]);
 
   if (!target) {
     return null;
@@ -284,20 +235,8 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
     !target.meta?.steamAppId &&
     !displayPoster?.includes('library_600x900');
 
-  const isAddedHere =
-    isAlreadyInTargetCollection || justAddedForKey === targetKey;
-
-  const handleQuickAdd = () => {
-    if (!user || !activeTargetCollection || isAddedHere) return;
-
-    const initialStatus = resolvePendingStatus(activeTargetCollection);
-    if (!initialStatus) {
-      toast.error('La colección destino no tiene un estado disponible.');
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const isCompleted = Boolean(initialStatus.isCompleted);
+  const handleSaveToSaved = () => {
+    if (isAlreadyInMainCollection || savedEntry) return;
 
     const nextMeta: Record<string, string | number | boolean> = {
       ...(target.meta ?? {}),
@@ -308,9 +247,6 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
     if (displayDetails.platforms.length > 0 && !nextMeta.platforms) {
       nextMeta.platforms = displayDetails.platforms.join(', ');
     }
-    if (displayFallbackPoster && !nextMeta.fallbackCoverUrl) {
-      nextMeta.fallbackCoverUrl = displayFallbackPoster;
-    }
     if (
       typeof displayDetails.metacriticScore === 'number' &&
       !nextMeta.metacritic
@@ -318,59 +254,40 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
       nextMeta.metacritic = displayDetails.metacriticScore;
     }
 
-    const baseItem = target.externalId
-      ? createItemFromSearchResult({
-          collectionId: activeTargetCollection.id,
-          initialStatusId: initialStatus.id,
-          now,
-          result: {
-            externalId: target.externalId,
-            title: displayDetails.title || target.title,
-            subtitle:
-              target.subtitle ??
-              displayDetails.creatorOrStudio ??
-              (displayDetails.genres.length > 0
-                ? displayDetails.genres.slice(0, 2).join(', ')
-                : undefined),
-            releaseYear: displayYear,
-            coverUrl: displayPoster,
-            meta: nextMeta,
-          },
-        })
-      : createItemManual({
-          collectionId: activeTargetCollection.id,
-          title: displayDetails.title || target.title,
-          subtitle:
-            target.subtitle ?? displayDetails.creatorOrStudio ?? undefined,
-          releaseYear: displayYear,
-          coverUrl: displayPoster,
-          initialStatusId: initialStatus.id,
-          meta: nextMeta,
-          now,
-        });
-
-    const newItem = {
-      ...baseItem,
-      xpAwarded: isCompleted,
-    };
-
-    addItem(newItem);
-    setJustAddedForKey(targetKey);
-    toast.success(
-      `"${newItem.title}" añadido a ${activeTargetCollection.name} como ${initialStatus.label}`
-    );
-
-    const today = now.slice(0, 10);
-    const addResult = useGamificationStore.getState().handleUserAction({
-      action: 'add_item',
-      description: `Ítem añadido desde comunidad: ${newItem.title}`,
-      targetId: newItem.id,
-      today,
-      now,
-      collections: useCollectionsStore.getState().collections,
-      items: useItemsStore.getState().items,
+    const { savedItem } = saveItem({
+      externalId: target.externalId,
+      title: displayDetails.title || target.title,
+      subtitle:
+        target.subtitle ??
+        displayDetails.creatorOrStudio ??
+        (displayDetails.genres.length > 0
+          ? displayDetails.genres.slice(0, 2).join(', ')
+          : undefined),
+      releaseYear: displayYear,
+      coverUrl: displayPoster,
+      fallbackCoverUrl: displayFallbackPoster,
+      provider: effectiveProvider,
+      sourceCollectionName: target.collectionName,
+      itemCategoryHint:
+        effectiveProvider !== 'manual' ? effectiveProvider : target.subtitle,
+      sourceOwnerUsername: target.ownerUsername,
+      sourceOwnerName: target.ownerName,
+      meta: nextMeta,
     });
-    notifyGamificationResult(addResult);
+
+    toast.success(`Guardado en Guardados · ${savedItem.subcollection}`, {
+      action: {
+        label: 'Ver aquí',
+        onClick: (event) => {
+          event?.stopPropagation?.();
+          toast.dismiss();
+          onOpenChange(false);
+          navigate(
+            `/saved?tab=${encodeURIComponent(savedItem.subcollection)}`
+          );
+        },
+      },
+    });
   };
 
   return (
@@ -378,6 +295,18 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          onPointerDownOutside={(e) => {
+            const eventTarget = e.target as HTMLElement | null;
+            if (eventTarget?.closest('[data-sonner-toast]')) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            const eventTarget = e.target as HTMLElement | null;
+            if (eventTarget?.closest('[data-sonner-toast]')) {
+              e.preventDefault();
+            }
+          }}
           className={cn(
             'fixed z-50 flex flex-col overflow-hidden bg-background text-foreground shadow-2xl outline-hidden',
             'inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl border-t border-border/80 pb-[env(safe-area-inset-bottom,0px)]',
@@ -748,54 +677,75 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
                 )}
               </section>
 
-              {/* Acción rápida: "+ Añadir a mi colección" */}
-              {user && activeTargetCollection && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-border/60 pt-4">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {compatibleCollections.length > 1
-                        ? 'Elige tu colección destino:'
-                        : `Colección compatible: ${activeTargetCollection.name}`}
-                    </p>
-                    {compatibleCollections.length > 1 && (
-                      <select
-                        aria-label="Seleccionar colección destino"
-                        value={activeTargetCollection.id}
-                        onChange={(e) =>
-                          setSelectedCollectionId(e.target.value)
-                        }
-                        className="w-full sm:w-auto max-w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {compatibleCollections.map((col) => (
-                          <option key={col.id} value={col.id}>
-                            {col.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
+              {/* Acción rápida unificada: Estado en colección principal o Guardados */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-border/60 pt-4">
+                <p className="text-xs text-muted-foreground">
+                  {isAlreadyInMainCollection
+                    ? 'Este título ya forma parte de una de tus colecciones.'
+                    : savedEntry
+                      ? `Guardado en Guardados · ${savedEntry.subcollection}`
+                      : `Se guardará en Guardados · ${resolvedSubcollection}`}
+                </p>
 
+                {isAlreadyInMainCollection ? (
                   <Button
                     type="button"
                     size="sm"
-                    disabled={isAddedHere}
-                    onClick={handleQuickAdd}
+                    variant="secondary"
+                    disabled
+                    className="gap-1.5 shrink-0"
+                  >
+                    <span>✓ Ya en tu colección</span>
+                  </Button>
+                ) : savedEntry ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenChange(false);
+                        navigate(
+                          `/saved?tab=${encodeURIComponent(
+                            savedEntry.subcollection
+                          )}`
+                        );
+                      }}
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <Bookmark className="h-4 w-4" aria-hidden="true" />
+                      <span>Ver en Guardados</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeSavedItem(savedEntry.id);
+                        toast.info(
+                          `"${savedEntry.title}" eliminado de Guardados`
+                        );
+                      }}
+                      aria-label="Quitar de Guardados"
+                      title="Quitar de Guardados"
+                      className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveToSaved}
                     className="gap-1.5 shrink-0 cursor-pointer"
                   >
-                    {isAddedHere ? (
-                      <>
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                        <span>Ya en tu colección</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        <span>Añadir a mi colección</span>
-                      </>
-                    )}
+                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                    <span>Guardar en Guardados</span>
                   </Button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </DialogPrimitive.Content>

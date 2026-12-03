@@ -432,7 +432,7 @@ describe('SocialFeedCard', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('opens enriched detail modal when clicking cover or title and allows quick-adding to compatible collection', async () => {
+  it('opens enriched detail modal when clicking cover or title and saves item into Guardados subcollection', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -449,45 +449,15 @@ describe('SocialFeedCard', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
 
-    const { useSyncStore } = await import('@/features/sync/store/sync.store');
-    const { useCollectionsStore } = await import(
-      '@/features/collections/store/collections.store'
-    );
     const { useItemsStore } = await import('@/features/items/store/items.store');
+    const { useSavedItemsStore } = await import('@/stores/savedItems.store');
     const { clearMediaDetailsCache } = await import(
       '@/providers/mediaDetailsService'
     );
 
     clearMediaDetailsCache();
-    useSyncStore.getState().setUser({
-      id: 'usr-me',
-      app_metadata: {},
-      user_metadata: {},
-      aud: 'authenticated',
-      created_at: '2026-01-01T00:00:00Z',
-      email: 'me@hoardex.app',
-      phone: '',
-      role: 'authenticated',
-      updated_at: '2026-01-01T00:00:00Z',
-    });
-    useCollectionsStore.setState({
-      collections: [
-        {
-          id: 'col-my-movies',
-          name: 'Películas y Series',
-          icon: 'Film',
-          accentColor: '#ec4899',
-          provider: 'tmdb',
-          statuses: [
-            { id: 'mv-pending', label: 'Pendiente', isCompleted: false, order: 0 },
-            { id: 'mv-done', label: 'Vista', isCompleted: true, order: 1 },
-          ],
-          isPublic: true,
-          createdAt: '2026-01-01T00:00:00Z',
-        },
-      ],
-    });
     useItemsStore.setState({ items: [] });
+    useSavedItemsStore.getState().clearSavedItems();
 
     const movieEvent: SocialFeedEvent = {
       id: 'item_completed:mv-1',
@@ -531,21 +501,26 @@ describe('SocialFeedCard', () => {
     expect(screen.getByText('Título original: Fight Club')).toBeDefined();
     expect(screen.getByText('139 min')).toBeDefined();
 
-    // Acción rápida "+ Añadir a mi colección"
-    const addBtn = screen.getByRole('button', {
-      name: /Añadir a mi colección/i,
+    // Guardar en Guardados -> clasificado automáticamente en Películas y Series
+    const saveBtn = screen.getByRole('button', {
+      name: /Guardar en Guardados/i,
     });
-    fireEvent.click(addBtn);
+    fireEvent.click(saveBtn);
 
-    expect(useItemsStore.getState().items).toHaveLength(1);
-    expect(useItemsStore.getState().items[0].collectionId).toBe('col-my-movies');
-    expect(useItemsStore.getState().items[0].statusId).toBe('mv-pending');
-    expect(useItemsStore.getState().items[0].xpAwarded).toBe(false);
+    expect(useSavedItemsStore.getState().savedItems).toHaveLength(1);
+    expect(useSavedItemsStore.getState().savedItems[0].subcollection).toBe(
+      'Películas y Series'
+    );
+    expect(
+      screen.getByRole('button', { name: /Ver en Guardados/i })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: /Quitar de Guardados/i })
+    ).toBeDefined();
 
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
-    useSyncStore.getState().resetSyncState();
-    useCollectionsStore.setState({ collections: [] });
     useItemsStore.setState({ items: [] });
+    useSavedItemsStore.getState().clearSavedItems();
   });
 });

@@ -505,3 +505,38 @@ drop policy if exists "feed_comments_delete_policy" on public.feed_comments;
 create policy "feed_comments_delete_policy" on public.feed_comments
   for delete to authenticated
   using (auth.uid() = user_id);
+
+-- ==============================================================================
+-- 8. TABLA: saved_items
+-- Almacena los ítems guardados en la colección privada inteligente "Guardados".
+-- ==============================================================================
+
+create table if not exists public.saved_items (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  external_id text,
+  title text not null,
+  subtitle text,
+  release_year integer,
+  cover_url text,
+  fallback_cover_url text,
+  provider text not null default 'manual',
+  subcollection text not null,
+  source_collection_name text,
+  source_owner_username text,
+  source_owner_name text,
+  meta jsonb not null default '{}'::jsonb,
+  saved_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_saved_items_user_subcollection
+  on public.saved_items (user_id, subcollection);
+
+alter table public.saved_items enable row level security;
+
+drop policy if exists "saved_items_owner_policy" on public.saved_items;
+create policy "saved_items_owner_policy" on public.saved_items
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
