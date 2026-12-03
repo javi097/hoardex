@@ -21,6 +21,7 @@ import { validateUsername } from '../core/profiles';
 import { uploadUserAvatar, validateAvatarFile } from '../core/avatarUpload';
 import { FramedAvatar } from './FramedAvatar';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
+import { persistEquippedRewardsToCloud } from '@/features/sync/core/cosmeticsSync';
 import { cn } from '@/lib/utils';
 import type { Profile, UpdateProfileParams } from '@/interfaces/user.interface';
 
@@ -156,6 +157,12 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
       if (result.success) {
         if (pendingFile) {
           equipPresetAvatar(null);
+          const latest = useGamificationStore.getState();
+          void persistEquippedRewardsToCloud({
+            equippedFrameId: latest.equippedFrameId,
+            equippedTitleId: latest.equippedTitleId,
+            equippedPresetAvatarId: latest.equippedPresetAvatarId,
+          });
         }
         onClose();
       } else {
@@ -252,6 +259,10 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
                 </Button>
               )}
             </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              JPG, PNG o WebP · Máx. 3 MB
+            </p>
           </div>
         </div>
 

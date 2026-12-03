@@ -304,4 +304,25 @@ describe('useAuth', () => {
     expect(res.success).toBe(false);
     expect(res.error).toBe('OAuth provider error');
   });
+
+  it('signOut uses scope local only and suppresses 403/401 expired session console errors', async () => {
+    const errorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    mockSignOut.mockResolvedValue({
+      error: { status: 403, message: 'Session from session_id claim in JWT does not exist' },
+    });
+    useSyncStore.getState().setUser(sampleUser);
+
+    const { result } = renderHook(() => useAuth());
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(useSyncStore.getState().user).toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
 });

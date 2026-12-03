@@ -31,7 +31,14 @@ export interface UseSocialFeedReturn {
 
 type PublicProfilePick = Pick<
   ProfileRow,
-  'id' | 'username' | 'display_name' | 'avatar_url' | 'bio'
+  | 'id'
+  | 'username'
+  | 'display_name'
+  | 'avatar_url'
+  | 'bio'
+  | 'equipped_frame_id'
+  | 'equipped_title_id'
+  | 'equipped_preset_avatar_id'
 >;
 
 type GamificationAchievementsPick = Pick<
@@ -72,10 +79,12 @@ export function useSocialFeed(): UseSocialFeedReturn {
     try {
       // 1. Consultar perfiles de amigos aceptados (incluyendo cuentas privadas),
       // colecciones públicas (is_public = true) y logros públicos en paralelo
-      const [profilesRes, collectionsRes, gamRes] = await Promise.all([
+      const [profilesResWithCosmetics, collectionsRes, gamRes] = await Promise.all([
         supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url, bio')
+          .select(
+            'id, username, display_name, avatar_url, bio, equipped_frame_id, equipped_title_id, equipped_preset_avatar_id'
+          )
           .in('id', friendIds),
         supabase
           .from('collections')
@@ -88,19 +97,38 @@ export function useSocialFeed(): UseSocialFeedReturn {
           .in('user_id', friendIds),
       ]);
 
-      if (profilesRes.error) throw profilesRes.error;
+      let profileRows: Partial<PublicProfilePick>[] =
+        (profilesResWithCosmetics.data as PublicProfilePick[] | null) ?? [];
+      let profilesError = profilesResWithCosmetics.error;
+
+      if (profilesError) {
+        const fallbackRes = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url, bio')
+          .in('id', friendIds);
+        profilesError = fallbackRes.error;
+        profileRows = (fallbackRes.data as Partial<PublicProfilePick>[] | null) ?? [];
+      }
+
+      if (profilesError) throw profilesError;
       if (collectionsRes.error) throw collectionsRes.error;
       if (gamRes.error) throw gamRes.error;
 
-      const publicProfiles = (
-        (profilesRes.data as PublicProfilePick[] | null) ?? []
-      ).map<UserSearchResult>((row) => ({
-        id: row.id,
-        username: row.username,
-        displayName: row.display_name,
-        avatarUrl: row.avatar_url ?? null,
-        bio: row.bio ?? null,
-      }));
+      const publicProfiles = profileRows
+        .filter(
+          (row): row is Partial<PublicProfilePick> & { id: string; username: string; display_name: string } =>
+            Boolean(row.id && row.username && row.display_name)
+        )
+        .map<UserSearchResult>((row) => ({
+          id: row.id,
+          username: row.username,
+          displayName: row.display_name,
+          avatarUrl: row.avatar_url ?? null,
+          bio: row.bio ?? null,
+          equippedFrameId: row.equipped_frame_id ?? null,
+          equippedTitleId: row.equipped_title_id ?? null,
+          equippedPresetAvatarId: row.equipped_preset_avatar_id ?? null,
+        }));
 
       if (publicProfiles.length === 0) {
         store.setFeedEvents([]);
@@ -109,10 +137,12 @@ export function useSocialFeed(): UseSocialFeedReturn {
 
       const publicProfileIdSet = new Set(publicProfiles.map((p) => p.id));
 
-      // Filtrar colecciones públicas cuyo propietario también tenga perfil público
+      // Filtrar colecciones estrictamente públicas cuyo propietario sea participante
       const publicCollectionRows = (
         (collectionsRes.data as CollectionRow[] | null) ?? []
-      ).filter((col) => publicProfileIdSet.has(col.user_id));
+      ).filter(
+        (col) => col.is_public !== false && publicProfileIdSet.has(col.user_id)
+      );
 
       const publicCollectionIds = publicCollectionRows.map((col) => col.id);
 

@@ -30,6 +30,11 @@ vi.mock('sonner', () => ({
 let mockDbCollections: CollectionRow[] = [];
 let mockDbItems: ItemRow[] = [];
 let mockDbGamification: GamificationStateRow | null = null;
+let mockDbProfileCosmetics: Record<string, unknown> | null = null;
+let mockAuthUpdateCalls: Array<Record<string, unknown>> = [];
+let mockProfileUpdateCalls: Array<Record<string, unknown>> = [];
+let mockProfileUpdateMissingColumnError = false;
+let mockCollectionUpsertMissingIsPublic = false;
 let mockThrowErrorOnQuery = false;
 let mockItemsUpsertErrorMessage: string | null = null;
 let mockRealtimeThrow = false;
@@ -49,6 +54,16 @@ const selectEqFilters: Array<{ table: string; column: string; value: string }> =
 vi.mock('@/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
+    auth: {
+      getUser: async () => ({
+        data: { user: useSyncStore.getState().user },
+        error: null,
+      }),
+      updateUser: async (payload: { data?: Record<string, unknown> }) => {
+        if (payload?.data) mockAuthUpdateCalls.push(payload.data);
+        return { data: { user: useSyncStore.getState().user }, error: null };
+      },
+    },
     getChannels: () => mockExistingChannels,
     removeChannel: (ch: unknown) => {
       mockRemovedChannels.push(ch);
@@ -82,9 +97,14 @@ vi.mock('@/lib/supabase', () => ({
         in: (column: string, values: string[]) => QueryBuilder;
         eq: (column: string, value: string) => QueryBuilder;
         maybeSingle: () => Promise<{
-          data: GamificationStateRow | null;
+          data: GamificationStateRow | Record<string, unknown> | null;
           error: Error | null;
         }>;
+        update: (payload: Record<string, unknown>) => {
+          eq: () => Promise<{
+            error: { code?: string; message: string } | null;
+          }>;
+        };
         upsert: (rows: unknown) => Promise<{ error: Error | null }>;
         then: <TResult1 = unknown, TResult2 = never>(
           onfulfilled?:
@@ -124,6 +144,12 @@ vi.mock('@/lib/supabase', () => ({
               error: new Error('Network error on gamification'),
             };
           }
+          if (table === 'profiles') {
+            return { data: mockDbProfileCosmetics, error: null };
+          }
+          if (table !== 'gamification_state') {
+            return { data: null, error: null };
+          }
           const matchingGam =
             mockDbGamification &&
             (!filterUserId || mockDbGamification.user_id === filterUserId)
@@ -131,12 +157,34 @@ vi.mock('@/lib/supabase', () => ({
               : null;
           return { data: matchingGam, error: null };
         },
+        update: (payload: Record<string, unknown>) => ({
+          eq: async () => {
+            mockProfileUpdateCalls.push(payload);
+            if (mockProfileUpdateMissingColumnError) {
+              return {
+                error: {
+                  code: '42703',
+                  message: 'column "equipped_frame_id" does not exist',
+                },
+              };
+            }
+            return { error: null };
+          },
+        }),
         upsert: async (rows: unknown) => {
           if (mockThrowErrorOnQuery) {
             return { error: new Error('Network error on upsert') };
           }
           if (table === 'items' && mockItemsUpsertErrorMessage) {
             return { error: new Error(mockItemsUpsertErrorMessage) };
+          }
+          if (table === 'collections' && mockCollectionUpsertMissingIsPublic) {
+            return {
+              error: Object.assign(
+                new Error('Could not find the "is_public" column of "collections"'),
+                { code: 'PGRST204' }
+              ),
+            };
           }
           if (table === 'collections') {
             collectionsUpserted.push(rows as CollectionRow[]);
@@ -829,5 +877,177 @@ describe('useSyncEngine', () => {
 
     mockRealtimeThrow = false;
     warnSpy.mockRestore();
+  });
+
+  it('syncs equipped cosmetics (frame, title, preset avatar) from cloud to local store and persists changes safely with fallback', async () => {
+    const { persistEquippedRewardsToCloud } = await import(
+      '../core/cosmeticsSync'
+    );
+    mockAuthUpdateCalls = [];
+    mockProfileUpdateCalls = [];
+    mockProfileUpdateMissingColumnError = true;
+    mockDbGamification = {
+      user_id: 'user-456',
+      total_xp: 900,
+      streak: {
+        currentStreak: 2,
+        longestStreak: 5,
+        lastActivityDate: '2026-02-01',
+        isActiveToday: true,
+      },
+      unlocked_achievements: [],
+      claimed_challenge_ids: [],
+      rewarded_collection_ids: [],
+      xp_history: [],
+      updated_at: '2026-02-01T00:00:00Z',
+    };
+    mockDbProfileCosmetics = {
+      id: 'user-456',
+      equipped_frame_id: 'frame_cyber',
+      equipped_title_id: 'title_expert_curator',
+      equipped_preset_avatar_id: 'avatar_golden_vinyl',
+    };
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { result } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    const gamState = useGamificationStore.getState();
+    expect(gamState.equippedFrameId).toBe('frame_cyber');
+    expect(gamState.equippedTitleId).toBe('title_expert_curator');
+    expect(gamState.equippedPresetAvatarId).toBe('avatar_golden_vinyl');
+
+    await act(async () => {
+      await persistEquippedRewardsToCloud({
+        equippedFrameId: 'frame_royal',
+        equippedTitleId: 'title_hoardex_legend',
+        equippedPresetAvatarId: null,
+      });
+    });
+
+    // Aunque profiles devuelva error de columna inexistente, auth metadata se actualiza sin fallar
+    expect(mockAuthUpdateCalls).toContainEqual({
+      equipped_frame_id: 'frame_royal',
+      equipped_title_id: 'title_hoardex_legend',
+      equipped_preset_avatar_id: null,
+    });
+    expect(mockProfileUpdateCalls.length).toBeGreaterThan(0);
+
+    mockDbProfileCosmetics = null;
+    mockProfileUpdateMissingColumnError = false;
+  });
+
+  it('preserves isPublic: false across LWW reconciliation and warns instead of reverting if is_public column is missing', async () => {
+    mockToastWarning.mockClear();
+    collectionsUpserted.length = 0;
+
+    mockDbCollections = [
+      {
+        id: 'col-priv-1',
+        user_id: 'user-456',
+        name: 'Colección Secreta',
+        description: null,
+        icon: 'Lock',
+        accent_color: '#6366f1',
+        provider: 'manual',
+        statuses: [],
+        is_public: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    useSyncStore.getState().setUser(sampleUser);
+    useCollectionsStore.getState().hydrateCollections([
+      {
+        id: 'col-priv-1',
+        name: 'Colección Secreta',
+        icon: 'Lock',
+        accentColor: '#6366f1',
+        provider: 'manual',
+        statuses: [],
+        isPublic: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    // Actualizar a privada incrementa updatedAt automáticamente para ganar LWW
+    useCollectionsStore
+      .getState()
+      .updateCollection('col-priv-1', { isPublic: false });
+
+    const { result } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(useCollectionsStore.getState().collections[0].isPublic).toBe(false);
+    expect(collectionsUpserted[collectionsUpserted.length - 1][0].is_public).toBe(
+      false
+    );
+
+    // Simular error PGRST204 por columna is_public faltante en BD
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    mockCollectionUpsertMissingIsPublic = true;
+
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(mockToastWarning).toHaveBeenCalledWith(
+      expect.stringContaining('is_public'),
+      expect.objectContaining({ id: 'hoardex-missing-is-public' })
+    );
+    expect(useCollectionsStore.getState().collections[0].isPublic).toBe(false);
+
+    mockCollectionUpsertMissingIsPublic = false;
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('overrides stale local cosmetics with cloud gamification_state/profiles cosmetics when no local pending change exists', async () => {
+    const { clearPendingCosmeticsPush } = await import('../core/cosmeticsSync');
+    clearPendingCosmeticsPush();
+
+    useGamificationStore.setState({
+      totalXp: 900,
+      equippedFrameId: 'frame_amber',
+      equippedTitleId: 'title_apprentice',
+      equippedPresetAvatarId: 'avatar_retro_pad',
+    });
+
+    mockDbGamification = {
+      user_id: 'user-456',
+      total_xp: 900,
+      streak: {
+        currentStreak: 1,
+        longestStreak: 1,
+        lastActivityDate: '2026-02-01',
+        isActiveToday: true,
+      },
+      unlocked_achievements: [],
+      claimed_challenge_ids: [],
+      rewarded_collection_ids: [],
+      xp_history: [],
+      equipped_frame_id: 'frame_royal',
+      equipped_title_id: 'title_hoardex_legend',
+      equipped_preset_avatar_id: 'avatar_vip_clapper',
+      updated_at: '2026-02-02T00:00:00Z',
+    };
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { result } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    const latestGam = useGamificationStore.getState();
+    expect(latestGam.equippedFrameId).toBe('frame_royal');
+    expect(latestGam.equippedTitleId).toBe('title_hoardex_legend');
+    expect(latestGam.equippedPresetAvatarId).toBe('avatar_vip_clapper');
   });
 });

@@ -27,7 +27,10 @@ import { CollectionIcon } from '@/lib/icons';
 import { usePublicProfile } from '@/features/users/hooks/usePublicProfile';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
-import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
+import {
+  getEquippedTitleLabel,
+  getRewardById,
+} from '@/features/gamification/core/rewards';
 import { cn } from '@/lib/utils';
 
 export function PublicProfilePage() {
@@ -42,6 +45,20 @@ export function PublicProfilePage() {
   const ownerEquippedTitle = isOwner
     ? getEquippedTitleLabel(equippedTitleId, totalXp)
     : null;
+
+  const visitorEquippedTitle =
+    !isOwner &&
+    data?.profile?.equippedTitleId &&
+    data.profile.equippedTitleId !== 'title_initiated'
+      ? (getRewardById(data.profile.equippedTitleId)?.name ?? null)
+      : null;
+  const displayedEquippedTitle = ownerEquippedTitle ?? visitorEquippedTitle;
+  const displayedFrameId = isOwner
+    ? equippedFrameId
+    : (data?.profile?.equippedFrameId ?? undefined);
+  const displayedPresetAvatarId = isOwner
+    ? equippedPresetAvatarId
+    : (data?.profile?.equippedPresetAvatarId ?? undefined);
 
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -223,8 +240,8 @@ export function PublicProfilePage() {
                   avatarUrl={data.profile.avatarUrl}
                   displayName={data.profile.displayName}
                   username={data.profile.username}
-                  frameId={isOwner ? equippedFrameId : undefined}
-                  presetAvatarId={isOwner ? equippedPresetAvatarId : undefined}
+                  frameId={displayedFrameId}
+                  presetAvatarId={displayedPresetAvatarId}
                   size="xl"
                   className="h-24 w-24 sm:h-28 sm:w-28 text-3xl sm:text-4xl"
                 />
@@ -236,12 +253,12 @@ export function PublicProfilePage() {
                         <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground truncate">
                           {data.profile.displayName}
                         </h1>
-                        {ownerEquippedTitle && (
+                        {displayedEquippedTitle && (
                           <Badge
                             variant="secondary"
                             className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-semibold"
                           >
-                            {ownerEquippedTitle}
+                            {displayedEquippedTitle}
                           </Badge>
                         )}
                       </div>
@@ -449,23 +466,39 @@ export function PublicProfilePage() {
                               >
                                 <div>
                                   {/* Portada */}
-                                  <div className="relative aspect-2/3 w-full overflow-hidden rounded-lg bg-muted shadow-2xs">
-                                    <CoverImage
-                                      src={item.coverUrl}
-                                      alt={item.title}
-                                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                                    />
-                                    {status && (
-                                      <div className="absolute top-1.5 left-1.5">
-                                        <Badge
-                                          variant="secondary"
-                                          className="text-3xs py-0 px-1.5 backdrop-blur-md bg-background/85 font-medium shadow-2xs"
-                                        >
-                                          {status.label}
-                                        </Badge>
+                                  {(() => {
+                                    const isWideGameCover =
+                                      activeCollection.provider === 'rawg' &&
+                                      !item.meta?.steamAppId &&
+                                      !item.coverUrl?.includes('library_600x900');
+                                    const fallbackSrc =
+                                      typeof item.meta?.fallbackCoverUrl === 'string'
+                                        ? item.meta.fallbackCoverUrl
+                                        : undefined;
+
+                                    return (
+                                      <div className="relative w-full overflow-hidden rounded-lg bg-muted shadow-2xs">
+                                        <CoverImage
+                                          src={item.coverUrl}
+                                          fallbackSrc={fallbackSrc}
+                                          alt={item.title}
+                                          aspectRatio={isWideGameCover ? 'four-three' : 'portrait'}
+                                          fitMode={isWideGameCover ? 'contain-blur' : 'auto'}
+                                          className="w-full transition-transform group-hover:scale-105"
+                                        />
+                                        {status && (
+                                          <div className="absolute top-1.5 left-1.5 z-20">
+                                            <Badge
+                                              variant="secondary"
+                                              className="text-3xs py-0 px-1.5 backdrop-blur-md bg-background/85 font-medium shadow-2xs"
+                                            >
+                                              {status.label}
+                                            </Badge>
+                                          </div>
+                                        )}
                                       </div>
-                                    )}
-                                  </div>
+                                    );
+                                  })()}
 
                                   {/* Título */}
                                   <h3 className="mt-2 font-heading text-xs sm:text-sm font-bold text-foreground line-clamp-2">

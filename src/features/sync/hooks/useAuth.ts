@@ -162,13 +162,14 @@ export function useAuth(): UseAuthReturn {
 
     try {
       if (isSupabaseConfigured && supabase) {
-        // Cierre global en segundo plano sin bloquear si la red móvil tarda
-        void supabase.auth.signOut().catch(() => undefined);
-        // Cierre local inmediato para limpiar el almacenamiento de sesión de Supabase
-        await supabase.auth.signOut({ scope: 'local' });
+        // Cierre local inmediato sin petición global que pueda devolver 403 si el token ya expiró
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error && error.status !== 401 && error.status !== 403) {
+          console.warn('Aviso al cerrar sesión local en Supabase:', error.message);
+        }
       }
-    } catch (err: unknown) {
-      console.error('Error al cerrar sesión en Supabase:', err);
+    } catch {
+      // Ignorar errores de sesión ya caducada al cerrar sesión
     } finally {
       toast.info('Sesión cerrada. Ahora estás en modo local.');
     }

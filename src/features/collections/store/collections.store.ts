@@ -40,7 +40,13 @@ export const useCollectionsStore = create<CollectionsState>()(
       updateCollection: (id, patch) =>
         set((state) => ({
           collections: state.collections.map((col) =>
-            col.id === id ? { ...col, ...patch } : col
+            col.id === id
+              ? {
+                  ...col,
+                  ...patch,
+                  updatedAt: patch.updatedAt ?? new Date().toISOString(),
+                }
+              : col
           ),
         })),
 

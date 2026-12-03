@@ -3,6 +3,8 @@ import type { Collection } from '@/interfaces/collection.interface';
 import type { CreateCollectionParams } from '@/features/collections/core/templates';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useItemsStore } from '@/features/items/store/items.store';
+import { useSyncStore } from '@/features/sync/store/sync.store';
+import { triggerManualSyncNow } from '@/features/sync/hooks/useSyncEngine';
 import { reconcileOrphanItems } from '@/features/collections/core/reconciliation';
 import { CollectionForm } from './CollectionForm';
 import {
@@ -57,7 +59,13 @@ export function EditCollectionSheet({
         icon: params.icon,
         accentColor: params.accentColor,
         statuses: params.statuses,
+        isPublic: params.isPublic,
+        updatedAt: now,
       });
+
+      if (useSyncStore.getState().user) {
+        void triggerManualSyncNow();
+      }
 
       toast.success(`Colección "${params.name}" actualizada con éxito.`);
       onOpenChange(false);
@@ -84,7 +92,7 @@ export function EditCollectionSheet({
 
         {open && (
           <CollectionForm
-            key={`${collection.id}-${collection.name}`}
+            key={`${collection.id}-${collection.name}-${String(collection.isPublic ?? true)}`}
             initialValues={{
               name: collection.name,
               description: collection.description,
@@ -92,6 +100,7 @@ export function EditCollectionSheet({
               accentColor: collection.accentColor,
               provider: collection.provider,
               statuses: collection.statuses,
+              isPublic: collection.isPublic ?? true,
             }}
             hideProvider={true}
             submitLabel="Guardar cambios"

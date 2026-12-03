@@ -7,6 +7,7 @@ export type CoverFitMode = 'cover' | 'contain-blur' | 'auto';
 
 export interface Props {
   src?: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   aspectRatio?: CoverAspectRatio;
@@ -22,22 +23,38 @@ const ASPECT_CLASSES: Record<CoverAspectRatio, string> = {
 
 export function CoverImage({
   src,
+  fallbackSrc,
   alt,
   className,
   aspectRatio = 'portrait',
   fitMode = 'cover',
 }: Props) {
   const [prevSrc, setPrevSrc] = useState(src);
+  const [prevFallback, setPrevFallback] = useState(fallbackSrc);
+  const [activeSrc, setActiveSrc] = useState<string | undefined>(src || fallbackSrc);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(() =>
-    src ? 'loading' : 'error'
+    src || fallbackSrc ? 'loading' : 'error'
   );
   const [detectedRatioMismatch, setDetectedRatioMismatch] = useState(false);
 
-  if (src !== prevSrc) {
+  if (src !== prevSrc || fallbackSrc !== prevFallback) {
     setPrevSrc(src);
-    setStatus(src ? 'loading' : 'error');
+    setPrevFallback(fallbackSrc);
+    const nextSrc = src || fallbackSrc;
+    setActiveSrc(nextSrc);
+    setStatus(nextSrc ? 'loading' : 'error');
     setDetectedRatioMismatch(false);
   }
+
+  const handleImageError = () => {
+    if (fallbackSrc && activeSrc !== fallbackSrc) {
+      setActiveSrc(fallbackSrc);
+      setStatus('loading');
+      setDetectedRatioMismatch(false);
+      return;
+    }
+    setStatus('error');
+  };
 
   const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
     setStatus('loaded');
@@ -77,9 +94,9 @@ export function CoverImage({
         />
       )}
 
-      {status !== 'error' && src && useBlurredContain && (
+      {status !== 'error' && activeSrc && useBlurredContain && (
         <img
-          src={src}
+          src={activeSrc}
           alt=""
           aria-hidden="true"
           loading="lazy"
@@ -90,13 +107,13 @@ export function CoverImage({
         />
       )}
 
-      {status !== 'error' && src && (
+      {status !== 'error' && activeSrc && (
         <img
-          src={src}
+          src={activeSrc}
           alt={alt}
           loading="lazy"
           onLoad={handleImageLoad}
-          onError={() => setStatus('error')}
+          onError={handleImageError}
           className={cn(
             'relative z-1 h-full w-full transition-opacity duration-300',
             useBlurredContain ? 'object-contain p-1 rounded-md' : 'object-cover',

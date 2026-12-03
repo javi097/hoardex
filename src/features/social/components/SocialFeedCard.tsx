@@ -29,6 +29,10 @@ import { CoverImage } from '@/components/custom/CoverImage';
 import { StarRating } from '@/components/custom/StarRating';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
+import {
+  getEquippedTitleLabel,
+  getRewardById,
+} from '@/features/gamification/core/rewards';
 import { CollectionIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import {
@@ -157,10 +161,26 @@ export function SocialFeedCard({
   const [prevHighlighted, setPrevHighlighted] = useState(isHighlighted);
   const [isCommentsOpen, setIsCommentsOpen] = useState(defaultCommentsOpen);
   const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
+  const equippedTitleId = useGamificationStore((state) => state.equippedTitleId);
+  const totalXp = useGamificationStore((state) => state.totalXp);
   const equippedPresetAvatarId = useGamificationStore(
     (state) => state.equippedPresetAvatarId
   );
   const isOwnEvent = Boolean(currentUserId && event.author.id === currentUserId);
+  const resolvedFrameId = isOwnEvent
+    ? equippedFrameId
+    : (event.author.equippedFrameId ?? undefined);
+  const resolvedPresetAvatarId = isOwnEvent
+    ? equippedPresetAvatarId
+    : (event.author.equippedPresetAvatarId ?? undefined);
+  const authorEquippedTitle = isOwnEvent
+    ? equippedTitleId !== 'title_initiated'
+      ? getEquippedTitleLabel(equippedTitleId, totalXp)
+      : null
+    : event.author.equippedTitleId &&
+        event.author.equippedTitleId !== 'title_initiated'
+      ? (getRewardById(event.author.equippedTitleId)?.name ?? null)
+      : null;
 
   if (isHighlighted !== prevHighlighted) {
     setPrevHighlighted(isHighlighted);
@@ -249,8 +269,8 @@ export function SocialFeedCard({
               avatarUrl={event.author.avatarUrl}
               displayName={event.author.displayName}
               username={event.author.username}
-              frameId={isOwnEvent ? equippedFrameId : undefined}
-              presetAvatarId={isOwnEvent ? equippedPresetAvatarId : undefined}
+              frameId={resolvedFrameId}
+              presetAvatarId={resolvedPresetAvatarId}
               size="sm"
             />
           </Link>
@@ -262,6 +282,16 @@ export function SocialFeedCard({
             >
               {event.author.displayName}
             </Link>{' '}
+            {authorEquippedTitle && (
+              <>
+                <Badge
+                  variant="secondary"
+                  className="align-middle bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px] font-semibold px-1.5 py-0"
+                >
+                  {authorEquippedTitle}
+                </Badge>{' '}
+              </>
+            )}
             <Link
               to={profileUrl}
               className="font-mono text-2xs sm:text-xs text-muted-foreground hover:text-foreground"

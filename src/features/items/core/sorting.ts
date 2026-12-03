@@ -142,6 +142,7 @@ export interface UpdateItemDetailsPatch {
   subtitle?: string;
   releaseYear?: number;
   coverUrl?: string;
+  meta?: Record<string, string | number | boolean>;
   rating?: number;
   notes?: string;
   statusId?: string;

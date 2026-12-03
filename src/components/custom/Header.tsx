@@ -294,8 +294,13 @@ export function Header({ className }: Props) {
           className="w-[88vw] max-w-sm overflow-y-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]"
         >
           <SheetHeader className="text-left pb-3">
-            <div className="flex items-center gap-3 pr-6">
-              {user ? (
+            {user && username ? (
+              <Link
+                to={`/u/${username}`}
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label={`Ver mi perfil (@${username})`}
+                className="flex items-center gap-3 pr-6 -mx-2 px-2 py-1.5 rounded-xl transition-colors hover:bg-muted/70 active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <FramedAvatar
                   avatarUrl={profile?.avatarUrl}
                   displayName={displayName}
@@ -304,24 +309,43 @@ export function Header({ className }: Props) {
                   presetAvatarId={equippedPresetAvatarId}
                   size="md"
                 />
-              ) : (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground">
-                  <Layers className="h-5 w-5" />
+                <div className="min-w-0 flex-1">
+                  <SheetTitle className="text-base font-bold truncate">
+                    {displayName}
+                  </SheetTitle>
+                  <SheetDescription className="text-xs truncate">
+                    @{username}
+                  </SheetDescription>
                 </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <SheetTitle className="text-base font-bold truncate">
-                  {user ? displayName : 'Hoardex'}
-                </SheetTitle>
-                <SheetDescription className="text-xs truncate">
-                  {user
-                    ? username
-                      ? `@${username}`
-                      : user.email
-                    : 'Modo invitado en memoria'}
-                </SheetDescription>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3 pr-6">
+                {user ? (
+                  <FramedAvatar
+                    avatarUrl={profile?.avatarUrl}
+                    displayName={displayName}
+                    username={username}
+                    frameId={equippedFrameId}
+                    presetAvatarId={equippedPresetAvatarId}
+                    size="md"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground">
+                    <Layers className="h-5 w-5" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <SheetTitle className="text-base font-bold truncate">
+                    {user ? displayName : 'Hoardex'}
+                  </SheetTitle>
+                  <SheetDescription className="text-xs truncate">
+                    {user
+                      ? user.email
+                      : 'Modo invitado en memoria'}
+                  </SheetDescription>
+                </div>
               </div>
-            </div>
+            )}
           </SheetHeader>
 
           <div className="mt-2 space-y-5">
@@ -423,7 +447,7 @@ export function Header({ className }: Props) {
                       className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
                     >
                       <ExternalLink className="h-4 w-4 text-primary" />
-                      <span>Ver mi perfil público</span>
+                      <span>Ver mi perfil</span>
                     </button>
                   )}
 

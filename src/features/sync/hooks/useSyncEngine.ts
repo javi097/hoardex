@@ -17,6 +17,15 @@ import {
   reconcileEntitiesLWW,
   reconcileGamification,
 } from '../core/reconciliation';
+import {
+  clearPendingCosmeticsPush,
+  extractEquippedCosmeticsFromSource,
+  hasPendingCosmeticsPush,
+  mergeCloudCosmeticsSources,
+  persistEquippedRewardsToCloud,
+} from '../core/cosmeticsSync';
+import { useProfileStore } from '@/features/users/store/profile.store';
+import { DEFAULT_EQUIPPED_REWARDS } from '@/features/gamification/core/rewards';
 import type {
   PersistedGamificationData,
   SyncStatus,
@@ -290,20 +299,90 @@ async function executeSyncNow(): Promise<void> {
 
     useSyncStore.getState().clearSyncedDeletions(collectionIds, itemIds);
 
-    // 2. Descargar estado remoto de Supabase en paralelo
-    const [colRes, itemRes, gamRes] = await Promise.all([
-      supabase.from('collections').select('*').eq('user_id', currentUser.id),
-      supabase.from('items').select('*').eq('user_id', currentUser.id),
-      supabase
-        .from('gamification_state')
-        .select('*')
-        .eq('user_id', currentUser.id)
-        .maybeSingle(),
-    ]);
+    // 2. Descargar estado remoto de Supabase en paralelo (incluyendo cosméticos del perfil/auth)
+    const [colRes, itemRes, gamRes, profileCosmeticsRes, authUserRes] =
+      await Promise.all([
+        supabase.from('collections').select('*').eq('user_id', currentUser.id),
+        supabase.from('items').select('*').eq('user_id', currentUser.id),
+        supabase
+          .from('gamification_state')
+          .select('*')
+          .eq('user_id', currentUser.id)
+          .maybeSingle(),
+        Promise.resolve(
+          supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', currentUser.id)
+            .maybeSingle()
+        ).catch(() => ({ data: null, error: null })),
+        typeof supabase.auth?.getUser === 'function'
+          ? supabase.auth.getUser().catch(() => ({ data: { user: null } }))
+          : Promise.resolve({ data: { user: null } }),
+      ]);
 
     if (colRes.error) throw colRes.error;
     if (itemRes.error) throw itemRes.error;
     if (gamRes.error) throw gamRes.error;
+
+    const remoteProfileCosmetics =
+      !profileCosmeticsRes.error &&
+      profileCosmeticsRes.data &&
+      typeof profileCosmeticsRes.data === 'object'
+        ? extractEquippedCosmeticsFromSource(
+            profileCosmeticsRes.data as Record<string, unknown>
+          )
+        : {};
+    const authMetadata =
+      (authUserRes.data?.user?.user_metadata as Record<string, unknown> | undefined) ??
+      (currentUser.user_metadata as Record<string, unknown> | undefined);
+    const remoteGamBase = gamRes.data
+      ? mapGamificationRowToState(gamRes.data)
+      : null;
+
+    const gamCosmeticsSource: Record<string, unknown> | null = remoteGamBase
+      ? {
+          ...(remoteGamBase.equippedFrameId !== undefined
+            ? { equipped_frame_id: remoteGamBase.equippedFrameId }
+            : {}),
+          ...(remoteGamBase.equippedTitleId !== undefined
+            ? { equipped_title_id: remoteGamBase.equippedTitleId }
+            : {}),
+          ...(remoteGamBase.equippedPresetAvatarId !== undefined
+            ? { equipped_preset_avatar_id: remoteGamBase.equippedPresetAvatarId }
+            : {}),
+        }
+      : null;
+
+    const mergedProfileAndGam = mergeCloudCosmeticsSources(
+      {
+        ...(remoteProfileCosmetics.equippedFrameId !== undefined
+          ? { equipped_frame_id: remoteProfileCosmetics.equippedFrameId }
+          : {}),
+        ...(remoteProfileCosmetics.equippedTitleId !== undefined
+          ? { equipped_title_id: remoteProfileCosmetics.equippedTitleId }
+          : {}),
+        ...(remoteProfileCosmetics.equippedPresetAvatarId !== undefined
+          ? { equipped_preset_avatar_id: remoteProfileCosmetics.equippedPresetAvatarId }
+          : {}),
+      },
+      gamCosmeticsSource
+    );
+
+    const cloudCosmetics = mergeCloudCosmeticsSources(
+      {
+        ...(mergedProfileAndGam.equippedFrameId !== undefined
+          ? { equipped_frame_id: mergedProfileAndGam.equippedFrameId }
+          : {}),
+        ...(mergedProfileAndGam.equippedTitleId !== undefined
+          ? { equipped_title_id: mergedProfileAndGam.equippedTitleId }
+          : {}),
+        ...(mergedProfileAndGam.equippedPresetAvatarId !== undefined
+          ? { equipped_preset_avatar_id: mergedProfileAndGam.equippedPresetAvatarId }
+          : {}),
+      },
+      authMetadata
+    );
 
     // 3. Mapear datos remotos y filtrar tombstones (incluidos borrados ocurridos en paralelo)
     const { deletedColSet, deletedItemSet } = getActiveTombstoneSets();
@@ -318,9 +397,6 @@ async function executeSyncNow(): Promise<void> {
       (item) =>
         !deletedColSet.has(item.collectionId) && !deletedItemSet.has(item.id)
     );
-    const remoteGam = gamRes.data
-      ? mapGamificationRowToState(gamRes.data)
-      : null;
 
     // 4. Leer estado local actual y aplicar el mismo escudo anti-resurrección
     const localCols = deduplicateById(
@@ -331,6 +407,17 @@ async function executeSyncNow(): Promise<void> {
         !deletedColSet.has(item.collectionId) && !deletedItemSet.has(item.id)
     );
     const currentGam = useGamificationStore.getState();
+    const hasCloudCosmetics =
+      cloudCosmetics.equippedFrameId !== undefined ||
+      cloudCosmetics.equippedTitleId !== undefined ||
+      cloudCosmetics.equippedPresetAvatarId !== undefined;
+    const hasLocalCustomCosmetics =
+      currentGam.equippedFrameId !== DEFAULT_EQUIPPED_REWARDS.frameId ||
+      currentGam.equippedTitleId !== DEFAULT_EQUIPPED_REWARDS.titleId ||
+      currentGam.equippedPresetAvatarId !== DEFAULT_EQUIPPED_REWARDS.presetAvatarId;
+
+    const hasLocalPendingCosmetics = hasPendingCosmeticsPush();
+
     const localGam: PersistedGamificationData = {
       totalXp: currentGam.totalXp,
       streak: currentGam.streak,
@@ -338,7 +425,32 @@ async function executeSyncNow(): Promise<void> {
       claimedChallengeIds: currentGam.claimedChallengeIds,
       rewardedCollectionIds: currentGam.rewardedCollectionIds,
       xpHistory: currentGam.xpHistory,
+      ...(hasLocalPendingCosmetics || !hasCloudCosmetics
+        ? {
+            equippedFrameId: currentGam.equippedFrameId,
+            equippedTitleId: currentGam.equippedTitleId,
+            equippedPresetAvatarId: currentGam.equippedPresetAvatarId,
+          }
+        : {}),
     };
+
+    const remoteGam: PersistedGamificationData | null =
+      remoteGamBase || hasCloudCosmetics
+        ? {
+            totalXp: remoteGamBase?.totalXp ?? 0,
+            streak: remoteGamBase?.streak ?? {
+              currentStreak: 0,
+              longestStreak: 0,
+              lastActivityDate: null,
+              isActiveToday: false,
+            },
+            unlockedAchievements: remoteGamBase?.unlockedAchievements ?? [],
+            claimedChallengeIds: remoteGamBase?.claimedChallengeIds ?? [],
+            rewardedCollectionIds: remoteGamBase?.rewardedCollectionIds ?? [],
+            xpHistory: remoteGamBase?.xpHistory ?? [],
+            ...cloudCosmetics,
+          }
+        : null;
 
     // 5. Conciliar deterministamente mediante LWW y unión idempotente sin duplicados
     const reconciledCols = deduplicateById(
@@ -353,6 +465,27 @@ async function executeSyncNow(): Promise<void> {
     const reconciledGam = remoteGam
       ? reconcileGamification(localGam, remoteGam)
       : localGam;
+
+    if (hasLocalPendingCosmetics || (!hasCloudCosmetics && hasLocalCustomCosmetics)) {
+      await persistEquippedRewardsToCloud({
+        equippedFrameId: currentGam.equippedFrameId,
+        equippedTitleId: currentGam.equippedTitleId,
+        equippedPresetAvatarId: currentGam.equippedPresetAvatarId,
+      });
+      clearPendingCosmeticsPush();
+    } else if (hasCloudCosmetics) {
+      useProfileStore.getState().updateProfile({
+        ...(reconciledGam.equippedFrameId !== undefined
+          ? { equippedFrameId: reconciledGam.equippedFrameId }
+          : {}),
+        ...(reconciledGam.equippedTitleId !== undefined
+          ? { equippedTitleId: reconciledGam.equippedTitleId }
+          : {}),
+        ...(reconciledGam.equippedPresetAvatarId !== undefined
+          ? { equippedPresetAvatarId: reconciledGam.equippedPresetAvatarId }
+          : {}),
+      });
+    }
 
     // 6. Hidratar stores locales sin disparar el listener de mutaciones
     syncRuntime.isHydrating = true;
@@ -386,6 +519,28 @@ async function executeSyncNow(): Promise<void> {
             'Error al sincronizar colecciones con Supabase:',
             upsertColError
           );
+          const errCode =
+            typeof upsertColError === 'object' &&
+            upsertColError !== null &&
+            'code' in upsertColError
+              ? (upsertColError as { code?: unknown }).code
+              : undefined;
+          const errMsg = extractSyncErrorMessage(upsertColError);
+          if (
+            errCode === '42703' ||
+            errCode === 'PGRST204' ||
+            errMsg.includes('is_public')
+          ) {
+            toast.warning(
+              'Falta la columna is_public en Supabase para sincronizar colecciones privadas.',
+              {
+                id: 'hoardex-missing-is-public',
+                description:
+                  'Tus colecciones privadas siguen protegidas en local. Ejecuta supabase/schema.sql para habilitar la sincronización de privacidad.',
+              }
+            );
+            continue;
+          }
           throw upsertColError;
         }
       }

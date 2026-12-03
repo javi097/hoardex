@@ -12,6 +12,9 @@ export interface Profile {
   avatarUrl: string | null;
   bio: string | null;
   isPublic: boolean;
+  equippedFrameId?: string | null;
+  equippedTitleId?: string | null;
+  equippedPresetAvatarId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,6 +29,9 @@ export type ProfileRow = {
   avatar_url: string | null;
   bio: string | null;
   is_public: boolean;
+  equipped_frame_id?: string | null;
+  equipped_title_id?: string | null;
+  equipped_preset_avatar_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -39,6 +45,9 @@ export interface UpdateProfileParams {
   avatarUrl?: string | null;
   bio?: string | null;
   isPublic?: boolean;
+  equippedFrameId?: string | null;
+  equippedTitleId?: string | null;
+  equippedPresetAvatarId?: string | null;
 }
 
 /**

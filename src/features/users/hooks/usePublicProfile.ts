@@ -139,12 +139,15 @@ export function usePublicProfile(username: string | undefined): UsePublicProfile
           console.error('Error al consultar colecciones públicas:', colErr);
         }
 
-        const publicCols: Collection[] = ((colRows as CollectionRow[] | null) ?? []).map(
-          mapCollectionRowToCollection
-        );
+        const publicCols: Collection[] = (
+          (colRows as CollectionRow[] | null) ?? []
+        )
+          .map(mapCollectionRowToCollection)
+          .filter((c) => c.isPublic !== false);
 
         let publicItems: Item[] = [];
         const colIds = publicCols.map((c) => c.id);
+        const publicColIdSet = new Set(colIds);
 
         if (colIds.length > 0) {
           const { data: itemRows, error: itemErr } = await supabase
@@ -156,7 +159,9 @@ export function usePublicProfile(username: string | undefined): UsePublicProfile
             console.error('Error al consultar ítems públicos:', itemErr);
           }
 
-          publicItems = ((itemRows as ItemRow[] | null) ?? []).map(mapItemRowToItem);
+          publicItems = ((itemRows as ItemRow[] | null) ?? [])
+            .map(mapItemRowToItem)
+            .filter((item) => publicColIdSet.has(item.collectionId));
         }
 
         const { data: gamRow, error: gamErr } = await supabase
@@ -166,7 +171,24 @@ export function usePublicProfile(username: string | undefined): UsePublicProfile
           .maybeSingle();
 
         if (gamErr) {
-          console.error('Error al consultar gamificación pública:', gamErr);
+          const gamCode =
+            typeof gamErr === 'object' && 'code' in gamErr
+              ? String((gamErr as { code?: unknown }).code)
+              : '';
+          const gamStatus =
+            typeof gamErr === 'object' && 'status' in gamErr
+              ? Number((gamErr as { status?: unknown }).status)
+              : 0;
+          const isAuthRestricted =
+            !viewerId ||
+            gamStatus === 401 ||
+            gamStatus === 403 ||
+            gamCode === '42501' ||
+            gamCode === 'PGRST301';
+
+          if (!isAuthRestricted) {
+            console.error('Error al consultar gamificación pública:', gamErr);
+          }
         }
 
         const typedGamRow = gamRow as Partial<GamificationStateRow> | null;

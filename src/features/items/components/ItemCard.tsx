@@ -35,11 +35,20 @@ export interface Props {
   className?: string;
 }
 
-function getCoverConfigForProvider(provider?: ProviderType): {
+function getCoverConfigForProvider(
+  provider?: ProviderType,
+  item?: Item
+): {
   aspectRatio: CoverAspectRatio;
   fitMode: CoverFitMode;
 } {
   if (provider === 'rawg') {
+    const hasSteamVertical =
+      Boolean(item?.meta?.steamAppId) ||
+      Boolean(item?.coverUrl?.includes('library_600x900'));
+    if (hasSteamVertical) {
+      return { aspectRatio: 'portrait', fitMode: 'auto' };
+    }
     return { aspectRatio: 'four-three', fitMode: 'contain-blur' };
   }
   if (provider === 'musicbrainz' || provider === 'bgg') {
@@ -140,11 +149,16 @@ export function ItemCard({
           {/* Carátula y badges */}
           <div className="relative">
             {(() => {
-              const coverConfig = getCoverConfigForProvider(provider);
+              const coverConfig = getCoverConfigForProvider(provider, item);
+              const fallbackSrc =
+                typeof item.meta?.fallbackCoverUrl === 'string'
+                  ? item.meta.fallbackCoverUrl
+                  : undefined;
               return (
                 <div className="overflow-hidden rounded-lg shadow-2xs">
                   <CoverImage
                     src={item.coverUrl}
+                    fallbackSrc={fallbackSrc}
                     alt={item.title}
                     aspectRatio={coverConfig.aspectRatio}
                     fitMode={coverConfig.fitMode}

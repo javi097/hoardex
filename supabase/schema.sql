@@ -4,7 +4,7 @@
 -- ==============================================================================
 
 -- 1. TABLA: profiles
--- Almacena la identidad pública, @username y biografía de cada usuario registrado.
+-- Almacena la identidad pública, @username, biografía y cosméticos equipados de cada usuario registrado.
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text unique not null check (username ~ '^[a-z0-9_]{3,20}$'),
@@ -12,9 +12,16 @@ create table if not exists public.profiles (
   avatar_url text,
   bio text check (char_length(bio) <= 280),
   is_public boolean not null default true,
+  equipped_frame_id text,
+  equipped_title_id text,
+  equipped_preset_avatar_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.profiles add column if not exists equipped_frame_id text;
+alter table public.profiles add column if not exists equipped_title_id text;
+alter table public.profiles add column if not exists equipped_preset_avatar_id text;
 
 -- 2. TABLA: collections
 -- Almacena las colecciones creadas por cada usuario con bandera de visibilidad.
@@ -62,8 +69,15 @@ create table if not exists public.gamification_state (
   claimed_challenge_ids jsonb not null default '[]'::jsonb,
   rewarded_collection_ids jsonb not null default '[]'::jsonb,
   xp_history jsonb not null default '[]'::jsonb,
+  equipped_frame_id text,
+  equipped_title_id text,
+  equipped_preset_avatar_id text,
   updated_at timestamptz not null default now()
 );
+
+alter table public.gamification_state add column if not exists equipped_frame_id text;
+alter table public.gamification_state add column if not exists equipped_title_id text;
+alter table public.gamification_state add column if not exists equipped_preset_avatar_id text;
 
 -- 5. TABLA: friendships
 -- Almacena solicitudes y relaciones de amistad entre usuarios.

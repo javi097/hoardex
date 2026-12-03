@@ -317,4 +317,35 @@ describe('PublicProfilePage', () => {
       expect(toast.success).toHaveBeenCalledWith('Enlace al perfil copiado');
     });
   });
+
+  it('displays visitor equipped frame, preset avatar and equipped title from public profile', () => {
+    mockUsePublicProfileResult = {
+      ...mockUsePublicProfileResult,
+      isLoading: false,
+      isPrivate: false,
+      isOwner: false,
+      data: {
+        ...samplePublicData,
+        profile: {
+          ...samplePublicData.profile,
+          equippedFrameId: 'frame_cyber',
+          equippedTitleId: 'title_expert_curator',
+          equippedPresetAvatarId: 'avatar_golden_vinyl',
+        },
+      },
+    };
+
+    renderProfilePage('/u/alex');
+
+    expect(screen.getByText('Curador Experto')).toBeDefined();
+    expect(screen.getByTestId('user-avatar').getAttribute('data-frame')).toBe(
+      'frame_cyber'
+    );
+  });
+
+  it('renders horizontal rawg covers with contain-blur in public profile item grid without cropping', () => {
+    const { container } = renderProfilePage('/u/alex');
+    const coverContainers = container.querySelectorAll('[data-fit-mode="contain-blur"]');
+    expect(coverContainers.length).toBeGreaterThan(0);
+  });
 });

@@ -114,7 +114,7 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('menu')).toBeDefined();
     expect(screen.getByText('@gamer_pro')).toBeDefined();
     expect(
-      screen.getByRole('menuitem', { name: /Ver mi perfil público/i })
+      screen.getByRole('menuitem', { name: /^Ver mi perfil$/i })
     ).toBeDefined();
     expect(
       screen.getByRole('menuitem', { name: /Editar perfil/i })
@@ -133,7 +133,7 @@ describe('AccountMenu', () => {
     expect(screen.queryByText(/Modo local/i)).toBeNull();
   });
 
-  it('navigates to /u/:username when clicking Ver mi perfil público', async () => {
+  it('navigates to /u/:username when clicking Ver mi perfil', async () => {
     useProfileStore.getState().setProfile({
       id: 'usr-123',
       username: 'alex',
@@ -153,7 +153,7 @@ describe('AccountMenu', () => {
     );
 
     const publicProfileBtn = screen.getByRole('menuitem', {
-      name: /Ver mi perfil público/i,
+      name: /^Ver mi perfil$/i,
     });
     await user.click(publicProfileBtn);
 

@@ -113,18 +113,35 @@ export function CollectionCard({ collection, items, className }: Props) {
       <div className="mt-4 pt-3 border-t border-zinc-200/80 dark:border-border/50">
         {recentCovers.length > 0 ? (
           <div className="flex items-center gap-1.5 mb-3">
-            {recentCovers.map((item) => (
-              <div
-                key={item.id}
-                className="h-12 w-9 shrink-0 overflow-hidden rounded shadow-xs"
-              >
-                <CoverImage
-                  src={item.coverUrl}
-                  alt={item.title}
-                  className="h-full w-full"
-                />
-              </div>
-            ))}
+            {recentCovers.map((item) => {
+              const isWideGameCover =
+                collection.provider === 'rawg' &&
+                !item.meta?.steamAppId &&
+                !item.coverUrl?.includes('library_600x900');
+              const fallbackSrc =
+                typeof item.meta?.fallbackCoverUrl === 'string'
+                  ? item.meta.fallbackCoverUrl
+                  : undefined;
+
+              return (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'h-12 shrink-0 overflow-hidden rounded shadow-xs',
+                    isWideGameCover ? 'w-16' : 'w-9'
+                  )}
+                >
+                  <CoverImage
+                    src={item.coverUrl}
+                    fallbackSrc={fallbackSrc}
+                    alt={item.title}
+                    aspectRatio={isWideGameCover ? 'four-three' : 'portrait'}
+                    fitMode={isWideGameCover ? 'contain-blur' : 'auto'}
+                    className="h-full w-full"
+                  />
+                </div>
+              );
+            })}
             {totalCount > recentCovers.length && (
               <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold text-muted-foreground">
                 +{totalCount - recentCovers.length}

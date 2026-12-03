@@ -217,4 +217,49 @@ describe('CollectionPage', () => {
       .map((h) => h.textContent);
     expect(headings).toEqual(['Celeste', 'Hollow Knight']);
   });
+
+  it('upgrades existing horizontal rawg game covers to vertical Steam covers when clicking Completar portadas', async () => {
+    const coverSpy = vi
+      .spyOn(providers, 'fetchCoverForProvider')
+      .mockResolvedValue(
+        'https://cdn.akamai.steamstatic.com/steam/apps/504230/library_600x900.jpg'
+      );
+
+    useItemsStore.setState({
+      items: [
+        {
+          id: 'item-rawg-old',
+          collectionId: 'col-1',
+          title: 'Celeste',
+          releaseYear: 2018,
+          coverUrl: 'https://media.rawg.io/media/games/celeste-wide.jpg',
+          statusId: 'st-1',
+          xpAwarded: true,
+          meta: {},
+          createdAt: '2026-01-03T00:00:00Z',
+          updatedAt: '2026-01-03T00:00:00Z',
+        },
+      ],
+    });
+
+    renderPage();
+
+    const completeBtn = screen.getByRole('button', {
+      name: /Completar portadas \(1\)/i,
+    });
+    fireEvent.click(completeBtn);
+
+    await waitFor(() => {
+      const updated = useItemsStore.getState().items[0];
+      expect(updated.coverUrl).toBe(
+        'https://cdn.akamai.steamstatic.com/steam/apps/504230/library_600x900.jpg'
+      );
+      expect(updated.meta.steamAppId).toBe('504230');
+      expect(updated.meta.fallbackCoverUrl).toBe(
+        'https://media.rawg.io/media/games/celeste-wide.jpg'
+      );
+    });
+
+    coverSpy.mockRestore();
+  });
 });

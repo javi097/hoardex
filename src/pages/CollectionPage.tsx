@@ -136,7 +136,14 @@ export function CollectionPage() {
 
   const isMoviesCollection = isMoviesOrSeriesCollection(collection);
   const effectiveProvider = resolveEffectiveProvider(collection);
-  const itemsWithoutCover = items.filter((item) => !item.coverUrl?.trim());
+  const itemsWithoutCover = items.filter((item) => {
+    if (!item.coverUrl?.trim()) return true;
+    return (
+      effectiveProvider === 'rawg' &&
+      !item.meta?.steamAppId &&
+      !item.coverUrl.includes('library_600x900')
+    );
+  });
   const updateItem = useItemsStore.getState().updateItem;
 
   const handleCompleteMissingCovers = async () => {
@@ -172,8 +179,36 @@ export function CollectionPage() {
             target.releaseYear,
             controller.signal
           );
-          if (coverUrl && !controller.signal.aborted) {
-            updateItem(target.id, { coverUrl }, new Date().toISOString());
+          if (
+            coverUrl &&
+            coverUrl !== target.coverUrl &&
+            !controller.signal.aborted
+          ) {
+            const steamMatch = /\/steam\/apps\/(\d+)\//i.exec(coverUrl);
+            const steamAppId = steamMatch?.[1];
+            const previousFallback =
+              typeof target.meta?.fallbackCoverUrl === 'string'
+                ? target.meta.fallbackCoverUrl
+                : target.coverUrl?.trim() || undefined;
+
+            updateItem(
+              target.id,
+              {
+                coverUrl,
+                ...(steamAppId
+                  ? {
+                      meta: {
+                        ...target.meta,
+                        steamAppId,
+                        ...(previousFallback
+                          ? { fallbackCoverUrl: previousFallback }
+                          : {}),
+                      },
+                    }
+                  : {}),
+              },
+              new Date().toISOString()
+            );
             addedCount += 1;
           }
         } catch {

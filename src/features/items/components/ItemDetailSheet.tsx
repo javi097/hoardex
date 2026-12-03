@@ -1,6 +1,15 @@
-import { useState } from 'react';
-import { Calendar, Clock, Trash2, Save, CheckCircle2 } from 'lucide-react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import {
+  Calendar,
+  Clock,
+  Trash2,
+  Save,
+  CheckCircle2,
+  Upload,
+  Loader2,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { compressImageToDataUrl } from '@/utils/imageCompressor';
 import type { Item } from '@/interfaces/item.interface';
 import type {
   Collection,
@@ -106,7 +115,34 @@ function ItemDetailContent({
   // Inicialización directa mediante key-based remount (cero useEffect)
   const [rating, setRating] = useState<number | undefined>(liveItem.rating);
   const [notes, setNotes] = useState<string>(liveItem.notes ?? '');
+  const [coverUrl, setCoverUrl] = useState<string>(liveItem.coverUrl ?? '');
+  const [isCompressingCover, setIsCompressingCover] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCoverFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsCompressingCover(true);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file, {
+        maxDimension: 800,
+        quality: 0.8,
+      });
+      setCoverUrl(compressedDataUrl);
+      toast.success('Portada optimizada. Pulsa «Guardar cambios» para aplicarla.');
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar la imagen seleccionada.'
+      );
+      e.target.value = '';
+    } finally {
+      setIsCompressingCover(false);
+    }
+  };
 
   const currentStatus =
     collection.statuses.find((s) => s.id === liveItem.statusId) ??
@@ -163,6 +199,7 @@ function ItemDetailContent({
       {
         rating,
         notes: notes.trim() ? notes.trim() : undefined,
+        coverUrl: coverUrl.trim() ? coverUrl.trim() : undefined,
         reviewXpAwarded: shouldAwardReviewXp ? true : liveItem.reviewXpAwarded,
       },
       now
@@ -208,7 +245,12 @@ function ItemDetailContent({
                 className={`${coverConfig.wrapperClass} shrink-0 overflow-hidden rounded-xl border border-border/70 shadow-sm bg-muted`}
               >
                 <CoverImage
-                  src={liveItem.coverUrl}
+                  src={coverUrl.trim() || liveItem.coverUrl}
+                  fallbackSrc={
+                    typeof liveItem.meta?.fallbackCoverUrl === 'string'
+                      ? liveItem.meta.fallbackCoverUrl
+                      : undefined
+                  }
                   alt={liveItem.title}
                   aspectRatio={coverConfig.aspectRatio}
                   fitMode={coverConfig.fitMode}
@@ -301,6 +343,39 @@ function ItemDetailContent({
               rows={4}
               className="resize-y"
             />
+          </div>
+
+          {/* Carátula personalizada comprimida */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="detail-item-cover">Portada personalizada</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={isCompressingCover}
+                onClick={() => coverFileInputRef.current?.click()}
+                className="gap-1.5"
+              >
+                {isCompressingCover ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Upload className="h-3 w-3" />
+                )}
+                <span>Subir imagen</span>
+              </Button>
+              <input
+                ref={coverFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => void handleCoverFileChange(e)}
+                aria-label="Subir nueva portada del ítem"
+                className="hidden"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              JPG, PNG o WebP · Máx. 3 MB
+            </p>
           </div>
 
           {/* Botón guardar cambios */}

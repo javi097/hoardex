@@ -68,6 +68,15 @@ export function mapProfileRowToProfile(row: ProfileRow): Profile {
     avatarUrl: row.avatar_url ?? null,
     bio: row.bio ?? null,
     isPublic: row.is_public ?? true,
+    ...(row.equipped_frame_id !== undefined
+      ? { equippedFrameId: row.equipped_frame_id }
+      : {}),
+    ...(row.equipped_title_id !== undefined
+      ? { equippedTitleId: row.equipped_title_id }
+      : {}),
+    ...(row.equipped_preset_avatar_id !== undefined
+      ? { equippedPresetAvatarId: row.equipped_preset_avatar_id }
+      : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -85,6 +94,15 @@ export function mapProfileToRow(
   if (profile.avatarUrl !== undefined) row.avatar_url = profile.avatarUrl;
   if (profile.bio !== undefined) row.bio = profile.bio;
   if (profile.isPublic !== undefined) row.is_public = profile.isPublic;
+  if (profile.equippedFrameId !== undefined) {
+    row.equipped_frame_id = profile.equippedFrameId;
+  }
+  if (profile.equippedTitleId !== undefined) {
+    row.equipped_title_id = profile.equippedTitleId;
+  }
+  if (profile.equippedPresetAvatarId !== undefined) {
+    row.equipped_preset_avatar_id = profile.equippedPresetAvatarId;
+  }
   if (profile.createdAt !== undefined) row.created_at = profile.createdAt;
   if (profile.updatedAt !== undefined) row.updated_at = profile.updatedAt;
   return row;

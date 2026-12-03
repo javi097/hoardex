@@ -47,6 +47,9 @@ export interface UserSearchResult {
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
+  equippedFrameId?: string | null;
+  equippedTitleId?: string | null;
+  equippedPresetAvatarId?: string | null;
 }
 
 /**

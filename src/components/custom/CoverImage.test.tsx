@@ -30,4 +30,25 @@ describe('CoverImage', () => {
     expect(img.className).toContain('opacity-100');
     expect(screen.queryByTestId('cover-placeholder')).toBeNull();
   });
+
+  it('switches to fallbackSrc on primary image error before showing placeholder', () => {
+    render(
+      <CoverImage
+        src="https://cdn.akamai.steamstatic.com/steam/apps/999/library_600x900.jpg"
+        fallbackSrc="https://media.rawg.io/media/games/fallback.jpg"
+        alt="Juego antiguo"
+      />
+    );
+
+    const primaryImg = screen.getByRole('img', { name: 'Juego antiguo' });
+    fireEvent.error(primaryImg);
+
+    const fallbackImg = screen.getByRole('img', { name: 'Juego antiguo' });
+    expect(fallbackImg.getAttribute('src')).toBe(
+      'https://media.rawg.io/media/games/fallback.jpg'
+    );
+
+    fireEvent.load(fallbackImg);
+    expect(screen.queryByTestId('cover-placeholder')).toBeNull();
+  });
 });

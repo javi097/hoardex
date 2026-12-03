@@ -38,6 +38,7 @@ import {
   getWeekBoundaries,
 } from '@/features/gamification/core/challenges';
 import { getEquippedTitleLabel } from '@/features/gamification/core/rewards';
+import { persistEquippedRewardsToCloud } from '@/features/sync/core/cosmeticsSync';
 import { calculateCollectorStats } from '@/features/gamification/core/stats';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
 import { AchievementCard } from '@/features/gamification/components/AchievementCard';
@@ -622,16 +623,34 @@ export function AchievementsPage() {
               avatarUrl={profile?.avatarUrl}
               onEquipFrame={(frameId) => {
                 if (equipFrame(frameId)) {
+                  const latest = useGamificationStore.getState();
+                  void persistEquippedRewardsToCloud({
+                    equippedFrameId: latest.equippedFrameId,
+                    equippedTitleId: latest.equippedTitleId,
+                    equippedPresetAvatarId: latest.equippedPresetAvatarId,
+                  });
                   toast.success('Marco de avatar equipado');
                 }
               }}
               onEquipTitle={(titleId) => {
                 if (equipTitle(titleId)) {
+                  const latest = useGamificationStore.getState();
+                  void persistEquippedRewardsToCloud({
+                    equippedFrameId: latest.equippedFrameId,
+                    equippedTitleId: latest.equippedTitleId,
+                    equippedPresetAvatarId: latest.equippedPresetAvatarId,
+                  });
                   toast.success('Título de perfil equipado');
                 }
               }}
               onEquipPresetAvatar={(avatarId) => {
                 if (equipPresetAvatar(avatarId)) {
+                  const latest = useGamificationStore.getState();
+                  void persistEquippedRewardsToCloud({
+                    equippedFrameId: latest.equippedFrameId,
+                    equippedTitleId: latest.equippedTitleId,
+                    equippedPresetAvatarId: latest.equippedPresetAvatarId,
+                  });
                   toast.success(
                     avatarId
                       ? 'Avatar ilustrado equipado'

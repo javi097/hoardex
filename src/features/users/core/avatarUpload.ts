@@ -1,12 +1,14 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  compressImageFile,
+  DEFAULT_MAX_RAW_IMAGE_BYTES,
+  validateImageFile,
+} from '@/utils/imageCompressor';
 
-export const ALLOWED_AVATAR_MIME_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-] as const;
+export const ALLOWED_AVATAR_MIME_TYPES = ALLOWED_IMAGE_MIME_TYPES;
 
-export const MAX_AVATAR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_AVATAR_FILE_SIZE_BYTES = DEFAULT_MAX_RAW_IMAGE_BYTES; // 3 MB
 
 export interface AvatarValidationResult {
   isValid: boolean;
@@ -14,132 +16,29 @@ export interface AvatarValidationResult {
 }
 
 /**
- * Valida de forma pura el tipo MIME y el tamaño máximo de un archivo de avatar.
+ * Valida de forma pura el tipo MIME y el tamaño máximo (3 MB) de un archivo de avatar.
  */
 export function validateAvatarFile(file: {
   type: string;
   size: number;
 }): AvatarValidationResult {
-  const isAllowedType = (ALLOWED_AVATAR_MIME_TYPES as readonly string[]).includes(
-    file.type
-  );
-
-  if (!isAllowedType) {
-    return {
-      isValid: false,
-      error: 'Formato no compatible. Usa una imagen JPG, PNG o WebP.',
-    };
-  }
-
-  if (file.size <= 0) {
-    return {
-      isValid: false,
-      error: 'El archivo seleccionado está vacío.',
-    };
-  }
-
-  if (file.size > MAX_AVATAR_FILE_SIZE_BYTES) {
-    return {
-      isValid: false,
-      error: 'La imagen supera el tamaño máximo permitido de 5 MB.',
-    };
-  }
-
-  return { isValid: true };
-}
-
-function canvasToBlob(
-  canvas: HTMLCanvasElement,
-  mimeType: string,
-  quality: number
-): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    if (typeof canvas.toBlob !== 'function') {
-      resolve(null);
-      return;
-    }
-    canvas.toBlob(
-      (blob) => {
-        resolve(blob);
-      },
-      mimeType,
-      quality
-    );
-  });
-}
-
-function loadImageFromFile(file: File): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    if (typeof URL.createObjectURL !== 'function') {
-      reject(new Error('El navegador no soporta la lectura local de imágenes.'));
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(img);
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('No se pudo decodificar la imagen seleccionada.'));
-    };
-
-    img.src = objectUrl;
-  });
+  return validateImageFile(file, MAX_AVATAR_FILE_SIZE_BYTES);
 }
 
 /**
- * Recorta al centro en formato cuadrado y redimensiona un avatar usando <canvas>.
+ * Recorta al centro en formato cuadrado y redimensiona un avatar usando <canvas> (máx. 400 px).
  * Exporta en formato image/webp con fallback a image/jpeg (o el archivo original si no hay soporte de canvas).
  */
 export async function resizeAvatarToBlob(
   file: File,
-  size = 256
+  size = 400
 ): Promise<Blob> {
-  if (typeof document === 'undefined') {
-    return file;
-  }
-
-  const canvas = document.createElement('canvas');
-  const ctx =
-    typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-
-  if (!ctx) {
-    return file;
-  }
-
-  const img = await loadImageFromFile(file);
-  const srcWidth = img.naturalWidth || img.width;
-  const srcHeight = img.naturalHeight || img.height;
-
-  if (!srcWidth || !srcHeight) {
-    return file;
-  }
-
-  canvas.width = size;
-  canvas.height = size;
-
-  const minSide = Math.min(srcWidth, srcHeight);
-  const sx = (srcWidth - minSide) / 2;
-  const sy = (srcHeight - minSide) / 2;
-
-  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-
-  const webpBlob = await canvasToBlob(canvas, 'image/webp', 0.85);
-  if (webpBlob) {
-    return webpBlob;
-  }
-
-  const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.88);
-  if (jpegBlob) {
-    return jpegBlob;
-  }
-
-  return file;
+  return compressImageFile(file, {
+    maxDimension: size,
+    quality: 0.8,
+    maxRawBytes: MAX_AVATAR_FILE_SIZE_BYTES,
+    cropSquare: true,
+  });
 }
 
 /**
@@ -159,7 +58,7 @@ export async function uploadUserAvatar(
     throw new Error('Supabase no está configurado para subir imágenes.');
   }
 
-  const blob = await resizeAvatarToBlob(file, 256);
+  const blob = await resizeAvatarToBlob(file, 400);
   const filePath = `${userId}/avatar.webp`;
 
   const { error: uploadError } = await supabase.storage

@@ -158,7 +158,7 @@ export function AccountMenu({ className }: Props) {
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
               >
                 <ExternalLink className="h-4 w-4 text-primary" />
-                <span>Ver mi perfil público</span>
+                <span>Ver mi perfil</span>
               </button>
             )}
 

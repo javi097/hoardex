@@ -63,6 +63,9 @@ export type GamificationStateRow = {
   claimed_challenge_ids: string[];
   rewarded_collection_ids: string[];
   xp_history: XpEvent[];
+  equipped_frame_id?: string | null;
+  equipped_title_id?: string | null;
+  equipped_preset_avatar_id?: string | null;
   updated_at: string;
 };
 

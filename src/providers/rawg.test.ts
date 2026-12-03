@@ -58,6 +58,31 @@ describe('normalizeRawgGame', () => {
     });
   });
 
+  it('extracts Steam appId from stores and builds 600x900 vertical Steam cover with RAWG fallback', () => {
+    const steamGame: RawgGame = {
+      id: 41494,
+      name: 'Cyberpunk 2077',
+      released: '2020-12-10',
+      background_image: 'https://media.rawg.io/media/games/cp2077.jpg',
+      stores: [
+        {
+          url: 'https://store.steampowered.com/app/1091500/Cyberpunk_2077/',
+          store: { id: 1, name: 'Steam', slug: 'steam' },
+        },
+      ],
+    };
+
+    const result = normalizeRawgGame(steamGame);
+
+    expect(result.coverUrl).toBe(
+      'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_600x900.jpg'
+    );
+    expect(result.meta.steamAppId).toBe('1091500');
+    expect(result.meta.fallbackCoverUrl).toBe(
+      'https://media.rawg.io/media/games/cp2077.jpg'
+    );
+  });
+
   it('handles invalid release dates gracefully', () => {
     const invalidDateGame: RawgGame = {
       id: 555,
@@ -188,6 +213,49 @@ describe('rawgProvider.search', () => {
 
     await expect(rawgProvider.search('Doom')).rejects.toThrow(
       'Error al consultar la API de RAWG (código HTTP 503).'
+    );
+  });
+
+  it('resolves Steam appId from /api/games/:id/stores when search stores only include steam slug', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          count: 1,
+          results: [
+            {
+              id: 3498,
+              name: 'Grand Theft Auto V',
+              released: '2013-09-17',
+              background_image: 'https://media.rawg.io/media/games/gtav.jpg',
+              stores: [{ store: { id: 1, name: 'Steam', slug: 'steam' } }],
+            },
+          ],
+        }),
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          results: [
+            {
+              store_id: 1,
+              url: 'https://store.steampowered.com/app/271590/Grand_Theft_Auto_V/',
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await rawgProvider.search('Grand Theft Auto V');
+    expect(results).toHaveLength(1);
+    expect(results[0].coverUrl).toBe(
+      'https://cdn.akamai.steamstatic.com/steam/apps/271590/library_600x900.jpg'
+    );
+    expect(results[0].meta.steamAppId).toBe('271590');
+    expect(results[0].meta.fallbackCoverUrl).toBe(
+      'https://media.rawg.io/media/games/gtav.jpg'
     );
   });
 });

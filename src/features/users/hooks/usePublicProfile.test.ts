@@ -379,4 +379,69 @@ describe('usePublicProfile hook', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data?.profile.username).toBe('alex');
   });
+
+  it('skips friendships query and suppresses console.error when anonymous visitor hits 401/403 on gamification_state', async () => {
+    mockUser = null;
+    const errorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let queriedFriendships = false;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'friendships') {
+        queriedFriendships = true;
+      }
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: sampleProfileRow,
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ data: [sampleCollectionRow], error: null }),
+            })),
+          })),
+        };
+      }
+      if (table === 'items') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [sampleItemRow], error: null }),
+          })),
+        };
+      }
+      if (table === 'gamification_state') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: null,
+                error: { status: 403, code: '42501', message: 'Forbidden' },
+              }),
+            })),
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => usePublicProfile('alex'));
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(queriedFriendships).toBe(false);
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(result.current.data?.gamification.totalXp).toBe(0);
+    errorSpy.mockRestore();
+  });
 });

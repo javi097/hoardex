@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { Header } from './Header';
 import { useSocialStore } from '@/features/social/store/social.store';
+import { useProfileStore } from '@/features/users/store/profile.store';
 import type { User } from '@supabase/supabase-js';
 
 let mockUser: User | null = null;
@@ -180,5 +181,37 @@ describe('Header', () => {
     expect(screen.getByText(/Nv\. 1 · Iniciado/i)).toBeDefined();
     expect(screen.getByText(/Racha:/i)).toBeDefined();
     expect(screen.getByText(/Logros:/i)).toBeDefined();
+  });
+
+  it('links mobile menu user header directly to /u/:username and labels Ver mi perfil', async () => {
+    mockUser = sampleUser;
+    useProfileStore.getState().setProfile({
+      id: 'user-header',
+      username: 'tester_pro',
+      displayName: 'Tester Pro',
+      avatarUrl: null,
+      bio: null,
+      isPublic: true,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+
+    const headerProfileLink = screen.getByRole('link', {
+      name: /Ver mi perfil \(@tester_pro\)/i,
+    });
+    expect(headerProfileLink.getAttribute('href')).toBe('/u/tester_pro');
+    expect(screen.getByRole('button', { name: /^Ver mi perfil$/i })).toBeDefined();
+    expect(screen.queryByText('Ver mi perfil público')).toBeNull();
   });
 });

@@ -4,13 +4,17 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import type { Plugin } from 'vite';
 import boardgamesHandler from './api/boardgames.ts';
+import steamCoverHandler from './api/steam-cover.ts';
 
-function boardgamesDevApiPlugin(): Plugin {
+function devApiPlugin(): Plugin {
   return {
-    name: 'boardgames-dev-api',
+    name: 'hoardex-dev-api',
     configureServer(server) {
       server.middlewares.use('/api/boardgames', (req, res) => {
         void boardgamesHandler(req, res);
+      });
+      server.middlewares.use('/api/steam-cover', (req, res) => {
+        void steamCoverHandler(req, res);
       });
     },
   };
@@ -18,7 +22,7 @@ function boardgamesDevApiPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), boardgamesDevApiPlugin()],
+  plugins: [react(), tailwindcss(), devApiPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

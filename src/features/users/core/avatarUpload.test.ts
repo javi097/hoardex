@@ -43,7 +43,7 @@ describe('avatarUpload', () => {
   });
 
   describe('validateAvatarFile', () => {
-    it('accepts valid JPEG, PNG and WebP files under 5 MB', () => {
+    it('accepts valid JPEG, PNG and WebP files under 3 MB', () => {
       expect(validateAvatarFile({ type: 'image/jpeg', size: 1024 }).isValid).toBe(true);
       expect(validateAvatarFile({ type: 'image/png', size: 2048 }).isValid).toBe(true);
       expect(
@@ -66,7 +66,7 @@ describe('avatarUpload', () => {
       expect(pdfResult.isValid).toBe(false);
     });
 
-    it('rejects empty files and files larger than 5 MB', () => {
+    it('rejects empty files and files larger than 3 MB', () => {
       const emptyResult = validateAvatarFile({ type: 'image/png', size: 0 });
       expect(emptyResult.isValid).toBe(false);
       expect(emptyResult.error).toMatch(/vacío/i);
@@ -76,7 +76,7 @@ describe('avatarUpload', () => {
         size: MAX_AVATAR_FILE_SIZE_BYTES + 1,
       });
       expect(oversizedResult.isValid).toBe(false);
-      expect(oversizedResult.error).toMatch(/5 mb/i);
+      expect(oversizedResult.error).toMatch(/3 mb/i);
     });
   });
 

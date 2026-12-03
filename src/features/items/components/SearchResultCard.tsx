@@ -56,6 +56,11 @@ export function SearchResultCard({
       >
         <CoverImage
           src={result.coverUrl}
+          fallbackSrc={
+            typeof result.meta?.fallbackCoverUrl === 'string'
+              ? result.meta.fallbackCoverUrl
+              : undefined
+          }
           alt={result.title}
           aspectRatio={coverConfig.aspectRatio}
           fitMode={coverConfig.fitMode}

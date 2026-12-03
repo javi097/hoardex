@@ -17,6 +17,16 @@ export interface RawgGenre {
   name: string;
 }
 
+export interface RawgStoreEntry {
+  id?: number;
+  url?: string;
+  store?: {
+    id?: number;
+    name?: string;
+    slug?: string;
+  };
+}
+
 export interface RawgGame {
   id: number;
   name: string;
@@ -24,7 +34,93 @@ export interface RawgGame {
   background_image: string | null;
   platforms?: RawgPlatform[] | null;
   genres?: RawgGenre[] | null;
+  stores?: RawgStoreEntry[] | null;
   rating?: number;
+}
+
+const STEAM_APP_URL_REGEX = /store\.steampowered\.com\/app\/(\d+)/i;
+
+export function extractSteamAppId(
+  stores?: RawgStoreEntry[] | null
+): string | undefined {
+  if (!Array.isArray(stores)) return undefined;
+  for (const entry of stores) {
+    const url = entry?.url;
+    if (typeof url === 'string') {
+      const match = STEAM_APP_URL_REGEX.exec(url);
+      if (match?.[1]) {
+        return match[1];
+      }
+    }
+  }
+  return undefined;
+}
+
+export function buildSteamVerticalCoverUrl(appId: string): string {
+  return `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`;
+}
+
+export function hasSteamStore(stores?: RawgStoreEntry[] | null): boolean {
+  if (!Array.isArray(stores)) return false;
+  return stores.some((entry) => {
+    if (typeof entry?.url === 'string' && STEAM_APP_URL_REGEX.test(entry.url)) {
+      return true;
+    }
+    return entry?.store?.slug?.toLowerCase() === 'steam';
+  });
+}
+
+interface RawgStoresListResponse {
+  results?: Array<{
+    url?: string;
+    store_id?: number;
+  }>;
+}
+
+async function fetchSteamAppIdFromRawgStores(
+  rawgId: number,
+  apiKey: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  try {
+    const endpoint = `https://api.rawg.io/api/games/${rawgId}/stores?key=${encodeURIComponent(
+      apiKey
+    )}`;
+    const response = await fetch(endpoint, { signal });
+    if (!response.ok) return undefined;
+    const data = (await response.json()) as RawgStoresListResponse;
+    for (const item of data.results ?? []) {
+      if (typeof item.url === 'string') {
+        const match = STEAM_APP_URL_REGEX.exec(item.url);
+        if (match?.[1]) {
+          return match[1];
+        }
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchSteamCoverViaApi(
+  title: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  try {
+    if (typeof window === 'undefined') return undefined;
+    const response = await fetch(
+      `/api/steam-cover?title=${encodeURIComponent(title)}`,
+      { signal }
+    );
+    if (!response.ok) return undefined;
+    const data = (await response.json()) as { appId?: string | null };
+    return typeof data.appId === 'string' && data.appId.trim().length > 0
+      ? data.appId.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface RawgResponse {
@@ -58,12 +154,21 @@ export function normalizeRawgGame(game: RawgGame): SearchResult {
     meta.rating = game.rating;
   }
 
+  const steamAppId = extractSteamAppId(game.stores);
+  const rawgImage = game.background_image || undefined;
+  if (steamAppId) {
+    meta.steamAppId = steamAppId;
+    if (rawgImage) {
+      meta.fallbackCoverUrl = rawgImage;
+    }
+  }
+
   return {
     externalId: String(game.id),
     title: game.name,
     subtitle,
     releaseYear,
-    coverUrl: game.background_image || undefined,
+    coverUrl: steamAppId ? buildSteamVerticalCoverUrl(steamAppId) : rawgImage,
     meta,
   };
 }
@@ -101,6 +206,40 @@ export const rawgProvider: SearchProvider = {
     }
 
     const data = (await response.json()) as RawgResponse;
-    return (data.results ?? []).map(normalizeRawgGame);
+    const games = data.results ?? [];
+
+    return Promise.all(
+      games.map(async (game) => {
+        const normalized = normalizeRawgGame(game);
+        if (normalized.meta.steamAppId || !hasSteamStore(game.stores)) {
+          return normalized;
+        }
+
+        const resolvedAppId =
+          (await fetchSteamAppIdFromRawgStores(
+            game.id,
+            apiKey.trim(),
+            options?.signal
+          )) ?? (await fetchSteamCoverViaApi(game.name, options?.signal));
+
+        if (!resolvedAppId) {
+          return normalized;
+        }
+
+        const nextMeta: Record<string, string | number | boolean> = {
+          ...normalized.meta,
+          steamAppId: resolvedAppId,
+        };
+        if (normalized.coverUrl && !nextMeta.fallbackCoverUrl) {
+          nextMeta.fallbackCoverUrl = normalized.coverUrl;
+        }
+
+        return {
+          ...normalized,
+          coverUrl: buildSteamVerticalCoverUrl(resolvedAppId),
+          meta: nextMeta,
+        };
+      })
+    );
   },
 };

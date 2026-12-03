@@ -104,13 +104,13 @@ describe('ProfileSettingsDialog component', () => {
     fireEvent.change(fileInput, { target: { files: [gifFile] } });
     expect(screen.getByRole('alert').textContent).toMatch(/formato no compatible/i);
 
-    // Archivo demasiado grande (> 5 MB)
+    // Archivo demasiado grande (> 3 MB)
     const bigFile = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(bigFile, 'size', {
       value: MAX_AVATAR_FILE_SIZE_BYTES + 100,
     });
     fireEvent.change(fileInput, { target: { files: [bigFile] } });
-    expect(screen.getByRole('alert').textContent).toMatch(/5 mb/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/3 mb/i);
   });
 
   it('previews selected valid image and uploads it on save', async () => {

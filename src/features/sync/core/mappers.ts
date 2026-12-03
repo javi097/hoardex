@@ -184,6 +184,15 @@ export function mapGamificationRowToState(
       ? row.rewarded_collection_ids
       : [],
     xpHistory: Array.isArray(row.xp_history) ? row.xp_history : [],
+    ...(typeof row.equipped_frame_id === 'string' && row.equipped_frame_id.trim()
+      ? { equippedFrameId: row.equipped_frame_id }
+      : {}),
+    ...(typeof row.equipped_title_id === 'string' && row.equipped_title_id.trim()
+      ? { equippedTitleId: row.equipped_title_id }
+      : {}),
+    ...(row.equipped_preset_avatar_id !== undefined
+      ? { equippedPresetAvatarId: row.equipped_preset_avatar_id }
+      : {}),
   };
 }
 

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Loader2, Upload } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { compressImageToDataUrl } from '@/utils/imageCompressor';
 
 export interface Props {
   defaultTitle?: string;
@@ -25,7 +27,33 @@ export function ItemForm({
   const [subtitle, setSubtitle] = useState('');
   const [releaseYear, setReleaseYear] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCoverFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsCompressingImage(true);
+    setError(null);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file, {
+        maxDimension: 800,
+        quality: 0.8,
+      });
+      setCoverUrl(compressedDataUrl);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar la imagen seleccionada.'
+      );
+      e.target.value = '';
+    } finally {
+      setIsCompressingImage(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,16 +124,41 @@ export function ItemForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="item-cover">URL de portada (imagen)</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="item-cover">Portada (URL o imagen local)</Label>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={isCompressingImage}
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-1.5"
+          >
+            {isCompressingImage ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Upload className="h-3 w-3" />
+            )}
+            <span>Subir imagen</span>
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => void handleCoverFileChange(e)}
+            aria-label="Subir archivo de portada"
+            className="hidden"
+          />
+        </div>
         <Input
           id="item-cover"
-          type="url"
+          type="text"
           value={coverUrl}
           onChange={(e) => setCoverUrl(e.target.value)}
           placeholder="https://ejemplo.com/caratula.jpg"
         />
         <span className="text-[11px] text-muted-foreground">
-          Si no tienes imagen, se mostrará un elegante placeholder automático.
+          JPG, PNG o WebP · Máx. 3 MB. Si no añades imagen, se mostrará un placeholder automático.
         </span>
       </div>
 
