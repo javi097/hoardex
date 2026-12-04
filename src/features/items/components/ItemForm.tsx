@@ -3,9 +3,11 @@ import { Loader2, Upload } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { compressImageToDataUrl } from '@/utils/imageCompressor';
+import { uploadCoverImage } from '@/features/items/core/coverUploadService';
+import { useSyncStore } from '@/features/sync/store/sync.store';
 
 export interface Props {
+  itemId?: string;
   defaultTitle?: string;
   onSubmit: (data: {
     title: string;
@@ -18,11 +20,18 @@ export interface Props {
 }
 
 export function ItemForm({
+  itemId,
   defaultTitle = '',
   onSubmit,
   onCancel,
   submitLabel = 'Añadir ítem',
 }: Props) {
+  const userId = useSyncStore((s) => s.user?.id ?? null);
+  const [draftItemId] = useState(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `item-${Date.now()}`
+  );
   const [title, setTitle] = useState(defaultTitle);
   const [subtitle, setSubtitle] = useState('');
   const [releaseYear, setReleaseYear] = useState('');
@@ -38,11 +47,11 @@ export function ItemForm({
     setIsCompressingImage(true);
     setError(null);
     try {
-      const compressedDataUrl = await compressImageToDataUrl(file, {
-        maxDimension: 800,
-        quality: 0.8,
+      const uploadedCoverUrl = await uploadCoverImage(file, {
+        itemId: itemId ?? draftItemId,
+        userId,
       });
-      setCoverUrl(compressedDataUrl);
+      setCoverUrl(uploadedCoverUrl);
     } catch (err: unknown) {
       setError(
         err instanceof Error

@@ -8,6 +8,7 @@ import {
 } from '@/features/items/core/sorting';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { createAuthAwareStorage } from '@/lib/authAwareStorage';
+import { deleteCoverFromStorage } from '@/features/items/core/coverUploadService';
 
 export interface ItemsState {
   items: Item[];
@@ -48,6 +49,13 @@ export const useItemsStore = create<ItemsState>()(
         })),
 
       removeItem: (id) => {
+        const targetItem = useItemsStore
+          .getState()
+          .items.find((item) => item.id === id);
+        if (targetItem?.coverUrl) {
+          const userId = useSyncStore.getState().user?.id ?? null;
+          void deleteCoverFromStorage(targetItem.coverUrl, userId);
+        }
         useSyncStore.getState().trackDeletedItem(id);
         set((state) => ({
           items: state.items.filter((item) => item.id !== id),
@@ -58,10 +66,14 @@ export const useItemsStore = create<ItemsState>()(
         const currentItems = useItemsStore.getState().items;
         const remaining: Item[] = [];
         const removedIds: string[] = [];
+        const removedCoverUrls: string[] = [];
 
         for (const item of currentItems) {
           if (item.collectionId === collectionId) {
             removedIds.push(item.id);
+            if (item.coverUrl) {
+              removedCoverUrls.push(item.coverUrl);
+            }
           } else {
             remaining.push(item);
           }
@@ -69,6 +81,10 @@ export const useItemsStore = create<ItemsState>()(
 
         if (trackItems && removedIds.length > 0) {
           useSyncStore.getState().trackDeletedItems(removedIds);
+          const userId = useSyncStore.getState().user?.id ?? null;
+          for (const coverUrl of removedCoverUrls) {
+            void deleteCoverFromStorage(coverUrl, userId);
+          }
         }
 
         if (removedIds.length === 0) return;

@@ -12,7 +12,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { compressImageToDataUrl } from '@/utils/imageCompressor';
+import { uploadCoverImage } from '@/features/items/core/coverUploadService';
+import { useSyncStore } from '@/features/sync/store/sync.store';
 import {
   sanitizeExternalLinkUrl,
   sanitizeSafeUrl,
@@ -294,11 +295,12 @@ function ItemDetailContent({
 
     setIsCompressingCover(true);
     try {
-      const compressedDataUrl = await compressImageToDataUrl(file, {
-        maxDimension: 800,
-        quality: 0.8,
+      const userId = useSyncStore.getState().user?.id ?? null;
+      const uploadedCoverUrl = await uploadCoverImage(file, {
+        itemId: liveItem.id,
+        userId,
       });
-      setCoverUrl(compressedDataUrl);
+      setCoverUrl(uploadedCoverUrl);
       toast.success('Portada optimizada. Pulsa «Guardar cambios» para aplicarla.');
     } catch (err: unknown) {
       toast.error(

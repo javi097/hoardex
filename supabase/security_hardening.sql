@@ -544,4 +544,64 @@ create index if not exists idx_feed_comments_event_created
 create index if not exists idx_gamification_state_updated_at
   on public.gamification_state (updated_at desc);
 
+-- ==============================================================================
+-- 7. STORAGE BUCKET `covers` ENDURECIDO (CARPETA POR USUARIO + 3 MB + MIME)
+-- ==============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'covers',
+  'covers',
+  true,
+  3145728,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "covers_public_select_policy" on storage.objects;
+create policy "covers_public_select_policy" on storage.objects
+  for select to public
+  using (bucket_id = 'covers');
+
+drop policy if exists "covers_authenticated_insert_policy" on storage.objects;
+create policy "covers_authenticated_insert_policy" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp')
+    and (
+      metadata->>'mimetype' is null
+      or lower(metadata->>'mimetype') in ('image/jpeg', 'image/png', 'image/webp')
+    )
+  );
+
+drop policy if exists "covers_authenticated_update_policy" on storage.objects;
+create policy "covers_authenticated_update_policy" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp')
+    and (
+      metadata->>'mimetype' is null
+      or lower(metadata->>'mimetype') in ('image/jpeg', 'image/png', 'image/webp')
+    )
+  );
+
+drop policy if exists "covers_authenticated_delete_policy" on storage.objects;
+create policy "covers_authenticated_delete_policy" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
 commit;
