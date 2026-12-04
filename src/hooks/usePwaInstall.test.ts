@@ -165,4 +165,44 @@ describe('usePwaInstall', () => {
     expect(result.current.isStandalone).toBe(true);
     expect(result.current.isIosInstallable).toBe(false);
   });
+
+  it('maintains stable hook order across rerenders when userAgent, standalone mode and guide visibility change', () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    });
+
+    const { result, rerender } = renderHook(() => usePwaInstall());
+    expect(result.current.isIosInstallable).toBe(false);
+
+    // Cambiar a iPhone y re-renderizar
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
+    });
+    rerender();
+    expect(result.current.isIosInstallable).toBe(true);
+
+    // Abrir y cerrar guía y cambiar a modo standalone
+    act(() => {
+      result.current.openIosGuide();
+    });
+    expect(result.current.showIosGuide).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('appinstalled'));
+    });
+    rerender();
+
+    expect(result.current.isStandalone).toBe(true);
+    expect(result.current.isIosInstallable).toBe(false);
+    expect(result.current.showIosGuide).toBe(false);
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
+  });
 });
