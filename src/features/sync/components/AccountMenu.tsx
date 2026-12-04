@@ -13,6 +13,7 @@ import { useProfileStore } from '@/features/users/store/profile.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { FramedAvatar } from '@/features/users/components/FramedAvatar';
 import { ProfileSettingsDialog } from '@/features/users/components/ProfileSettingsDialog';
+import { IosInstallGuideModal } from '@/components/custom/IosInstallGuideModal';
 import { APP_VERSION_BADGE_LABEL } from '@/config/version';
 
 export interface Props {
@@ -29,7 +30,15 @@ export function AccountMenu({ className }: Props) {
     (state) => state.equippedPresetAvatarId
   );
   const navigate = useNavigate();
-  const { canInstall, promptInstall } = usePwaInstall();
+  const {
+    canInstall,
+    isIosInstallable,
+    showIosGuide,
+    openIosGuide,
+    closeIosGuide,
+    promptInstall,
+  } = usePwaInstall();
+  const showInstallOption = canInstall || isIosInstallable;
 
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
@@ -178,13 +187,17 @@ export function AccountMenu({ className }: Props) {
               <span>Editar perfil</span>
             </button>
 
-            {canInstall && (
+            {showInstallOption && (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setIsOpen(false);
-                  void promptInstall();
+                  if (canInstall) {
+                    void promptInstall();
+                  } else if (isIosInstallable) {
+                    openIosGuide();
+                  }
                 }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
               >
@@ -224,6 +237,12 @@ export function AccountMenu({ className }: Props) {
       <ProfileSettingsDialog
         open={isProfileSettingsOpen}
         onOpenChange={setIsProfileSettingsOpen}
+      />
+      <IosInstallGuideModal
+        open={showIosGuide}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) closeIosGuide();
+        }}
       />
     </div>
   );

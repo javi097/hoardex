@@ -21,6 +21,14 @@ describe('usePwaInstall', () => {
       configurable: true,
       value: false,
     });
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0',
+    });
+    Object.defineProperty(window.navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 0,
+    });
   });
 
   afterEach(() => {
@@ -99,5 +107,62 @@ describe('usePwaInstall', () => {
 
     expect(result.current.isStandalone).toBe(true);
     expect(result.current.canInstall).toBe(false);
+  });
+
+  it('detects iPhone/iPad (including iPadOS Macintosh + maxTouchPoints > 1) when not standalone and toggles iOS guide modal', () => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
+    });
+
+    const { result, rerender } = renderHook(() => usePwaInstall());
+    expect(result.current.isStandalone).toBe(false);
+    expect(result.current.isIosInstallable).toBe(true);
+    expect(result.current.showIosGuide).toBe(false);
+
+    act(() => {
+      result.current.openIosGuide();
+    });
+    expect(result.current.showIosGuide).toBe(true);
+
+    act(() => {
+      result.current.closeIosGuide();
+    });
+    expect(result.current.showIosGuide).toBe(false);
+
+    // iPadOS Safari reports Macintosh with maxTouchPoints > 1
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    });
+    Object.defineProperty(window.navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 5,
+    });
+    rerender();
+    expect(result.current.isIosInstallable).toBe(true);
+
+    // Desktop Mac (maxTouchPoints === 0) is not iOS installable
+    Object.defineProperty(window.navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 0,
+    });
+    rerender();
+    expect(result.current.isIosInstallable).toBe(false);
+  });
+
+  it('hides isIosInstallable when running in standalone mode on iOS', () => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
+    });
+    Object.defineProperty(window.navigator, 'standalone', {
+      configurable: true,
+      value: true,
+    });
+
+    const { result } = renderHook(() => usePwaInstall());
+    expect(result.current.isStandalone).toBe(true);
+    expect(result.current.isIosInstallable).toBe(false);
   });
 });

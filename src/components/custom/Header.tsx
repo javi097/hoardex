@@ -53,6 +53,7 @@ import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
 import { NotificationsMenu } from '@/features/social/components/NotificationsMenu';
 import { WhatsNewModal } from '@/components/custom/WhatsNewModal';
+import { IosInstallGuideModal } from '@/components/custom/IosInstallGuideModal';
 import { APP_CHANGELOG } from '@/config/changelog';
 import {
   APP_STAGE,
@@ -68,7 +69,15 @@ export function Header({ className }: Props) {
   const { theme, toggleTheme } = useTheme();
   const { user, isSupabaseConfigured, signOut } = useAuth();
   const { syncNow, syncStatus, syncError } = useSyncEngine();
-  const { canInstall, promptInstall } = usePwaInstall();
+  const {
+    canInstall,
+    isIosInstallable,
+    showIosGuide,
+    openIosGuide,
+    closeIosGuide,
+    promptInstall,
+  } = usePwaInstall();
+  const showInstallOption = canInstall || isIosInstallable;
   const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
   const profile = useProfileStore((state) => state.profile);
@@ -119,6 +128,15 @@ export function Header({ className }: Props) {
     const latest = useSyncStore.getState();
     if (latest.syncStatus === 'synced') {
       toast.success('Sincronización completada.');
+    }
+  };
+
+  const handleMobileInstallClick = () => {
+    setIsMobileMenuOpen(false);
+    if (canInstall) {
+      void promptInstall();
+    } else if (isIosInstallable) {
+      openIosGuide();
     }
   };
 
@@ -486,13 +504,10 @@ export function Header({ className }: Props) {
                     <span>Editar perfil</span>
                   </button>
 
-                  {canInstall && (
+                  {showInstallOption && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        void promptInstall();
-                      }}
+                      onClick={handleMobileInstallClick}
                       className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
                     >
                       <Download className="h-4 w-4 text-primary" />
@@ -545,13 +560,10 @@ export function Header({ className }: Props) {
                 </>
               ) : (
                 <>
-                  {canInstall && (
+                  {showInstallOption && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        void promptInstall();
-                      }}
+                      onClick={handleMobileInstallClick}
                       className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
                     >
                       <Download className="h-4 w-4 text-primary" />
@@ -603,6 +615,12 @@ export function Header({ className }: Props) {
         onOpenChange={setIsWhatsNewOpen}
         entries={APP_CHANGELOG}
         currentVersion={APP_VERSION}
+      />
+      <IosInstallGuideModal
+        open={showIosGuide}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) closeIosGuide();
+        }}
       />
       {user && (
         <ProfileSettingsDialog

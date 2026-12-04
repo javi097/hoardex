@@ -14,6 +14,10 @@ export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
 export interface UsePwaInstallReturn {
   canInstall: boolean;
   isStandalone: boolean;
+  isIosInstallable: boolean;
+  showIosGuide: boolean;
+  openIosGuide: () => void;
+  closeIosGuide: () => void;
   promptInstall: () => Promise<PwaInstallOutcome>;
 }
 
@@ -31,9 +35,25 @@ function detectStandaloneMode(): boolean {
   return Boolean(isDisplayStandalone || navigatorWithStandalone.standalone);
 }
 
+function detectIosDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.navigator === 'undefined') {
+    return false;
+  }
+
+  const ua = window.navigator.userAgent ?? '';
+  const isStandardIos = /iPhone|iPad|iPod/i.test(ua);
+  const isIpadOs =
+    /Macintosh/i.test(ua) &&
+    typeof window.navigator.maxTouchPoints === 'number' &&
+    window.navigator.maxTouchPoints > 1;
+
+  return isStandardIos || isIpadOs;
+}
+
 /**
- * Hook que captura `beforeinstallprompt` (Chrome/Edge en Android) y detecta si
- * la aplicación ya se ejecuta como PWA instalada (`standalone`).
+ * Hook que captura `beforeinstallprompt` (Chrome/Edge en Android), detecta iOS
+ * no instalado para mostrar la guía manual de pantalla de inicio y comprueba
+ * si la app ya se ejecuta como PWA instalada (`standalone`).
  */
 export function usePwaInstall(): UsePwaInstallReturn {
   const [deferredPrompt, setDeferredPrompt] =
@@ -41,6 +61,9 @@ export function usePwaInstall(): UsePwaInstallReturn {
   const [isStandalone, setIsStandalone] = useState<boolean>(() =>
     detectStandaloneMode()
   );
+  const [showIosGuide, setShowIosGuide] = useState(false);
+
+  const isIosDevice = detectIosDevice();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -53,6 +76,7 @@ export function usePwaInstall(): UsePwaInstallReturn {
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setIsStandalone(true);
+      setShowIosGuide(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -67,6 +91,7 @@ export function usePwaInstall(): UsePwaInstallReturn {
       if (e.matches) {
         setIsStandalone(true);
         setDeferredPrompt(null);
+        setShowIosGuide(false);
       }
     };
 
@@ -86,6 +111,14 @@ export function usePwaInstall(): UsePwaInstallReturn {
     };
   }, []);
 
+  const openIosGuide = useCallback(() => {
+    setShowIosGuide(true);
+  }, []);
+
+  const closeIosGuide = useCallback(() => {
+    setShowIosGuide(false);
+  }, []);
+
   const promptInstall = useCallback(async (): Promise<PwaInstallOutcome> => {
     if (!deferredPrompt) {
       return 'unavailable';
@@ -103,6 +136,10 @@ export function usePwaInstall(): UsePwaInstallReturn {
   return {
     canInstall: !isStandalone && deferredPrompt !== null,
     isStandalone,
+    isIosInstallable: !isStandalone && isIosDevice,
+    showIosGuide,
+    openIosGuide,
+    closeIosGuide,
     promptInstall,
   };
 }

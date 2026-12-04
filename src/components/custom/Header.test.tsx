@@ -46,6 +46,18 @@ describe('Header', () => {
     mockUser = null;
     mockIsConfigured = true;
     useSocialStore.getState().clearSocialState();
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    });
+    Object.defineProperty(window.navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 0,
+    });
+    Object.defineProperty(window.navigator, 'standalone', {
+      configurable: true,
+      value: false,
+    });
   });
 
   it('renders brand logo and navigation in guest mode', () => {
@@ -232,5 +244,58 @@ describe('Header', () => {
     expect(headerProfileLink.getAttribute('href')).toBe('/u/tester_pro');
     expect(screen.getByRole('button', { name: /^Ver mi perfil$/i })).toBeDefined();
     expect(screen.queryByText('Ver mi perfil público')).toBeNull();
+  });
+
+  it('shows Instalar app on iOS when not standalone, opens IosInstallGuideModal on click, and hides it when standalone is true', async () => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
+    });
+    Object.defineProperty(window.navigator, 'standalone', {
+      configurable: true,
+      value: false,
+    });
+
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+
+    const installBtn = screen.getByRole('button', { name: /Instalar app/i });
+    expect(installBtn).toBeDefined();
+    await user.click(installBtn);
+
+    expect(
+      screen.getByRole('heading', {
+        name: /Instala Hoardex en tu iPhone o iPad/i,
+      })
+    ).toBeDefined();
+    expect(screen.getByText(/Añadir a pantalla de inicio/i)).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Entendido' }));
+
+    unmount();
+
+    // En modo standalone ya instalado, no debe mostrarse el botón "Instalar app"
+    Object.defineProperty(window.navigator, 'standalone', {
+      configurable: true,
+      value: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+    expect(screen.queryByRole('button', { name: /Instalar app/i })).toBeNull();
   });
 });

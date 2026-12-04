@@ -48,6 +48,12 @@ export const APP_CHANGELOG: readonly ChangelogEntry[] = [
         description:
           'Tus puntuaciones como 4,5 estrellas se conservan tal cual las eliges al guardar, y cambiar un ítem de «Completado al 100%» a «Pendiente» actualiza su estado con total precisión.',
       },
+      {
+        emoji: '📱',
+        title: 'Instala Hoardex también en iPhone y iPad',
+        description:
+          'Si entras desde iPhone o iPad, ahora también verás el botón «Instalar app» en el menú con una guía rápida de 3 pasos para añadirla a tu pantalla de inicio.',
+      },
     ],
   },
   {
