@@ -607,4 +607,126 @@ describe('SocialFeedCard', () => {
       ).toBeDefined();
     });
   });
+
+  it('fetches full TMDB Spanish enrichment when opening a Letterboxd batch movie even if collection provider is manual', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/search/multi')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            results: [
+              {
+                id: 496243,
+                media_type: 'movie',
+                title: 'Parásitos',
+                release_date: '2019-05-30',
+              },
+            ],
+          }),
+        });
+      }
+      if (url.includes('/watch/providers')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            results: {
+              ES: {
+                flatrate: [{ provider_id: 8, provider_name: 'Netflix' }],
+              },
+            },
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          id: 496243,
+          title: 'Parásitos',
+          original_title: 'Gisaengchung',
+          tagline: 'Actúa como si pertenecieras aquí.',
+          overview: 'Una familia humilde se infiltra poco a poco en una casa rica.',
+          release_date: '2019-05-30',
+          runtime: 132,
+          genres: [{ id: 53, name: 'Suspense' }],
+          vote_average: 8.5,
+          credits: {
+            crew: [{ job: 'Director', name: 'Bong Joon-ho' }],
+            cast: [{ name: 'Song Kang-ho', order: 0 }],
+          },
+        }),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('VITE_TMDB_API_KEY', 'tmdb-test-key');
+
+    const { clearMediaDetailsCache } = await import(
+      '@/providers/mediaDetailsService'
+    );
+    clearMediaDetailsCache();
+
+    const batchManualCollectionEvent: SocialFeedEvent = {
+      id: 'letterboxd_batch:friend-1:col-manual::letterboxd',
+      type: 'letterboxd_batch',
+      timestamp: '2026-06-15T12:00:00Z',
+      author,
+      collection: {
+        id: 'col-manual',
+        name: 'Mis favoritas',
+        icon: 'Heart',
+        accentColor: '#ec4899',
+        provider: 'manual',
+      },
+      batch: {
+        totalCount: 3,
+        items: [
+          {
+            id: 'lb-1',
+            title: 'Parasite',
+            releaseYear: 2019,
+            meta: { source: 'letterboxd' },
+            statusLabel: 'Completado',
+            timestamp: '2026-06-15T12:00:00Z',
+          },
+          {
+            id: 'lb-2',
+            title: 'Anora',
+            releaseYear: 2024,
+            meta: { source: 'letterboxd' },
+            statusLabel: 'Completado',
+            timestamp: '2026-06-14T12:00:00Z',
+          },
+          {
+            id: 'lb-3',
+            title: 'Arrival',
+            releaseYear: 2016,
+            meta: { source: 'letterboxd' },
+            statusLabel: 'Completado',
+            timestamp: '2026-06-13T12:00:00Z',
+          },
+        ],
+      },
+    };
+
+    renderWithRouter(<SocialFeedCard event={batchManualCollectionEvent} />);
+
+    fireEvent.click(screen.getByTestId('letterboxd-batch-card-trigger'));
+    await screen.findByRole('dialog');
+
+    fireEvent.click(screen.getByRole('button', { name: /Parasite/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Una familia humilde se infiltra poco a poco/i)
+      ).toBeDefined();
+    });
+
+    expect(screen.getByText('Título original: Gisaengchung')).toBeDefined();
+    expect(screen.getByText('Bong Joon-ho')).toBeDefined();
+    expect(screen.getByText('Song Kang-ho')).toBeDefined();
+    expect(screen.getByText('Netflix')).toBeDefined();
+    expect(screen.getByText('132 min')).toBeDefined();
+
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
 });

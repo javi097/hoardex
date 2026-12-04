@@ -8,9 +8,10 @@ import {
 } from './changelog';
 
 describe('changelog config & version comparison', () => {
-  it('starts APP_CHANGELOG exclusively at 0.9.2.2 with friendly user-facing highlights', () => {
+  it('starts APP_CHANGELOG exclusively at 0.9.2.2 with latest 0.9.2.3 entry at top', () => {
     expect(CHANGELOG_MIN_VERSION).toBe('0.9.2.2');
-    expect(APP_CHANGELOG.length).toBeGreaterThanOrEqual(1);
+    expect(APP_CHANGELOG.length).toBeGreaterThanOrEqual(2);
+    expect(APP_CHANGELOG[0].version).toBe('0.9.2.3');
     expect(APP_CHANGELOG[APP_CHANGELOG.length - 1].version).toBe('0.9.2.2');
     expect(
       APP_CHANGELOG.every(
@@ -26,10 +27,12 @@ describe('changelog config & version comparison', () => {
     expect(compareAppVersions('1.0.0.0', '0.9.9.9')).toBe(1);
   });
 
-  it('returns 0.9.2.2 on first visit when lastSeenVersion is null', () => {
-    const unseen = getUnseenChangelogEntries(null, '0.9.2.2');
-    expect(unseen).toHaveLength(1);
-    expect(unseen[0].version).toBe('0.9.2.2');
+  it('returns unseen entries from 0.9.2.2 on first visit and only 0.9.2.3 after seeing 0.9.2.2', () => {
+    const firstVisit = getUnseenChangelogEntries(null, '0.9.2.3');
+    expect(firstVisit.map((e) => e.version)).toEqual(['0.9.2.3', '0.9.2.2']);
+
+    const upgradeVisit = getUnseenChangelogEntries('0.9.2.2', '0.9.2.3');
+    expect(upgradeVisit.map((e) => e.version)).toEqual(['0.9.2.3']);
   });
 
   it('accumulates all unseen versions in descending order when user skips multiple updates', () => {

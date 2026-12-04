@@ -370,6 +370,8 @@ export function resolveDetailProvider(input: MediaDetailsInput): ProviderType {
     typeof meta.tmdbId === 'number' ||
     typeof meta.tmdbId === 'string' ||
     typeof meta.tvmazeId === 'number' ||
+    meta.source === 'letterboxd' ||
+    Boolean(meta.letterboxdUri) ||
     ext.startsWith('tmdb:') ||
     ext.startsWith('tvmaze:')
   ) {

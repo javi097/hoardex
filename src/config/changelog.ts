@@ -20,6 +20,25 @@ export const LAST_SEEN_VERSION_STORAGE_KEY = 'hoardex_last_seen_version' as cons
  */
 export const APP_CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.2.3',
+    title: 'Instala Hoardex en Android y fichas completas en Letterboxd',
+    date: '4 dic 2026',
+    highlights: [
+      {
+        emoji: '📲',
+        title: 'Instala Hoardex directamente en tu Android',
+        description:
+          'Ya puedes instalar Hoardex en tu teléfono o tablet Android como si fuera una app nativa, sin pasar por Google Play. Abre el menú de tu perfil y pulsa «Instalar app» para tenerla siempre a mano en tu pantalla de inicio.',
+      },
+      {
+        emoji: '🎬',
+        title: 'Fichas completas dentro de lotes de Letterboxd',
+        description:
+          'Al pulsar cualquier película dentro de una importación agrupada de Letterboxd vuelve a mostrarse su sinopsis en español, reparto y plataformas donde verla.',
+      },
+    ],
+  },
+  {
     version: '0.9.2.2',
     title: 'Social más limpio, lotes de Letterboxd y mejoras en tu perfil',
     date: '4 dic 2026',

@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { toast } from 'sonner';
-import { SocialItemDetailModal } from './SocialItemDetailModal';
+import {
+  SocialItemDetailModal,
+  type SocialItemDetailTarget,
+} from './SocialItemDetailModal';
 import { clearMediaDetailsCache } from '@/providers/mediaDetailsService';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useSavedItemsStore } from '@/stores/savedItems.store';
@@ -304,5 +307,84 @@ describe('SocialItemDetailModal', () => {
       name: /✓ Ya en tu colección/i,
     }) as HTMLButtonElement;
     expect(inColBtn.disabled).toBe(true);
+  });
+
+  it('triggers fetchEnrichedMediaDetails on first render for Letterboxd items without aborting on parent re-render', async () => {
+    const mediaService = await import('@/providers/mediaDetailsService');
+    const fetchSpy = vi
+      .spyOn(mediaService, 'fetchEnrichedMediaDetails')
+      .mockResolvedValue({
+        source: 'api',
+        provider: 'tmdb',
+        title: 'Parásitos',
+        originalTitle: 'Gisaengchung',
+        synopsis: 'Una familia humilde se infiltra en una casa adinerada.',
+        releaseYear: 2019,
+        durationOrLength: '132 min',
+        averageRating: 8.5,
+        ratingScale: 10,
+        ratingSource: 'TMDB',
+        genres: ['Suspense'],
+        platforms: [],
+        watchProviders: [{ providerId: 8, providerName: 'Netflix' }],
+        cast: ['Song Kang-ho'],
+        creatorOrStudio: 'Bong Joon-ho',
+        tags: [],
+      });
+
+    const letterboxdTarget: SocialItemDetailTarget = {
+      id: 'lb-movie-1',
+      title: 'Parasite',
+      releaseYear: 2019,
+      provider: 'tmdb',
+      collectionName: 'Películas',
+      meta: { source: 'letterboxd' },
+      notes: 'Obra maestra.',
+      ownerName: 'Alex Gamer',
+      ownerUsername: 'alex',
+    };
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <SocialItemDetailModal
+          open={true}
+          onOpenChange={vi.fn()}
+          target={letterboxdTarget}
+        />
+      </MemoryRouter>
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Parasite',
+        releaseYear: 2019,
+        meta: { source: 'letterboxd' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+
+    // Re-render con una nueva referencia de objeto target idéntica en datos no debe abortar ni relanzar
+    rerender(
+      <MemoryRouter>
+        <SocialItemDetailModal
+          open={true}
+          onOpenChange={vi.fn()}
+          target={{ ...letterboxdTarget, meta: { source: 'letterboxd' } }}
+        />
+      </MemoryRouter>
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Una familia humilde se infiltra en una casa adinerada/i)
+      ).toBeDefined();
+    });
+    expect(screen.getByText('Título original: Gisaengchung')).toBeDefined();
+    expect(screen.getByText('Netflix')).toBeDefined();
+
+    fetchSpy.mockRestore();
   });
 });

@@ -1,15 +1,14 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.2` (`package.json` en `"0.9.2.2"`). Badge interactivo en `Header` que abre `WhatsNewModal`.
+- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.3` (`package.json` en `"0.9.2"`). Badge interactivo en `Header` que abre `WhatsNewModal`.
 - **Seguridad y Storage (`0.9.2.0`):** Política de contraseñas (`passwordPolicy.ts`), sanitizador (`securitySanitizer.ts`), CSP estricta (`vercel.json` + `/theme-init.js`), APIs `/api/*` endurecidas, portadas en Supabase Storage `covers` (`coverUploadService.ts`, limpieza al borrar en `items.store.ts`), `supabase/security_hardening.sql` + `supabase/schema.sql`.
-- **Perfiles, Social y Novedades (`0.9.2.1` – `0.9.2.2`):**
-  - **Perfil privado limpio y muro social:** Sin banner permanente en perfil propio (`toast.info` al pasar a privado en `ProfileSettingsDialog`), orden cronológico público (`sortItemsByRecent`), prioridad Amigos → Comunidad, lotes de Letterboxd en tarjeta apilada (`letterboxd_batch`), scroll infinito de 15 en 15 y logros excluidos del muro.
-  - **Popup de novedades (`src/config/changelog.ts`, `WhatsNewModal.tsx`, `App.tsx`, `Header.tsx`):** Registro desde `0.9.2.2` en lenguaje cercano; compara 4 segmentos (`getUnseenChangelogEntries`), acumula versiones no vistas y guarda `hoardex_last_seen_version` en `localStorage`.
+- **Perfiles, Social y Novedades (`0.9.2.1` – `0.9.2.3`):** Sin banner permanente en perfil propio (`toast.info` al pasar a privado), orden cronológico público, prioridad Amigos → Comunidad, lotes de Letterboxd agrupados (`letterboxd_batch`) con enriquecimiento TMDB completo en `SocialItemDetailModal`, scroll infinito de 15 en 15, logros excluidos del muro y `WhatsNewModal` (`changelog.ts` desde `0.9.2.2`).
+- **PWA instalable (`0.9.2.3`):** `public/manifest.webmanifest` (`standalone`, `#09090b`, `pwa-192x192.png`, `pwa-512x512.png`, `apple-touch-icon.png`), `public/sw.js` ligero sin cachear APIs ni Supabase (solo en `PROD`), y hook `usePwaInstall.ts` con «Instalar app» en `AccountMenu.tsx` y `Header.tsx`.
 
 ## Decisiones de arquitectura (y su porqué)
-- **Registro de novedades en `src/config/changelog.ts` desde `0.9.2.2`:** Al subir `APP_VERSION` en futuras entregas, añadir siempre una nueva entrada arriba del todo en `APP_CHANGELOG` en lenguaje amigable sin tecnicismos.
-- **Separación de interacciones en bloque Comunidad:** Tarjetas `audience === 'community'` enlazan al perfil completo en lugar de exponer likes/comentarios restringidos por RLS.
+- **Estabilización de `targetKey` + `targetRef` en `SocialItemDetailModal.tsx`:** Evita que un re-render del componente padre con un nuevo objeto `target` aborte en vuelo el fetch de enriquecimiento TMDB al abrir ítems desde un lote de Letterboxd.
+- **Service Worker sin caché de datos (`public/sw.js`):** Habilita la instalación nativa WebAPK en Android sin interferir con sesiones ni consultas en tiempo real de Supabase.
 
 ## Errores a evitar
 - **No bloquear `signIn`/OAuth con política de contraseña ni mutar stores Zustand directamente.**

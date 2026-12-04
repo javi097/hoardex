@@ -115,30 +115,60 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
     url: string;
   } | null>(null);
 
-  const targetKey = target ? `${target.id}:${target.title}` : '';
+  const targetId = target?.id ?? '';
+  const targetTitle = target?.title ?? '';
+  const targetSubtitle = target?.subtitle;
+  const targetReleaseYear = target?.releaseYear;
+  const targetExternalId = target?.externalId;
+  const targetCoverUrl = target?.coverUrl;
+  const targetFallbackCoverUrl = target?.fallbackCoverUrl;
+  const targetProvider = target?.provider;
+  const targetCollectionName = target?.collectionName;
+  const targetCollectionIcon = target?.collectionIcon;
+  const metaSerialized = target?.meta ? JSON.stringify(target.meta) : '';
+
+  const targetKey = targetId && targetTitle ? `${targetId}:${targetTitle}` : '';
+
   const isLoadingDetails =
     open && Boolean(target) && resolvedState?.key !== targetKey;
   const details =
     resolvedState?.key === targetKey ? resolvedState.data : null;
 
   useEffect(() => {
-    if (!open || !target) {
+    if (!open || !targetId || !targetTitle) {
       return;
     }
+
+    const parsedMeta = metaSerialized
+      ? (JSON.parse(metaSerialized) as Record<string, string | number | boolean>)
+      : undefined;
+
+    const enrichmentInput: MediaDetailsInput = {
+      title: targetTitle,
+      subtitle: targetSubtitle,
+      releaseYear: targetReleaseYear,
+      externalId: targetExternalId,
+      coverUrl: targetCoverUrl,
+      fallbackCoverUrl: targetFallbackCoverUrl,
+      provider: targetProvider,
+      collectionName: targetCollectionName,
+      collectionIcon: targetCollectionIcon,
+      meta: parsedMeta,
+    };
 
     const controller = new AbortController();
     let isActive = true;
     let preloadImage: HTMLImageElement | null = null;
-    const currentKey = `${target.id}:${target.title}`;
+    const currentKey = `${targetId}:${targetTitle}`;
 
-    fetchEnrichedMediaDetails(target, { signal: controller.signal })
+    fetchEnrichedMediaDetails(enrichmentInput, { signal: controller.signal })
       .then((enriched) => {
         if (!isActive) return;
         setResolvedState({ key: currentKey, data: enriched });
 
         if (
           enriched.posterUrl &&
-          enriched.posterUrl !== target.coverUrl &&
+          enriched.posterUrl !== targetCoverUrl &&
           typeof Image !== 'undefined'
         ) {
           preloadImage = new Image();
@@ -158,7 +188,7 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
         if (isActive) {
           setResolvedState({
             key: currentKey,
-            data: buildFallbackDetails(target),
+            data: buildFallbackDetails(enrichmentInput),
           });
         }
       });
@@ -171,7 +201,20 @@ export function SocialItemDetailModal({ open, onOpenChange, target }: Props) {
         preloadImage.onerror = null;
       }
     };
-  }, [open, target]);
+  }, [
+    open,
+    targetId,
+    targetTitle,
+    targetSubtitle,
+    targetReleaseYear,
+    targetExternalId,
+    targetCoverUrl,
+    targetFallbackCoverUrl,
+    targetProvider,
+    targetCollectionName,
+    targetCollectionIcon,
+    metaSerialized,
+  ]);
 
   const effectiveProvider = useMemo(
     () => (target ? resolveDetailProvider(target) : 'manual'),

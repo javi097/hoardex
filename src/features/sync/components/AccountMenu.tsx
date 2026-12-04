@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { ExternalLink, LogOut, UserCog } from 'lucide-react';
+import { Download, ExternalLink, LogOut, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import {
   clearLastSyncedUserId,
   clearLocalUserData,
@@ -28,6 +29,7 @@ export function AccountMenu({ className }: Props) {
     (state) => state.equippedPresetAvatarId
   );
   const navigate = useNavigate();
+  const { canInstall, promptInstall } = usePwaInstall();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
@@ -175,6 +177,21 @@ export function AccountMenu({ className }: Props) {
               <UserCog className="h-4 w-4 text-primary" />
               <span>Editar perfil</span>
             </button>
+
+            {canInstall && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  void promptInstall();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <Download className="h-4 w-4 text-primary" />
+                <span>Instalar app</span>
+              </button>
+            )}
           </div>
 
           <Separator className="my-1.5" />

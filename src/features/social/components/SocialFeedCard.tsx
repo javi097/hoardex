@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useState,
   type ComponentType,
   type FormEvent,
@@ -250,40 +251,54 @@ export function SocialFeedCard({
   const [selectedBatchItem, setSelectedBatchItem] =
     useState<SocialFeedBatchItem | null>(null);
 
-  const buildDetailTargetFromItem = (
-    itemData: NonNullable<SocialFeedEvent['item']>,
-    statusLabel: string
-  ): SocialItemDetailTarget => ({
-    id: itemData.id,
-    title: itemData.title,
-    subtitle: itemData.subtitle,
-    releaseYear: itemData.releaseYear,
-    externalId: itemData.externalId,
-    coverUrl: itemData.coverUrl,
-    fallbackCoverUrl:
-      typeof itemData.meta?.fallbackCoverUrl === 'string'
-        ? itemData.meta.fallbackCoverUrl
-        : undefined,
-    provider: event.collection?.provider,
-    collectionName: event.collection?.name,
-    collectionIcon: event.collection?.icon,
-    collectionAccentColor: event.collection?.accentColor,
-    meta: itemData.meta,
-    rating: itemData.rating,
-    notes: itemData.notes,
-    statusLabel,
-    ownerName: event.author.displayName,
-    ownerUsername: event.author.username,
-  });
+  const detailTarget = useMemo<SocialItemDetailTarget | null>(() => {
+    const buildFromItem = (
+      itemData: NonNullable<SocialFeedEvent['item']>,
+      statusLabel: string,
+      isLetterboxdFallback: boolean
+    ): SocialItemDetailTarget => ({
+      id: itemData.id,
+      title: itemData.title,
+      subtitle: itemData.subtitle,
+      releaseYear: itemData.releaseYear,
+      externalId: itemData.externalId,
+      coverUrl: itemData.coverUrl,
+      fallbackCoverUrl:
+        typeof itemData.meta?.fallbackCoverUrl === 'string'
+          ? itemData.meta.fallbackCoverUrl
+          : undefined,
+      provider:
+        event.collection?.provider ??
+        (isLetterboxdFallback ? 'tmdb' : undefined),
+      collectionName: event.collection?.name,
+      collectionIcon: event.collection?.icon,
+      collectionAccentColor: event.collection?.accentColor,
+      meta: itemData.meta,
+      rating: itemData.rating,
+      notes: itemData.notes,
+      statusLabel,
+      ownerName: event.author.displayName,
+      ownerUsername: event.author.username,
+    });
 
-  const detailTarget: SocialItemDetailTarget | null = selectedBatchItem
-    ? buildDetailTargetFromItem(selectedBatchItem, selectedBatchItem.statusLabel)
-    : event.item
-      ? buildDetailTargetFromItem(
-          event.item,
-          event.type === 'item_completed' ? 'Completado' : 'Añadido'
-        )
-      : null;
+    if (selectedBatchItem) {
+      return buildFromItem(
+        selectedBatchItem,
+        selectedBatchItem.statusLabel,
+        true
+      );
+    }
+
+    if (event.item) {
+      return buildFromItem(
+        event.item,
+        event.type === 'item_completed' ? 'Completado' : 'Añadido',
+        false
+      );
+    }
+
+    return null;
+  }, [selectedBatchItem, event]);
 
   const isCommunityEvent = event.audience === 'community';
   const profileUrl = `/u/${event.author.username}`;
@@ -951,18 +966,16 @@ export function SocialFeedCard({
       )}
 
       {/* Modal enriquecido de detalle del ítem */}
-      {detailTarget && (
-        <SocialItemDetailModal
-          open={isDetailOpen}
-          onOpenChange={(nextOpen) => {
-            setIsDetailOpen(nextOpen);
-            if (!nextOpen) {
-              setSelectedBatchItem(null);
-            }
-          }}
-          target={detailTarget}
-        />
-      )}
+      <SocialItemDetailModal
+        open={isDetailOpen && Boolean(detailTarget)}
+        onOpenChange={(nextOpen) => {
+          setIsDetailOpen(nextOpen);
+          if (!nextOpen) {
+            setSelectedBatchItem(null);
+          }
+        }}
+        target={detailTarget}
+      />
     </article>
   );
 }

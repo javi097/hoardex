@@ -5,5 +5,5 @@
  * - 3.º dígito (0.9.1.0, 0.9.2.0...): nuevas funcionalidades.
  */
 export const APP_STAGE = 'BETA' as const;
-export const APP_VERSION = '0.9.2.2' as const;
+export const APP_VERSION = '0.9.2.3' as const;
 export const APP_VERSION_BADGE_LABEL = `${APP_STAGE} · v${APP_VERSION}` as const;

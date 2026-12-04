@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   Cloud,
   CloudAlert,
+  Download,
   ExternalLink,
   Flame,
   FolderKanban,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '@/hooks/useTheme';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -66,6 +68,7 @@ export function Header({ className }: Props) {
   const { theme, toggleTheme } = useTheme();
   const { user, isSupabaseConfigured, signOut } = useAuth();
   const { syncNow, syncStatus, syncError } = useSyncEngine();
+  const { canInstall, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
   const profile = useProfileStore((state) => state.profile);
@@ -483,6 +486,20 @@ export function Header({ className }: Props) {
                     <span>Editar perfil</span>
                   </button>
 
+                  {canInstall && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        void promptInstall();
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      <Download className="h-4 w-4 text-primary" />
+                      <span>Instalar app</span>
+                    </button>
+                  )}
+
                   {isSupabaseConfigured && (
                     <button
                       type="button"
@@ -527,19 +544,34 @@ export function Header({ className }: Props) {
                   </button>
                 </>
               ) : (
-                isSupabaseConfigured && (
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      setIsAuthOpen(true);
-                    }}
-                    className="min-h-11 w-full gap-2 text-sm font-semibold"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Iniciar sesión o registrarse</span>
-                  </Button>
-                )
+                <>
+                  {canInstall && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        void promptInstall();
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      <Download className="h-4 w-4 text-primary" />
+                      <span>Instalar app</span>
+                    </button>
+                  )}
+                  {isSupabaseConfigured && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setIsAuthOpen(true);
+                      }}
+                      className="min-h-11 w-full gap-2 text-sm font-semibold"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Iniciar sesión o registrarse</span>
+                    </Button>
+                  )}
+                </>
               )}
             </div>
 
