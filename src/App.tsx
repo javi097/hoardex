@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { Toaster } from 'sonner';
 import {
@@ -18,6 +19,33 @@ import { useSyncEngine } from '@/features/sync/hooks/useSyncEngine';
 import { useProfile } from '@/features/users/hooks/useProfile';
 import { useFriendships } from '@/features/social/hooks/useFriendships';
 import { useTheme } from '@/hooks/useTheme';
+import { WhatsNewModal } from '@/components/custom/WhatsNewModal';
+import {
+  getUnseenChangelogEntries,
+  LAST_SEEN_VERSION_STORAGE_KEY,
+  type ChangelogEntry,
+} from '@/config/changelog';
+import { APP_VERSION } from '@/config/version';
+
+function readLastSeenVersion(): string | null {
+  try {
+    return typeof localStorage !== 'undefined'
+      ? localStorage.getItem(LAST_SEEN_VERSION_STORAGE_KEY)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastSeenVersion(version: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LAST_SEEN_VERSION_STORAGE_KEY, version);
+    }
+  } catch {
+    // Ignorar errores en entornos sin almacenamiento persistente
+  }
+}
 
 function App() {
   useGamificationSync();
@@ -26,6 +54,30 @@ function App() {
   useProfile();
   useFriendships();
   const { theme } = useTheme();
+
+  const [unseenEntries] = useState<ChangelogEntry[]>(() =>
+    getUnseenChangelogEntries(readLastSeenVersion(), APP_VERSION)
+  );
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+
+  useEffect(() => {
+    if (unseenEntries.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      setIsWhatsNewOpen(true);
+    }, 400);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [unseenEntries.length]);
+
+  const handleAcknowledgeWhatsNew = () => {
+    saveLastSeenVersion(APP_VERSION);
+  };
 
   return (
     <BrowserRouter>
@@ -87,6 +139,13 @@ function App() {
           }}
         />
       </div>
+      <WhatsNewModal
+        open={isWhatsNewOpen}
+        onOpenChange={setIsWhatsNewOpen}
+        entries={unseenEntries}
+        currentVersion={APP_VERSION}
+        onAcknowledge={handleAcknowledgeWhatsNew}
+      />
     </BrowserRouter>
   );
 }

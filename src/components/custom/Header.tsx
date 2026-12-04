@@ -50,6 +50,8 @@ import { AccountMenu } from '@/features/sync/components/AccountMenu';
 import { AuthDialog } from '@/features/sync/components/AuthDialog';
 import { WrappedDialog } from '@/features/gamification/components/WrappedDialog';
 import { NotificationsMenu } from '@/features/social/components/NotificationsMenu';
+import { WhatsNewModal } from '@/components/custom/WhatsNewModal';
+import { APP_CHANGELOG } from '@/config/changelog';
 import {
   APP_STAGE,
   APP_VERSION,
@@ -84,6 +86,7 @@ export function Header({ className }: Props) {
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
 
@@ -136,13 +139,16 @@ export function Header({ className }: Props) {
               Hoardex
             </span>
           </Link>
-          <span
+          <button
+            type="button"
             data-testid="header-version-badge"
-            title={`Hoardex ${APP_STAGE} v${APP_VERSION}`}
-            className="inline-flex shrink-0 items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px] font-semibold tracking-tight leading-none text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300 whitespace-nowrap select-none"
+            onClick={() => setIsWhatsNewOpen(true)}
+            aria-label={`Ver novedades de ${APP_VERSION_BADGE_LABEL}`}
+            title={`Hoardex ${APP_STAGE} v${APP_VERSION} · Ver novedades`}
+            className="inline-flex shrink-0 items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px] font-semibold tracking-tight leading-none text-indigo-700 hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer whitespace-nowrap select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             {APP_VERSION_BADGE_LABEL}
-          </span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
@@ -540,12 +546,18 @@ export function Header({ className }: Props) {
             {/* Pie del menú lateral con etapa y versión */}
             <div className="border-t border-border/60 pt-3 flex items-center justify-between text-xs text-muted-foreground">
               <span className="font-medium">Versión actual</span>
-              <span
+              <button
+                type="button"
                 data-testid="mobile-menu-version-badge"
-                className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-tight leading-none text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsWhatsNewOpen(true);
+                }}
+                aria-label={`Ver novedades de ${APP_VERSION_BADGE_LABEL}`}
+                className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-tight leading-none text-indigo-700 hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300 transition-colors cursor-pointer"
               >
                 {APP_VERSION_BADGE_LABEL}
-              </span>
+              </button>
             </div>
           </div>
         </SheetContent>
@@ -554,6 +566,12 @@ export function Header({ className }: Props) {
       {/* Diálogos modales */}
       <AuthDialog open={isAuthOpen} onOpenChange={setIsAuthOpen} />
       <WrappedDialog open={isWrappedOpen} onOpenChange={setIsWrappedOpen} />
+      <WhatsNewModal
+        open={isWhatsNewOpen}
+        onOpenChange={setIsWhatsNewOpen}
+        entries={APP_CHANGELOG}
+        currentVersion={APP_VERSION}
+      />
       {user && (
         <ProfileSettingsDialog
           open={isProfileSettingsOpen}

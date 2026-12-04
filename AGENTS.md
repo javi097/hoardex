@@ -98,6 +98,7 @@ El agente tiene a su disposición las siguientes skills locales:
 ## Versionado
 - La fuente de verdad de la versión visible es `src/config/version.ts` (`APP_STAGE` y `APP_VERSION`, actualmente `BETA` `0.9.2.2`), manteniendo `package.json` sincronizado en su base semver (`0.9.2.2`).
 - Antes del lanzamiento oficial `1.0.0.0`: incrementar el 4.º dígito (`0.9.0.1`, `0.9.0.2`...) para correcciones y el 3.º dígito (`0.9.1.0`, `0.9.2.0`...) para nuevas funciones.
+- **Novedades (`src/config/changelog.ts`):** En cada futura actualización de `APP_VERSION`, añade una nueva entrada **arriba del todo** en `APP_CHANGELOG` redactada en lenguaje cercano y sin tecnicismos para el popup automático *«¿Qué hay de nuevo?»*.
 
 ## Reglas y Límites
 - ✅ Siempre: mantener la modularidad por carpetas (`src/features/`, `src/providers/`, `src/interfaces/`, `src/components/ui/`) y los alias `@/*`.

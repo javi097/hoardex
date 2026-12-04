@@ -66,6 +66,19 @@ describe('Header', () => {
     expect(screen.queryByTestId('social-pending-badge')).toBeNull();
   });
 
+  it('opens WhatsNewModal manually when clicking the BETA version badge', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByTestId('header-version-badge'));
+    expect(screen.getByText('¿Qué hay de nuevo?')).toBeDefined();
+    expect(screen.getByText('Muro social más limpio y fluido')).toBeDefined();
+  });
+
   it('opens AuthDialog when clicking Iniciar sesión', async () => {
     const user = userEvent.setup();
     render(

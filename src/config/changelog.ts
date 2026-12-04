@@ -1,0 +1,127 @@
+export interface ChangelogHighlight {
+  title: string;
+  description: string;
+  emoji: string;
+}
+
+export interface ChangelogEntry {
+  version: string;
+  title: string;
+  date: string;
+  highlights: ChangelogHighlight[];
+}
+
+export const CHANGELOG_MIN_VERSION = '0.9.2.2' as const;
+export const LAST_SEEN_VERSION_STORAGE_KEY = 'hoardex_last_seen_version' as const;
+
+/**
+ * Historial de novedades visible para usuarios finales, ordenado de la versión
+ * más reciente a la más antigua (activo a partir de 0.9.2.2).
+ */
+export const APP_CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: '0.9.2.2',
+    title: 'Social más limpio, lotes de Letterboxd y mejoras en tu perfil',
+    date: '4 dic 2026',
+    highlights: [
+      {
+        emoji: '✨',
+        title: 'Muro social más limpio y fluido',
+        description:
+          'Ahora ves primero la actividad reciente de tus amigos y después nuevos descubrimientos de la comunidad, con scroll continuo y sin que los logros desbloqueados interrumpan el muro.',
+      },
+      {
+        emoji: '🎬',
+        title: 'Importaciones de Letterboxd agrupadas',
+        description:
+          'Si importas muchas películas de golpe, se muestran juntas en una sola publicación visual para no saturar el muro de tus amigos.',
+      },
+      {
+        emoji: '🔖',
+        title: 'Guardados más rápidos',
+        description:
+          'Puedes guardar recomendaciones directamente en tu lista de Guardados y saltar a verlas con un solo toque.',
+      },
+      {
+        emoji: '🛡️',
+        title: 'Perfiles más limpios y seguros',
+        description:
+          'Mejoramos el orden de tus colecciones públicas, la privacidad de tu perfil y la protección de tu cuenta.',
+      },
+    ],
+  },
+];
+
+function parseVersionSegments(version: string): number[] | null {
+  const trimmed = version.trim();
+  if (!/^\d+(?:\.\d+){0,3}$/.test(trimmed)) {
+    return null;
+  }
+  const parts = trimmed.split('.').map((part) => Number.parseInt(part, 10));
+  while (parts.length < 4) {
+    parts.push(0);
+  }
+  return parts;
+}
+
+/**
+ * Compara dos versiones de hasta 4 segmentos numéricos (`0.9.2.2`, `0.9.3.0`, etc.).
+ * Devuelve -1 si a < b, 0 si son iguales y 1 si a > b.
+ */
+export function compareAppVersions(a: string, b: string): number {
+  const segA = parseVersionSegments(a);
+  const segB = parseVersionSegments(b);
+
+  if (!segA && !segB) return 0;
+  if (!segA) return -1;
+  if (!segB) return 1;
+
+  for (let i = 0; i < 4; i += 1) {
+    if (segA[i] < segB[i]) return -1;
+    if (segA[i] > segB[i]) return 1;
+  }
+
+  return 0;
+}
+
+/**
+ * Devuelve las entradas de novedades pendientes de ver ordenadas de más reciente
+ * a más antigua, respetando la versión mínima 0.9.2.2 y acumulando todas las
+ * versiones no vistas si el usuario llevaba tiempo sin entrar.
+ */
+export function getUnseenChangelogEntries(
+  lastSeenVersion: string | null,
+  currentVersion: string,
+  entries: readonly ChangelogEntry[] = APP_CHANGELOG
+): ChangelogEntry[] {
+  if (compareAppVersions(currentVersion, CHANGELOG_MIN_VERSION) < 0) {
+    return [];
+  }
+
+  const normalizedLastSeen =
+    typeof lastSeenVersion === 'string' && parseVersionSegments(lastSeenVersion)
+      ? lastSeenVersion.trim()
+      : null;
+
+  if (
+    normalizedLastSeen &&
+    compareAppVersions(normalizedLastSeen, currentVersion) >= 0
+  ) {
+    return [];
+  }
+
+  return entries
+    .filter((entry) => {
+      if (compareAppVersions(entry.version, CHANGELOG_MIN_VERSION) < 0) {
+        return false;
+      }
+      if (compareAppVersions(entry.version, currentVersion) > 0) {
+        return false;
+      }
+      if (normalizedLastSeen) {
+        return compareAppVersions(entry.version, normalizedLastSeen) > 0;
+      }
+      return true;
+    })
+    .sort((a, b) => compareAppVersions(b.version, a.version));
+}
