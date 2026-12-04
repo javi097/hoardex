@@ -10,6 +10,7 @@ import {
   Boxes,
   CheckCircle2,
   Crown,
+  Film,
   Flame,
   Heart,
   Layers,
@@ -25,6 +26,13 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   CoverImage,
   type CoverOrientation,
@@ -48,6 +56,7 @@ import {
 } from '../core/interactions';
 import type {
   FeedEventInteractions,
+  SocialFeedBatchItem,
   SocialFeedEvent,
 } from '@/interfaces/social.interface';
 import type { AchievementTier } from '@/interfaces/gamification.interface';
@@ -138,14 +147,18 @@ function formatReadableDate(iso: string): string {
   });
 }
 
-function getActionLabel(type: SocialFeedEvent['type']): string {
-  switch (type) {
+function getActionLabel(event: SocialFeedEvent): string {
+  switch (event.type) {
     case 'item_completed':
       return 'completó';
     case 'item_added':
       return 'añadió';
     case 'achievement_unlocked':
       return 'desbloqueó el logro';
+    case 'letterboxd_batch': {
+      const count = event.batch?.totalCount ?? event.batch?.items.length ?? 0;
+      return `importó ${count} películas desde Letterboxd`;
+    }
   }
 }
 
@@ -233,35 +246,48 @@ export function SocialFeedCard({
     null
   );
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [selectedBatchItem, setSelectedBatchItem] =
+    useState<SocialFeedBatchItem | null>(null);
 
-  const detailTarget: SocialItemDetailTarget | null = event.item
-    ? {
-        id: event.item.id,
-        title: event.item.title,
-        subtitle: event.item.subtitle,
-        releaseYear: event.item.releaseYear,
-        externalId: event.item.externalId,
-        coverUrl: event.item.coverUrl,
-        fallbackCoverUrl:
-          typeof event.item.meta?.fallbackCoverUrl === 'string'
-            ? event.item.meta.fallbackCoverUrl
-            : undefined,
-        provider: event.collection?.provider,
-        collectionName: event.collection?.name,
-        collectionIcon: event.collection?.icon,
-        collectionAccentColor: event.collection?.accentColor,
-        meta: event.item.meta,
-        rating: event.item.rating,
-        notes: event.item.notes,
-        statusLabel:
-          event.type === 'item_completed' ? 'Completado' : 'Añadido',
-        ownerName: event.author.displayName,
-        ownerUsername: event.author.username,
-      }
-    : null;
+  const buildDetailTargetFromItem = (
+    itemData: NonNullable<SocialFeedEvent['item']>,
+    statusLabel: string
+  ): SocialItemDetailTarget => ({
+    id: itemData.id,
+    title: itemData.title,
+    subtitle: itemData.subtitle,
+    releaseYear: itemData.releaseYear,
+    externalId: itemData.externalId,
+    coverUrl: itemData.coverUrl,
+    fallbackCoverUrl:
+      typeof itemData.meta?.fallbackCoverUrl === 'string'
+        ? itemData.meta.fallbackCoverUrl
+        : undefined,
+    provider: event.collection?.provider,
+    collectionName: event.collection?.name,
+    collectionIcon: event.collection?.icon,
+    collectionAccentColor: event.collection?.accentColor,
+    meta: itemData.meta,
+    rating: itemData.rating,
+    notes: itemData.notes,
+    statusLabel,
+    ownerName: event.author.displayName,
+    ownerUsername: event.author.username,
+  });
 
+  const detailTarget: SocialItemDetailTarget | null = selectedBatchItem
+    ? buildDetailTargetFromItem(selectedBatchItem, selectedBatchItem.statusLabel)
+    : event.item
+      ? buildDetailTargetFromItem(
+          event.item,
+          event.type === 'item_completed' ? 'Completado' : 'Añadido'
+        )
+      : null;
+
+  const isCommunityEvent = event.audience === 'community';
   const profileUrl = `/u/${event.author.username}`;
-  const actionLabel = getActionLabel(event.type);
+  const actionLabel = getActionLabel(event);
   const formattedDate = formatReadableDate(event.timestamp);
 
   const likeCount = interactions?.likeCount ?? 0;
@@ -365,6 +391,16 @@ export function SocialFeedCard({
             >
               @{event.author.username}
             </Link>{' '}
+            {isCommunityEvent && (
+              <>
+                <Badge
+                  variant="outline"
+                  className="align-middle border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[10px] font-medium px-1.5 py-0"
+                >
+                  Comunidad
+                </Badge>{' '}
+              </>
+            )}
             <span>{actionLabel}</span>
           </div>
         </div>
@@ -491,6 +527,115 @@ export function SocialFeedCard({
           );
         })()}
 
+      {/* Cuerpo apilado para importaciones masivas de Letterboxd */}
+      {event.type === 'letterboxd_batch' &&
+        event.batch &&
+        event.batch.items.length > 0 &&
+        (() => {
+          const primaryMovie = event.batch.items[0];
+          const secondMovie = event.batch.items[1];
+          const thirdMovie = event.batch.items[2];
+          const extraCount = Math.max(0, event.batch.totalCount - 1);
+
+          return (
+            <div className="mt-3.5">
+              <button
+                type="button"
+                onClick={() => setIsBatchModalOpen(true)}
+                aria-label={`Explorar las ${event.batch.totalCount} películas importadas desde Letterboxd`}
+                data-testid="letterboxd-batch-card-trigger"
+                className="group/batch w-full text-left flex items-center gap-4 rounded-xl border border-border/60 bg-muted/25 hover:bg-muted/45 p-3 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {/* Pila visual en abanico con portada principal + 2 secundarias + insignia +{N-1} */}
+                <div className="relative h-32 w-28 sm:h-36 sm:w-32 shrink-0 select-none">
+                  {thirdMovie && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute left-7 top-2 w-20 sm:w-22 aspect-[2/3] rotate-[7deg] overflow-hidden rounded-lg border border-border/60 bg-muted opacity-75 shadow-xs transition-transform duration-200 group-hover/batch:translate-x-1 group-hover/batch:rotate-[9deg]"
+                    >
+                      <CoverImage
+                        src={thirdMovie.coverUrl}
+                        fallbackSrc={
+                          typeof thirdMovie.meta?.fallbackCoverUrl === 'string'
+                            ? thirdMovie.meta.fallbackCoverUrl
+                            : undefined
+                        }
+                        alt=""
+                        aspectRatio="portrait"
+                        fitMode="cover"
+                        className="h-full w-full"
+                      />
+                    </div>
+                  )}
+
+                  {secondMovie && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute left-3.5 top-1 w-20 sm:w-22 aspect-[2/3] rotate-[3deg] overflow-hidden rounded-lg border border-border/75 bg-muted opacity-90 shadow-sm transition-transform duration-200 group-hover/batch:translate-x-0.5 group-hover/batch:rotate-[4deg]"
+                    >
+                      <CoverImage
+                        src={secondMovie.coverUrl}
+                        fallbackSrc={
+                          typeof secondMovie.meta?.fallbackCoverUrl === 'string'
+                            ? secondMovie.meta.fallbackCoverUrl
+                            : undefined
+                        }
+                        alt=""
+                        aspectRatio="portrait"
+                        fitMode="cover"
+                        className="h-full w-full"
+                      />
+                    </div>
+                  )}
+
+                  <div className="relative z-20 w-20 sm:w-22 aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-md">
+                    <CoverImage
+                      src={primaryMovie.coverUrl}
+                      fallbackSrc={
+                        typeof primaryMovie.meta?.fallbackCoverUrl === 'string'
+                          ? primaryMovie.meta.fallbackCoverUrl
+                          : undefined
+                      }
+                      alt={primaryMovie.title}
+                      aspectRatio="portrait"
+                      fitMode="cover"
+                      className="h-full w-full"
+                    />
+                  </div>
+
+                  {extraCount > 0 && (
+                    <span
+                      data-testid="letterboxd-batch-badge"
+                      className="absolute bottom-1 right-0 z-30 rounded-full border border-white/25 bg-zinc-950/90 px-2 py-0.5 text-xs font-bold text-white shadow-md tabular-nums"
+                    >
+                      +{extraCount}
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  {event.collection && renderCollectionPill(event.collection)}
+
+                  <div className="space-y-0.5">
+                    <p className="font-heading text-sm sm:text-base font-bold text-foreground line-clamp-2 group-hover/batch:text-primary transition-colors">
+                      {primaryMovie.title}
+                      {primaryMovie.releaseYear ? ` (${primaryMovie.releaseYear})` : ''}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      y {extraCount} películas más en esta importación
+                    </p>
+                  </div>
+
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Ver las {event.batch.totalCount} películas →</span>
+                  </span>
+                </div>
+              </button>
+            </div>
+          );
+        })()}
+
       {/* Cuerpo para logros desbloqueados */}
       {event.type === 'achievement_unlocked' && event.achievement && (
         <div
@@ -536,7 +681,18 @@ export function SocialFeedCard({
       )}
 
       {/* Barra inferior de reacciones y comentarios */}
-      <footer className="border-t border-border/50 pt-3 mt-3 flex items-center gap-2">
+      {isCommunityEvent ? (
+        <footer className="border-t border-border/50 pt-3 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Descubrir en Hoardex</span>
+          <Link
+            to={profileUrl}
+            className="font-medium text-primary hover:underline"
+          >
+            Ver perfil completo →
+          </Link>
+        </footer>
+      ) : (
+        <footer className="border-t border-border/50 pt-3 mt-3 flex items-center gap-2">
         <button
           type="button"
           aria-pressed={likedByMe}
@@ -585,17 +741,18 @@ export function SocialFeedCard({
           )}
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          <span>Comentar</span>
-          {comments.length > 0 && (
-            <span className="tabular-nums font-semibold">
-              {comments.length}
-            </span>
-          )}
-        </button>
-      </footer>
+              <span>Comentar</span>
+              {comments.length > 0 && (
+                <span className="tabular-nums font-semibold">
+                  {comments.length}
+                </span>
+              )}
+            </button>
+        </footer>
+      )}
 
       {/* Hilo colapsable de comentarios */}
-      {isCommentsOpen && (
+      {!isCommunityEvent && isCommentsOpen && (
         <section
           id={commentsRegionId}
           aria-label="Comentarios"
@@ -726,11 +883,83 @@ export function SocialFeedCard({
         </section>
       )}
 
+      {/* Modal con el listado completo de películas de una importación de Letterboxd */}
+      {event.type === 'letterboxd_batch' && event.batch && (
+        <Dialog open={isBatchModalOpen} onOpenChange={setIsBatchModalOpen}>
+          <DialogContent className="sm:max-w-lg max-h-[85dvh] flex flex-col overflow-hidden p-0 gap-0">
+            <DialogHeader className="shrink-0 border-b border-border/60 px-5 py-4 pr-12 text-left">
+              <DialogTitle className="font-heading text-base sm:text-lg font-bold flex items-center gap-2">
+                <Film className="h-4.5 w-4.5 text-primary shrink-0" aria-hidden="true" />
+                <span>Importación de Letterboxd ({event.batch.totalCount})</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                {event.author.displayName} (@{event.author.username}) · Pulsa en cualquier película para ver su ficha y guardarla en Guardados.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-border/50 px-5 py-2">
+              {event.batch.items.map((batchItem) => (
+                <button
+                  key={batchItem.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedBatchItem(batchItem);
+                    setIsDetailOpen(true);
+                  }}
+                  className="w-full py-2.5 flex items-start gap-3 text-left hover:bg-muted/40 rounded-lg px-2 -mx-2 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="w-11 shrink-0 aspect-[2/3] overflow-hidden rounded-md bg-muted border border-border/50">
+                    <CoverImage
+                      src={batchItem.coverUrl}
+                      fallbackSrc={
+                        typeof batchItem.meta?.fallbackCoverUrl === 'string'
+                          ? batchItem.meta.fallbackCoverUrl
+                          : undefined
+                      }
+                      alt={batchItem.title}
+                      aspectRatio="portrait"
+                      fitMode="cover"
+                      className="h-full w-full"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-heading text-sm font-bold text-foreground leading-snug line-clamp-2">
+                        {batchItem.title}
+                        {batchItem.releaseYear ? ` (${batchItem.releaseYear})` : ''}
+                      </p>
+                      <Badge variant="secondary" className="shrink-0 text-3xs py-0 px-1.5">
+                        {batchItem.statusLabel}
+                      </Badge>
+                    </div>
+
+                    {batchItem.rating != null && batchItem.rating > 0 && (
+                      <StarRating value={batchItem.rating} readonly size="sm" />
+                    )}
+
+                    {batchItem.notes && (
+                      <p className="text-xs text-muted-foreground line-clamp-2 italic">
+                        &ldquo;{batchItem.notes}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
       {/* Modal enriquecido de detalle del ítem */}
       {detailTarget && (
         <SocialItemDetailModal
           open={isDetailOpen}
-          onOpenChange={setIsDetailOpen}
+          onOpenChange={(nextOpen) => {
+            setIsDetailOpen(nextOpen);
+            if (!nextOpen) {
+              setSelectedBatchItem(null);
+            }
+          }}
           target={detailTarget}
         />
       )}

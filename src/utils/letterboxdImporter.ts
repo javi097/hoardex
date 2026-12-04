@@ -485,6 +485,7 @@ export function buildItemsFromLetterboxdEntries(
 
     const meta: Record<string, string | number | boolean> = {
       source: 'letterboxd',
+      importBatchId: now,
     };
     if (entry.letterboxdUri) {
       meta.letterboxdUri = entry.letterboxdUri;

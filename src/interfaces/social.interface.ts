@@ -68,7 +68,38 @@ export interface FriendRelation {
 export type SocialFeedEventType =
   | 'item_added'
   | 'item_completed'
-  | 'achievement_unlocked';
+  | 'achievement_unlocked'
+  | 'letterboxd_batch';
+
+/**
+ * Origen de visibilidad del evento dentro del feed (bloque prioritario vs comunidad).
+ */
+export type SocialFeedAudience = 'self' | 'friend' | 'community';
+
+/**
+ * Ítem individual contenido dentro de un lote agrupado de Letterboxd.
+ */
+export interface SocialFeedBatchItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  releaseYear?: number;
+  externalId?: string;
+  coverUrl?: string;
+  rating?: number;
+  notes?: string;
+  meta?: Record<string, string | number | boolean>;
+  statusLabel: 'Completado' | 'Añadido';
+  timestamp: string;
+}
+
+/**
+ * Resumen agrupado de una importación masiva desde Letterboxd.
+ */
+export interface SocialFeedLetterboxdBatch {
+  totalCount: number;
+  items: SocialFeedBatchItem[];
+}
 
 /**
  * Evento normalizado del feed de actividad social estilo Letterboxd.
@@ -78,6 +109,7 @@ export interface SocialFeedEvent {
   type: SocialFeedEventType;
   timestamp: string;
   author: UserSearchResult;
+  audience?: SocialFeedAudience;
   collection?: {
     id: string;
     name: string;
@@ -96,6 +128,7 @@ export interface SocialFeedEvent {
     notes?: string;
     meta?: Record<string, string | number | boolean>;
   };
+  batch?: SocialFeedLetterboxdBatch;
   achievement?: {
     id: string;
     title: string;

@@ -1,8 +1,9 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   Activity,
   AlertCircle,
+  Loader2,
   LogIn,
   RefreshCw,
   Search,
@@ -25,6 +26,8 @@ import { SocialFeedCard } from '@/features/social/components/SocialFeedCard';
 import { cn } from '@/lib/utils';
 
 type SocialTab = 'feed' | 'friends' | 'search';
+
+const SOCIAL_FEED_PAGE_SIZE = 15;
 
 const TABS: { key: SocialTab; label: string }[] = [
   { key: 'feed', label: 'Actividad' },
@@ -51,15 +54,77 @@ export function SocialPage() {
 
   const [activeTab, setActiveTab] = useState<SocialTab>('feed');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const activityFeedEvents = useMemo(
+    () => feedEvents.filter((event) => event.type !== 'achievement_unlocked'),
+    [feedEvents]
+  );
+  const [visibleLimit, setVisibleLimit] = useState(SOCIAL_FEED_PAGE_SIZE);
+  const feedResetKey = `${activityFeedEvents[0]?.id ?? ''}:${activityFeedEvents.length}`;
+  const [prevFeedResetKey, setPrevFeedResetKey] = useState(feedResetKey);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  if (feedResetKey !== prevFeedResetKey) {
+    setPrevFeedResetKey(feedResetKey);
+    setVisibleLimit(SOCIAL_FEED_PAGE_SIZE);
+  }
+
+  const highlightedIndex = highlightedEventId
+    ? activityFeedEvents.findIndex((event) => event.id === highlightedEventId)
+    : -1;
+  const effectiveVisibleCount = Math.min(
+    activityFeedEvents.length,
+    highlightedIndex >= 0
+      ? Math.max(visibleLimit, highlightedIndex + 1)
+      : visibleLimit
+  );
+  const visibleEvents = useMemo(
+    () => activityFeedEvents.slice(0, effectiveVisibleCount),
+    [activityFeedEvents, effectiveVisibleCount]
+  );
+  const hasMoreEvents = effectiveVisibleCount < activityFeedEvents.length;
 
   const canUseSocial = Boolean(user && isSupabaseConfigured);
+  const friendVisibleEvents = useMemo(
+    () => visibleEvents.filter((event) => event.audience !== 'community'),
+    [visibleEvents]
+  );
   const {
     interactionsByEvent,
     pendingLikeIds,
     toggleLike,
     addComment,
     deleteComment,
-  } = useFeedInteractions(canUseSocial ? feedEvents : []);
+  } = useFeedInteractions(canUseSocial ? friendVisibleEvents : []);
+
+  useEffect(() => {
+    if (
+      activeTab !== 'feed' ||
+      isLoadingFeed ||
+      !hasMoreEvents ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleLimit((prev) =>
+            Math.min(activityFeedEvents.length, prev + SOCIAL_FEED_PAGE_SIZE)
+          );
+        }
+      },
+      { rootMargin: '160px 0px' }
+    );
+
+    observer.observe(sentinel);
+    return () => {
+      observer.disconnect();
+    };
+  }, [activeTab, isLoadingFeed, hasMoreEvents, activityFeedEvents.length]);
 
   useEffect(() => {
     if (
@@ -311,7 +376,7 @@ export function SocialPage() {
                   </div>
                 )}
 
-                {!isLoadingFeed && !feedError && feedEvents.length === 0 && (
+                {!isLoadingFeed && !feedError && activityFeedEvents.length === 0 && (
                   <EmptyState
                     icon={
                       <Sparkles
@@ -339,24 +404,67 @@ export function SocialPage() {
                   />
                 )}
 
-                {!isLoadingFeed && !feedError && feedEvents.length > 0 && (
+                {!isLoadingFeed && !feedError && activityFeedEvents.length > 0 && (
                   <div className="space-y-4" aria-label="Feed de actividad social">
-                    {feedEvents.map((event) => (
-                      <SocialFeedCard
-                        key={event.id}
-                        event={event}
-                        interactions={interactionsByEvent[event.id]}
-                        currentUserId={user?.id ?? null}
-                        isLikePending={pendingLikeIds.has(event.id)}
-                        defaultCommentsOpen={highlightedEventId === event.id}
-                        isHighlighted={highlightedEventId === event.id}
-                        onToggleLike={(eventId, targetOwnerId) => {
-                          void toggleLike(eventId, targetOwnerId);
-                        }}
-                        onAddComment={addComment}
-                        onDeleteComment={deleteComment}
-                      />
-                    ))}
+                    {visibleEvents.map((event, index) => {
+                      const prevEvent = index > 0 ? visibleEvents[index - 1] : null;
+                      const showDiscoverDivider =
+                        event.audience === 'community' &&
+                        (index === 0 || prevEvent?.audience !== 'community');
+
+                      return (
+                        <div key={event.id} className="space-y-4">
+                          {showDiscoverDivider && (
+                            <div
+                              data-testid="social-discover-divider"
+                              className="flex items-center gap-3 pt-2"
+                            >
+                              <span className="h-px flex-1 bg-border/70" />
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Descubrir en la comunidad
+                              </span>
+                              <span className="h-px flex-1 bg-border/70" />
+                            </div>
+                          )}
+                          <SocialFeedCard
+                            event={event}
+                            interactions={interactionsByEvent[event.id]}
+                            currentUserId={user?.id ?? null}
+                            isLikePending={pendingLikeIds.has(event.id)}
+                            defaultCommentsOpen={highlightedEventId === event.id}
+                            isHighlighted={highlightedEventId === event.id}
+                            onToggleLike={(eventId, targetOwnerId) => {
+                              void toggleLike(eventId, targetOwnerId);
+                            }}
+                            onAddComment={addComment}
+                            onDeleteComment={deleteComment}
+                          />
+                        </div>
+                      );
+                    })}
+
+                    {hasMoreEvents ? (
+                      <div
+                        ref={loadMoreRef}
+                        data-testid="social-feed-sentinel"
+                        role="status"
+                        aria-live="polite"
+                        className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground"
+                      >
+                        <Loader2
+                          className="h-4 w-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>Cargando más actividad...</span>
+                      </div>
+                    ) : (
+                      <p
+                        data-testid="social-feed-end"
+                        className="py-4 text-center text-xs text-muted-foreground"
+                      >
+                        Has llegado al final de la actividad reciente.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

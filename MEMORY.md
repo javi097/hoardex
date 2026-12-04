@@ -1,20 +1,16 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.0` (`package.json` en `"0.9.2"`). Incrementar 4.º dígito para correcciones y 3.º dígito para nuevas funciones antes de `1.0.0.0`. Badge visible en `Header` y `AccountMenu`.
-- **Etapa 2 & 3 completadas:** OAuth (`prompt: 'select_account'`), `/u/:username`, `/social`, colección privada inteligente `Guardados` (`/saved`, `savedItems.store.ts`, `savedItemsSync.ts`), fichas enriquecidas con traducción castellano (`/api/translate`) y medias estrellas SVG en `StarRating`.
-- **Auditoría y endurecimiento integral (`0.9.2.0`):**
-  - **Registro manual (`passwordPolicy.ts`, `AuthDialog.tsx`, `useAuth.ts`):** Doble verificación (`Confirmar contraseña` + toggle mostrar/ocultar) y política robusta (`validateStrongPassword`: ≥10 chars, mayúscula, minúscula, dígito, carácter especial) exclusiva del registro manual.
-  - **Sanitización, CSP y Serverless (`securitySanitizer.ts`, `vercel.json`, `public/theme-init.js`, `api/*.ts`):** Anti-FOUC en `/theme-init.js` (`script-src 'self'` sin `'unsafe-inline'`), cabeceras de seguridad y CSP estricta, sanitización de URLs/texto y validación en `/api/*`.
-  - **Portadas en Supabase Storage (`coverUploadService.ts`, `ItemForm.tsx`, `ItemDetailSheet.tsx`, `items.store.ts`):** Comprime a WebP (máx. 800 px) y sube a `covers/${userId}/${itemId}-${timestamp}.webp` cuando hay sesión activa (guardando solo URL pública en `items.cover_url`), con fallback Base64 en modo invitado y limpieza de huérfanos en Storage al borrar ítems.
-  - **Supabase (`supabase/security_hardening.sql` + `supabase/schema.sql`):** RLS con `(select auth.uid())`, buckets `avatars` (2 MB) y `covers` (3 MB) restringidos por carpeta `auth.uid()` y MIME, e índices compuestos.
+- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.2` (`package.json` en `"0.9.2.2"`). Badge visible en `Header` y `AccountMenu`.
+- **Seguridad y Storage (`0.9.2.0`):** Política de contraseñas (`passwordPolicy.ts`), sanitizador (`securitySanitizer.ts`), CSP estricta (`vercel.json` + `/theme-init.js`), APIs `/api/*` endurecidas, portadas en Supabase Storage `covers` (`coverUploadService.ts`, limpieza al borrar en `items.store.ts`), `supabase/security_hardening.sql` + `supabase/schema.sql`.
+- **Perfiles públicos y Feed Social (`0.9.2.1` – `0.9.2.2`):**
+  - **Perfil privado limpio (`PublicProfilePage.tsx`, `ProfileSettingsDialog.tsx`):** Eliminado el banner permanente de vista previa en perfil propio; aviso contextual mediante `toast.info` únicamente al cambiar el interruptor de público a privado.
+  - **Orden cronológico y feed limpio (`feed.ts`, `useSocialFeed.ts`, `SocialPage.tsx`):** Colecciones públicas ordenadas de más reciente a más antigua (`sortItemsByRecent`), prioridad Amigos → Comunidad (`Comunidad`), lotes de Letterboxd `>= 3` agrupados en `letterboxd_batch` con tarjeta en abanico y modal explorador, scroll infinito de 15 en 15 (`IntersectionObserver`) y exclusión de eventos `achievement_unlocked` en el feed de Actividad (manteniendo logros en `/u/:username`).
 
 ## Decisiones de arquitectura (y su porqué)
-- **Política de contraseña en `passwordPolicy.ts` separada de `AuthDialog.tsx`:** Evita avisos `react-refresh/only-export-components` y permite validación pura compartida entre UI y `useAuth.signUp`.
-- **Limpieza de portadas en `items.store.ts` (`removeItem` / `removeItemsByCollection`):** Centraliza el borrado en Storage (`deleteCoverFromStorage`) ante cualquier eliminación de ítem o colección.
-- **Script anti-FOUC externo `/theme-init.js`:** Mantiene carga síncrona de tema oscuro sin `'unsafe-inline'` en `script-src`.
+- **Logros excluidos del feed social (`feed.ts` + `SocialPage.tsx`):** Mantiene el muro centrado en actividad de catálogo/ítems sin saturar el scroll, conservando intacta la vitrina de logros en `PublicProfilePage`.
+- **Separación de interacciones en bloque Comunidad:** Las tarjetas `audience === 'community'` enlazan al perfil completo en lugar de exponer likes/comentarios restringidos por RLS a amigos.
 
 ## Errores a evitar
-- **No bloquear `signIn` ni OAuth con la política nueva de contraseña:** Mantener cuentas existentes funcionando con validación legacy en login (`minLength 6`).
-- **En `useAuth.signUp`, comprobar `isSupabaseConfigured` antes que la política local:** Mantiene predecible el error de configuración en modo Local-First.
-- **No exportar utilidades desde `.tsx` ni mutar stores Zustand directamente; en PowerShell encadenar con `;`.**
+- **No bloquear `signIn`/OAuth con política de contraseña ni mutar stores Zustand directamente.**
+- **No exportar constantes de UI desde `.tsx` (regla `react-refresh/only-export-components`) y usar `;` en PowerShell.**

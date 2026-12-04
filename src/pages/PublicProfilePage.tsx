@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import {
   Calendar,
   CloudOff,
-  EyeOff,
   Flame,
   Lock,
   Share2,
@@ -28,6 +27,7 @@ import {
   type SocialItemDetailTarget,
 } from '@/features/social/components/SocialItemDetailModal';
 import { resolveEffectiveProvider } from '@/features/collections/core/templates';
+import { sortItemsByRecent } from '@/features/items/core/sorting';
 import { CollectionIcon } from '@/lib/icons';
 import { usePublicProfile } from '@/features/users/hooks/usePublicProfile';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
@@ -79,10 +79,12 @@ export function PublicProfilePage() {
     publicCollections.find((c) => c.id === selectedCollectionId) ??
     (publicCollections.length > 0 ? publicCollections[0] : null);
 
-  // Ítems de la colección activa
+  // Ítems de la colección activa ordenados del más reciente al más antiguo
   const activeItems =
     activeCollection && data?.items
-      ? data.items.filter((item) => item.collectionId === activeCollection.id)
+      ? sortItemsByRecent(
+          data.items.filter((item) => item.collectionId === activeCollection.id)
+        )
       : [];
 
   // Logros públicos desbloqueados
@@ -207,35 +209,6 @@ export function PublicProfilePage() {
         {/* 5. Perfil Visible */}
         {!isLoading && !notFound && !isPrivate && data && (
           <div className="space-y-8 animate-in fade-in-50 duration-200">
-            {/* Banner de previsualización para el propietario si su perfil es privado (CL-03) */}
-            {isOwner && !data.profile.isPublic && (
-              <div
-                role="status"
-                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-amber-900 dark:text-amber-100"
-              >
-                <div className="flex items-center gap-2.5">
-                  <EyeOff className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
-                  <div>
-                    <p className="text-sm font-semibold">
-                      Vista previa de tu perfil (Privado para el resto del público)
-                    </p>
-                    <p className="text-xs opacity-90">
-                      Tu biblioteca está oculta para visitantes externos. Solo tú puedes ver esta página.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setIsEditProfileOpen(true)}
-                  className="gap-2 shrink-0 border-amber-500/40 bg-background/80 hover:bg-background text-foreground"
-                >
-                  <UserCog className="h-4 w-4" />
-                  <span>Editar perfil</span>
-                </Button>
-              </div>
-            )}
-
             {/* Cabecera de Identidad */}
             <section
               aria-label="Información del perfil"

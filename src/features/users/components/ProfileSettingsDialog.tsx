@@ -6,6 +6,7 @@ import {
   type ChangeEvent,
 } from 'react';
 import { Loader2, Pencil, Trash2, Upload, UserCog } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -382,7 +383,15 @@ function ProfileSettingsForm({ profile, onSave, onClose }: FormProps) {
             aria-label={
               isPublic ? 'Cambiar a perfil privado' : 'Cambiar a perfil público'
             }
-            onClick={() => setIsPublic(!isPublic)}
+            onClick={() => {
+              const nextIsPublic = !isPublic;
+              setIsPublic(nextIsPublic);
+              if (isPublic && !nextIsPublic) {
+                toast.info(
+                  'Perfil privado: solo tus amigos aceptados podrán ver tus colecciones públicas.'
+                );
+              }
+            }}
             disabled={isSubmitting}
             className={cn(
               'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',

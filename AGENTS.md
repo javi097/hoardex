@@ -96,7 +96,7 @@ El agente tiene a su disposición las siguientes skills locales:
 - Compilación: `npm run build`
 
 ## Versionado
-- La fuente de verdad de la versión visible es `src/config/version.ts` (`APP_STAGE` y `APP_VERSION`, actualmente `BETA` `0.9.2.0`), manteniendo `package.json` sincronizado en su base semver (`0.9.2`).
+- La fuente de verdad de la versión visible es `src/config/version.ts` (`APP_STAGE` y `APP_VERSION`, actualmente `BETA` `0.9.2.2`), manteniendo `package.json` sincronizado en su base semver (`0.9.2.2`).
 - Antes del lanzamiento oficial `1.0.0.0`: incrementar el 4.º dígito (`0.9.0.1`, `0.9.0.2`...) para correcciones y el 3.º dígito (`0.9.1.0`, `0.9.2.0`...) para nuevas funciones.
 
 ## Reglas y Límites

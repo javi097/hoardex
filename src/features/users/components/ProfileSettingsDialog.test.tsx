@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { ProfileSettingsDialog } from './ProfileSettingsDialog';
 import { MAX_AVATAR_FILE_SIZE_BYTES } from '../core/avatarUpload';
 import type { Profile } from '@/interfaces/user.interface';
+
+vi.mock('sonner', () => ({
+  toast: {
+    info: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
 
 const mockSaveProfile = vi.fn();
 const mockUploadUserAvatar = vi.fn();
@@ -194,7 +203,7 @@ describe('ProfileSettingsDialog component', () => {
     expect(saveButton.hasAttribute('disabled')).toBe(true);
   });
 
-  it('toggles isPublic switch accessible state', () => {
+  it('toggles isPublic switch accessible state and emits info toast only when switching to private', () => {
     render(<ProfileSettingsDialog open={true} onOpenChange={vi.fn()} />);
 
     const switchBtn = screen.getByRole('switch');
@@ -203,6 +212,14 @@ describe('ProfileSettingsDialog component', () => {
     fireEvent.click(switchBtn);
     expect(switchBtn.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText(/perfil privado/i)).toBeDefined();
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith(
+      'Perfil privado: solo tus amigos aceptados podrán ver tus colecciones públicas.'
+    );
+
+    fireEvent.click(switchBtn);
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    expect(toast.info).toHaveBeenCalledTimes(1);
   });
 
   it('submits updated profile and calls onOpenChange(false) on success', async () => {

@@ -205,7 +205,7 @@ describe('PublicProfilePage', () => {
     ).toBeDefined();
   });
 
-  it('renders owner preview banner when profile is private but viewer is owner (CL-03)', () => {
+  it('renders owner private profile cleanly without preview banner while keeping Editar perfil action', () => {
     mockUsePublicProfileResult = {
       ...mockUsePublicProfileResult,
       isLoading: false,
@@ -223,8 +223,9 @@ describe('PublicProfilePage', () => {
     renderProfilePage('/u/alex');
 
     expect(
-      screen.getByText(/vista previa de tu perfil \(privado para el resto del público\)/i)
-    ).toBeDefined();
+      screen.queryByText(/vista previa de tu perfil \(privado para el resto del público\)/i)
+    ).toBeNull();
+    expect(screen.getByText('Alex Coleccionista')).toBeDefined();
     expect(screen.getAllByRole('button', { name: /editar perfil/i }).length).toBeGreaterThan(0);
   });
 
@@ -361,5 +362,54 @@ describe('PublicProfilePage', () => {
     expect(dialog).toBeDefined();
     expect(dialog.textContent).toContain('Chrono Trigger');
     expect(dialog.textContent).toContain('Una obra maestra atemporal.');
+  });
+
+  it('sorts public collection items chronologically from newest to oldest', () => {
+    mockUsePublicProfileResult = {
+      ...mockUsePublicProfileResult,
+      data: {
+        ...samplePublicData,
+        collections: [samplePublicData.collections[0]],
+        items: [
+          {
+            id: 'itm-oldest',
+            collectionId: 'col-1',
+            title: 'Antiguo RPG',
+            statusId: 'st-1',
+            xpAwarded: true,
+            meta: { source: 'letterboxd' },
+            createdAt: '2024-01-10T12:00:00Z',
+            updatedAt: '2024-01-10T12:00:00Z',
+          },
+          {
+            id: 'itm-newest',
+            collectionId: 'col-1',
+            title: 'Reciente RPG',
+            statusId: 'st-1',
+            xpAwarded: true,
+            meta: { source: 'letterboxd' },
+            createdAt: '2026-06-20T12:00:02Z',
+            updatedAt: '2026-06-20T12:00:02Z',
+          },
+          {
+            id: 'itm-middle',
+            collectionId: 'col-1',
+            title: 'Intermedio RPG',
+            statusId: 'st-1',
+            xpAwarded: true,
+            meta: { source: 'letterboxd' },
+            createdAt: '2025-08-15T12:00:01Z',
+            updatedAt: '2025-08-15T12:00:01Z',
+          },
+        ],
+      },
+    };
+
+    const { container } = renderProfilePage('/u/alex');
+    const headings = Array.from(container.querySelectorAll('article h3')).map(
+      (el) => el.textContent?.trim()
+    );
+
+    expect(headings).toEqual(['Reciente RPG', 'Intermedio RPG', 'Antiguo RPG']);
   });
 });

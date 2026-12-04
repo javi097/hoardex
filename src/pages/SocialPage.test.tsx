@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { SocialPage } from './SocialPage';
 import type { User } from '@supabase/supabase-js';
@@ -312,5 +318,84 @@ describe('SocialPage', () => {
     expect(
       screen.queryByText('Comentario enlazado desde notificación')
     ).toBeNull();
+  });
+
+  it('paginates feed in batches of 15 with IntersectionObserver and shows discover divider and end notice', () => {
+    let observerCallback: IntersectionObserverCallback | null = null;
+    const disconnectMock = vi.fn();
+
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        disconnectMock();
+      }
+    }
+
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+
+    mockUser = sampleUser;
+    mockAcceptedIds = ['friend-1'];
+    mockFeedEvents = Array.from({ length: 20 }, (_, idx) => ({
+      ...sampleEvent,
+      id: `item_completed:itm-${idx + 1}`,
+      audience: idx >= 16 ? ('community' as const) : ('friend' as const),
+      item: {
+        id: `itm-${idx + 1}`,
+        title: `Ítem Social ${idx + 1}`,
+      },
+    }));
+
+    renderSocialPage();
+
+    expect(screen.getByText('Ítem Social 15')).toBeDefined();
+    expect(screen.queryByText('Ítem Social 16')).toBeNull();
+    expect(screen.getByTestId('social-feed-sentinel')).toBeDefined();
+    expect(screen.queryByTestId('social-feed-end')).toBeNull();
+
+    act(() => {
+      observerCallback?.(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      );
+    });
+
+    expect(screen.getByText('Ítem Social 20')).toBeDefined();
+    expect(screen.getByTestId('social-discover-divider')).toBeDefined();
+    expect(screen.queryByTestId('social-feed-sentinel')).toBeNull();
+    expect(screen.getByTestId('social-feed-end').textContent).toBe(
+      'Has llegado al final de la actividad reciente.'
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it('filters out achievement_unlocked events from the Activity feed', () => {
+    mockUser = sampleUser;
+    mockAcceptedIds = ['friend-1'];
+    mockFeedEvents = [
+      sampleEvent,
+      {
+        id: 'achievement:friend-1:first_item',
+        type: 'achievement_unlocked',
+        timestamp: '2026-06-06T14:00:00Z',
+        author: sampleEvent.author,
+        achievement: {
+          id: 'first_item',
+          title: 'Primer ejemplar',
+          description: 'Añade tu primer ítem.',
+          icon: 'PackagePlus',
+          tier: 'bronze',
+        },
+      },
+    ];
+
+    renderSocialPage();
+
+    expect(screen.getByText('Bloodborne')).toBeDefined();
+    expect(screen.queryByText('Primer ejemplar')).toBeNull();
   });
 });

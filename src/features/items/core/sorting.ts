@@ -149,6 +149,27 @@ export interface UpdateItemDetailsPatch {
   reviewXpAwarded?: boolean;
 }
 
+export function sortItemsByRecent(items: Item[]): Item[] {
+  return [...items].sort((a, b) => {
+    const createdA = Date.parse(a.createdAt);
+    const createdB = Date.parse(b.createdAt);
+    const timeA = Number.isFinite(createdA)
+      ? createdA
+      : Date.parse(a.updatedAt) || 0;
+    const timeB = Number.isFinite(createdB)
+      ? createdB
+      : Date.parse(b.updatedAt) || 0;
+
+    if (timeB !== timeA) {
+      return timeB - timeA;
+    }
+
+    const updatedA = Date.parse(a.updatedAt) || 0;
+    const updatedB = Date.parse(b.updatedAt) || 0;
+    return updatedB - updatedA;
+  });
+}
+
 export function updateItemDetails(
   item: Item,
   patch: UpdateItemDetailsPatch,

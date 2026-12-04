@@ -311,13 +311,15 @@ describe('useSocialFeed hook', () => {
     const { result } = renderHook(() => useSocialFeed());
 
     await waitFor(() => {
-      expect(result.current.feedEvents).toHaveLength(2);
+      expect(result.current.feedEvents).toHaveLength(1);
     });
 
     expect(mockItemsInSpy).toHaveBeenCalledWith('collection_id', ['col-pub-1']);
     expect(result.current.feedEvents[0].type).toBe('item_completed');
     expect(result.current.feedEvents[0].item?.title).toBe('Outer Wilds');
-    expect(result.current.feedEvents[1].type).toBe('achievement_unlocked');
+    expect(
+      result.current.feedEvents.some((e) => e.type === 'achievement_unlocked')
+    ).toBe(false);
     expect(result.current.error).toBeNull();
   });
 
@@ -542,5 +544,183 @@ describe('useSocialFeed hook', () => {
     expect(collectionEqSpy).toHaveBeenCalledWith('is_public', true);
     expect(result.current.feedEvents[0].author.username).toBe('priv_friend');
     expect(result.current.feedEvents[0].item?.title).toBe('Dune');
+  });
+
+  it('fetches public community users alongside friends and places friends block before community block', async () => {
+    useSyncStore.getState().setUser(sampleUser);
+    useSocialStore.getState().setFriendships([
+      {
+        id: 'fr-1',
+        requesterId: 'user-me',
+        addresseeId: 'friend-1',
+        status: 'accepted',
+        createdAt: '2026-05-01T00:00:00Z',
+        updatedAt: '2026-05-01T00:00:00Z',
+      },
+    ]);
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn((_col: string, ids: string[]) => {
+              if (ids.includes('comm-1')) {
+                return {
+                  eq: vi.fn().mockResolvedValue({
+                    data: [
+                      {
+                        id: 'comm-1',
+                        username: 'elena_pub',
+                        display_name: 'Elena Pública',
+                        avatar_url: null,
+                        bio: null,
+                      },
+                    ],
+                    error: null,
+                  }),
+                };
+              }
+              return Promise.resolve({
+                data: [
+                  {
+                    id: 'friend-1',
+                    username: 'alex',
+                    display_name: 'Alex',
+                    avatar_url: null,
+                    bio: null,
+                  },
+                ],
+                error: null,
+              });
+            }),
+          })),
+        };
+      }
+      if (table === 'collections') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    id: 'col-friend-pub',
+                    user_id: 'friend-1',
+                    name: 'Videojuegos',
+                    description: null,
+                    icon: 'Gamepad2',
+                    accent_color: '#6366f1',
+                    provider: 'rawg',
+                    statuses: [],
+                    is_public: true,
+                    created_at: '2026-01-01T00:00:00Z',
+                    updated_at: '2026-01-01T00:00:00Z',
+                  },
+                ],
+                error: null,
+              }),
+            })),
+            eq: vi.fn(() => ({
+              order: vi.fn(() => ({
+                limit: vi.fn().mockResolvedValue({
+                  data: [
+                    {
+                      id: 'col-comm-pub',
+                      user_id: 'comm-1',
+                      name: 'Cine Comunidad',
+                      description: null,
+                      icon: 'Film',
+                      accent_color: '#ec4899',
+                      provider: 'tmdb',
+                      statuses: [],
+                      is_public: true,
+                      created_at: '2026-01-01T00:00:00Z',
+                      updated_at: '2026-06-20T00:00:00Z',
+                    },
+                  ],
+                  error: null,
+                }),
+              })),
+            })),
+          })),
+        };
+      }
+      if (table === 'gamification_state') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+          })),
+        };
+      }
+      if (table === 'items') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn((_col: string, colIds: string[]) => {
+              if (colIds.includes('col-comm-pub')) {
+                return {
+                  order: vi.fn(() => ({
+                    limit: vi.fn().mockResolvedValue({
+                      data: [
+                        {
+                          id: 'itm-comm-1',
+                          user_id: 'comm-1',
+                          collection_id: 'col-comm-pub',
+                          title: 'Persona',
+                          subtitle: null,
+                          release_year: 1966,
+                          cover_url: null,
+                          status_id: 'st-1',
+                          rating: 5,
+                          notes: null,
+                          meta: {},
+                          xp_awarded: true,
+                          review_xp_awarded: false,
+                          created_at: '2026-06-20T12:00:00Z',
+                          updated_at: '2026-06-20T12:00:00Z',
+                        },
+                      ],
+                      error: null,
+                    }),
+                  })),
+                };
+              }
+              return Promise.resolve({
+                data: [
+                  {
+                    id: 'itm-friend-older',
+                    user_id: 'friend-1',
+                    collection_id: 'col-friend-pub',
+                    title: 'Hollow Knight',
+                    subtitle: null,
+                    release_year: 2017,
+                    cover_url: null,
+                    status_id: 'st-1',
+                    rating: 5,
+                    notes: null,
+                    meta: {},
+                    xp_awarded: true,
+                    review_xp_awarded: false,
+                    created_at: '2026-06-01T10:00:00Z',
+                    updated_at: '2026-06-01T10:00:00Z',
+                  },
+                ],
+                error: null,
+              });
+            }),
+          })),
+        };
+      }
+      return {};
+    });
+
+    const { result } = renderHook(() => useSocialFeed());
+
+    await waitFor(() => {
+      expect(result.current.feedEvents).toHaveLength(2);
+    });
+
+    expect(result.current.feedEvents[0].item?.title).toBe('Hollow Knight');
+    expect(result.current.feedEvents[0].audience).toBe('friend');
+    expect(result.current.feedEvents[1].item?.title).toBe('Persona');
+    expect(result.current.feedEvents[1].audience).toBe('community');
   });
 });

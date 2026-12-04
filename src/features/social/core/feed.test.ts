@@ -144,7 +144,7 @@ describe('buildSocialFeed pure constructor', () => {
     expect(events[0].item?.title).toBe('Hades');
   });
 
-  it('includes unlocked achievements sorted chronologically with item events', () => {
+  it('excludes unlocked achievements from the social activity feed while preserving item events', () => {
     const events = buildSocialFeed({
       friendsActivity: [
         {
@@ -161,21 +161,15 @@ describe('buildSocialFeed pure constructor', () => {
               achievementId: 'first_item',
               unlockedAt: '2026-06-05T14:00:00Z',
             },
-            {
-              achievementId: 'non_existent_ach',
-              unlockedAt: '2026-06-06T14:00:00Z',
-            },
           ],
         },
       ],
       achievementCatalog: ACHIEVEMENTS,
     });
 
-    expect(events).toHaveLength(2);
-    expect(events[0].type).toBe('achievement_unlocked');
-    expect(events[0].achievement?.id).toBe('first_item');
-    expect(events[0].achievement?.title).toBe('Primer ejemplar');
-    expect(events[1].type).toBe('item_added');
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('item_added');
+    expect(events.some((e) => e.type === 'achievement_unlocked')).toBe(false);
   });
 
   it('limits output to 30 most recent events by default', () => {
@@ -205,5 +199,156 @@ describe('buildSocialFeed pure constructor', () => {
     expect(events[0].item?.title).toBe('Juego 44');
     // El último de la ventana (minuto 15) debe ser el trigésimo
     expect(events[29].item?.title).toBe('Juego 15');
+  });
+
+  it('prioritizes self and friends events ahead of community public events', () => {
+    const communityUser: UserSearchResult = {
+      id: 'comm-user',
+      username: 'elena_cine',
+      displayName: 'Elena',
+      avatarUrl: null,
+      bio: null,
+    };
+
+    const events = buildSocialFeed({
+      friendsActivity: [
+        {
+          profile: friendAlex,
+          audience: 'friend',
+          collections: [publicCollection],
+          items: [
+            makeItem({
+              id: 'friend-older',
+              title: 'Juego del Amigo',
+              createdAt: '2026-06-01T10:00:00Z',
+              updatedAt: '2026-06-01T10:00:00Z',
+            }),
+          ],
+          unlockedAchievements: [],
+        },
+      ],
+      communityActivity: [
+        {
+          profile: communityUser,
+          audience: 'community',
+          collections: [publicCollection],
+          items: [
+            makeItem({
+              id: 'comm-newer',
+              title: 'Juego de Comunidad Más Nuevo',
+              createdAt: '2026-06-15T10:00:00Z',
+              updatedAt: '2026-06-15T10:00:00Z',
+            }),
+          ],
+          unlockedAchievements: [],
+        },
+      ],
+      achievementCatalog: ACHIEVEMENTS,
+    });
+
+    expect(events).toHaveLength(2);
+    expect(events[0].item?.title).toBe('Juego del Amigo');
+    expect(events[0].audience).toBe('friend');
+    expect(events[1].item?.title).toBe('Juego de Comunidad Más Nuevo');
+    expect(events[1].audience).toBe('community');
+  });
+
+  it('groups >= 3 Letterboxd items from the same user/batch into a single letterboxd_batch card while keeping < 3 and manual items individual', () => {
+    const moviesCollection: Collection = {
+      ...publicCollection,
+      id: 'col-movies',
+      name: 'Películas',
+      icon: 'Film',
+      provider: 'tmdb',
+    };
+
+    const batchItems: Item[] = [
+      makeItem({
+        id: 'lb-1',
+        collectionId: 'col-movies',
+        title: 'Parasite',
+        releaseYear: 2019,
+        meta: { source: 'letterboxd' },
+        xpAwarded: true,
+        createdAt: '2024-02-01T12:00:00Z',
+        updatedAt: '2024-02-01T12:00:00Z',
+      }),
+      makeItem({
+        id: 'lb-2',
+        collectionId: 'col-movies',
+        title: 'Dune: Part Two',
+        releaseYear: 2024,
+        meta: { source: 'letterboxd' },
+        xpAwarded: true,
+        createdAt: '2026-03-01T12:00:01Z',
+        updatedAt: '2026-03-01T12:00:01Z',
+      }),
+      makeItem({
+        id: 'lb-3',
+        collectionId: 'col-movies',
+        title: 'Arrival',
+        releaseYear: 2016,
+        meta: { source: 'letterboxd' },
+        xpAwarded: true,
+        createdAt: '2025-07-10T12:00:02Z',
+        updatedAt: '2025-07-10T12:00:02Z',
+      }),
+      makeItem({
+        id: 'manual-1',
+        collectionId: 'col-movies',
+        title: 'Película Manual',
+        meta: {},
+        xpAwarded: false,
+        createdAt: '2026-06-05T10:00:00Z',
+        updatedAt: '2026-06-05T10:00:00Z',
+      }),
+    ];
+
+    const smallImportItems: Item[] = [
+      makeItem({
+        id: 'lb-small-1',
+        collectionId: 'col-movies',
+        title: 'Importación Pequeña 1',
+        meta: { source: 'letterboxd', importBatchId: 'mini-batch' },
+        createdAt: '2026-06-04T10:00:00Z',
+      }),
+      makeItem({
+        id: 'lb-small-2',
+        collectionId: 'col-movies',
+        title: 'Importación Pequeña 2',
+        meta: { source: 'letterboxd', importBatchId: 'mini-batch' },
+        createdAt: '2026-06-04T10:00:01Z',
+      }),
+    ];
+
+    const events = buildSocialFeed({
+      friendsActivity: [
+        {
+          profile: friendAlex,
+          collections: [moviesCollection],
+          items: [...batchItems, ...smallImportItems],
+          unlockedAchievements: [],
+        },
+      ],
+      achievementCatalog: ACHIEVEMENTS,
+    });
+
+    const batchEvent = events.find((e) => e.type === 'letterboxd_batch');
+    expect(batchEvent).toBeDefined();
+    expect(batchEvent?.batch?.totalCount).toBe(3);
+    // Ordenadas de más reciente a más antigua dentro del lote
+    expect(batchEvent?.batch?.items.map((i) => i.title)).toEqual([
+      'Dune: Part Two',
+      'Arrival',
+      'Parasite',
+    ]);
+    // Ítem manual e importación < 3 permanecen como tarjetas individuales
+    expect(events.some((e) => e.item?.title === 'Película Manual')).toBe(true);
+    expect(events.some((e) => e.item?.title === 'Importación Pequeña 1')).toBe(
+      true
+    );
+    expect(events.some((e) => e.item?.title === 'Importación Pequeña 2')).toBe(
+      true
+    );
   });
 });

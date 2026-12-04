@@ -523,4 +523,88 @@ describe('SocialFeedCard', () => {
     useItemsStore.setState({ items: [] });
     useSavedItemsStore.getState().clearSavedItems();
   });
+
+  it('renders Comunidad badge for community events and stacked Letterboxd batch card with +N-1 badge and modal explorer', async () => {
+    const batchEvent: SocialFeedEvent = {
+      id: 'letterboxd_batch:comm-1:col-movies::letterboxd',
+      type: 'letterboxd_batch',
+      timestamp: '2026-06-15T12:00:00Z',
+      audience: 'community',
+      author: {
+        id: 'comm-1',
+        username: 'cine_fan',
+        displayName: 'Carlos Cine',
+        avatarUrl: null,
+        bio: null,
+      },
+      collection: {
+        id: 'col-movies',
+        name: 'Películas',
+        icon: 'Film',
+        accentColor: '#ec4899',
+        provider: 'tmdb',
+      },
+      batch: {
+        totalCount: 4,
+        items: [
+          {
+            id: 'mv-1',
+            title: 'Anora',
+            releaseYear: 2024,
+            coverUrl: 'https://image.tmdb.org/t/p/w500/anora.jpg',
+            statusLabel: 'Completado',
+            timestamp: '2026-06-15T12:00:00Z',
+          },
+          {
+            id: 'mv-2',
+            title: 'The Substance',
+            releaseYear: 2024,
+            coverUrl: 'https://image.tmdb.org/t/p/w500/substance.jpg',
+            statusLabel: 'Completado',
+            timestamp: '2026-06-14T12:00:00Z',
+          },
+          {
+            id: 'mv-3',
+            title: 'Conclave',
+            releaseYear: 2024,
+            coverUrl: 'https://image.tmdb.org/t/p/w500/conclave.jpg',
+            statusLabel: 'Completado',
+            timestamp: '2026-06-13T12:00:00Z',
+          },
+          {
+            id: 'mv-4',
+            title: 'Parasite',
+            releaseYear: 2019,
+            coverUrl: 'https://image.tmdb.org/t/p/w500/parasite.jpg',
+            statusLabel: 'Completado',
+            timestamp: '2025-11-10T12:00:00Z',
+          },
+        ],
+      },
+    };
+
+    renderWithRouter(<SocialFeedCard event={batchEvent} />);
+
+    expect(screen.getByText('Comunidad')).toBeDefined();
+    expect(
+      screen.getByText('importó 4 películas desde Letterboxd')
+    ).toBeDefined();
+    expect(screen.getByTestId('letterboxd-batch-badge').textContent).toBe('+3');
+
+    fireEvent.click(screen.getByTestId('letterboxd-batch-card-trigger'));
+
+    const batchDialog = await screen.findByRole('dialog');
+    expect(batchDialog.textContent).toContain('Importación de Letterboxd (4)');
+    expect(batchDialog.textContent).toContain('Parasite (2019)');
+
+    fireEvent.click(screen.getByRole('button', { name: /Parasite/i }));
+
+    await waitFor(() => {
+      const detailDialog = screen.getByRole('dialog');
+      expect(detailDialog.textContent).toContain('Parasite');
+      expect(
+        screen.getByRole('button', { name: /Guardar en Guardados/i })
+      ).toBeDefined();
+    });
+  });
 });
