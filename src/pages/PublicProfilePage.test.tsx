@@ -3,7 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { toast } from 'sonner';
 import { PublicProfilePage } from './PublicProfilePage';
+import { useSyncStore } from '@/features/sync/store/sync.store';
+import type { User } from '@supabase/supabase-js';
 import type { PublicProfileData } from '@/interfaces/user.interface';
+import type { Friendship } from '@/interfaces/social.interface';
 
 let mockUsePublicProfileResult: {
   isLoading: boolean;
@@ -15,8 +18,28 @@ let mockUsePublicProfileResult: {
   refetch: () => Promise<void>;
 };
 
+let mockFriendships: Friendship[] = [];
+const mockSendFriendRequest = vi.fn();
+const mockAcceptFriendRequest = vi.fn();
+
 vi.mock('@/features/users/hooks/usePublicProfile', () => ({
   usePublicProfile: () => mockUsePublicProfileResult,
+}));
+
+vi.mock('@/features/social/hooks/useFriendships', () => ({
+  useFriendships: () => ({
+    friendships: mockFriendships,
+    friendProfiles: {},
+    isLoading: false,
+    pendingReceivedRequests: [],
+    pendingSentRequests: [],
+    acceptedFriendIds: [],
+    refreshFriendships: vi.fn(),
+    searchUsers: vi.fn().mockResolvedValue([]),
+    sendFriendRequest: mockSendFriendRequest,
+    acceptFriendRequest: mockAcceptFriendRequest,
+    removeFriendship: vi.fn(),
+  }),
 }));
 
 vi.mock('sonner', () => ({
@@ -144,6 +167,10 @@ describe('PublicProfilePage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useSyncStore.getState().resetSyncState();
+    mockFriendships = [];
+    mockSendFriendRequest.mockResolvedValue({ success: true });
+    mockAcceptFriendRequest.mockResolvedValue({ success: true });
     mockUsePublicProfileResult = {
       isLoading: false,
       notFound: false,
@@ -411,5 +438,114 @@ describe('PublicProfilePage', () => {
     );
 
     expect(headings).toEqual(['Reciente RPG', 'Intermedio RPG', 'Antiguo RPG']);
+  });
+
+  it('shows only Compartir perfil when visitor is unauthenticated, and handles Añadir amigo -> Solicitud enviada and Aceptar solicitud -> Amigos when authenticated', async () => {
+    // 1. Visitante no autenticado: solo Compartir perfil
+    const { unmount } = renderProfilePage('/u/alex');
+    expect(screen.getByRole('button', { name: /Compartir perfil/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Añadir amigo/i })).toBeNull();
+    unmount();
+
+    // 2. Visitante autenticado sin relación: Añadir amigo -> Solicitud enviada
+    const visitorUser: User = {
+      id: 'usr-visitor',
+      app_metadata: {},
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: '2026-01-01T00:00:00Z',
+      email: 'visitor@hoardex.app',
+      phone: '',
+      role: 'authenticated',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    useSyncStore.getState().setUser(visitorUser);
+
+    mockSendFriendRequest.mockImplementation(async () => {
+      mockFriendships = [
+        {
+          id: 'fr-sent-1',
+          requesterId: 'usr-visitor',
+          addresseeId: 'usr-alex',
+          status: 'pending',
+          createdAt: '2026-12-04T12:00:00Z',
+          updatedAt: '2026-12-04T12:00:00Z',
+        },
+      ];
+      return { success: true };
+    });
+
+    const { rerender } = renderProfilePage('/u/alex');
+    const addBtn = screen.getByRole('button', { name: /Añadir amigo/i });
+    fireEvent.click(addBtn);
+
+    await waitFor(() => {
+      expect(mockSendFriendRequest).toHaveBeenCalledWith('usr-alex');
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={['/u/alex']}>
+        <Routes>
+          <Route path="/u/:username" element={<PublicProfilePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const sentBtn = screen.getByRole('button', {
+      name: /Solicitud enviada/i,
+    }) as HTMLButtonElement;
+    expect(sentBtn.disabled).toBe(true);
+
+    // 3. Solicitud recibida pendiente -> Aceptar solicitud -> Amigos
+    mockFriendships = [
+      {
+        id: 'fr-rec-1',
+        requesterId: 'usr-alex',
+        addresseeId: 'usr-visitor',
+        status: 'pending',
+        createdAt: '2026-12-04T12:00:00Z',
+        updatedAt: '2026-12-04T12:00:00Z',
+      },
+    ];
+    mockAcceptFriendRequest.mockImplementation(async () => {
+      mockFriendships = [
+        {
+          id: 'fr-rec-1',
+          requesterId: 'usr-alex',
+          addresseeId: 'usr-visitor',
+          status: 'accepted',
+          createdAt: '2026-12-04T12:00:00Z',
+          updatedAt: '2026-12-04T12:05:00Z',
+        },
+      ];
+      return { success: true };
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={['/u/alex']}>
+        <Routes>
+          <Route path="/u/:username" element={<PublicProfilePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const acceptBtn = screen.getByRole('button', { name: /Aceptar solicitud/i });
+    fireEvent.click(acceptBtn);
+
+    await waitFor(() => {
+      expect(mockAcceptFriendRequest).toHaveBeenCalledWith('fr-rec-1');
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={['/u/alex']}>
+        <Routes>
+          <Route path="/u/:username" element={<PublicProfilePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('friendship-accepted-badge').textContent).toBe(
+      'Amigos'
+    );
   });
 });

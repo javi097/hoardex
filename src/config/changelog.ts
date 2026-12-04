@@ -36,6 +36,12 @@ export const APP_CHANGELOG: readonly ChangelogEntry[] = [
         description:
           'Al pulsar cualquier película dentro de una importación agrupada de Letterboxd vuelve a mostrarse su sinopsis en español, reparto y plataformas donde verla.',
       },
+      {
+        emoji: '🤝',
+        title: 'Añade amigos desde su perfil',
+        description:
+          'Ahora puedes enviar o aceptar solicitudes de amistad directamente al visitar el perfil de cualquier usuario de la comunidad, sin tener que volver al buscador.',
+      },
     ],
   },
   {

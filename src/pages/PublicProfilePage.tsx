@@ -3,13 +3,17 @@ import { useParams, Link } from 'react-router';
 import { toast } from 'sonner';
 import {
   Calendar,
+  Check,
+  Clock,
   CloudOff,
   Flame,
   Lock,
   Share2,
   Sparkles,
   Trophy,
+  UserCheck,
   UserCog,
+  UserPlus,
   UserX,
 } from 'lucide-react';
 import { Header } from '@/components/custom/Header';
@@ -30,6 +34,9 @@ import { resolveEffectiveProvider } from '@/features/collections/core/templates'
 import { sortItemsByRecent } from '@/features/items/core/sorting';
 import { CollectionIcon } from '@/lib/icons';
 import { usePublicProfile } from '@/features/users/hooks/usePublicProfile';
+import { useSyncStore } from '@/features/sync/store/sync.store';
+import { useFriendships } from '@/features/social/hooks/useFriendships';
+import { getRelationshipStatus } from '@/features/social/core/friendships';
 import { ACHIEVEMENTS } from '@/features/gamification/core/achievements';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import {
@@ -41,6 +48,9 @@ import { cn } from '@/lib/utils';
 export function PublicProfilePage() {
   const { username } = useParams<{ username: string }>();
   const { isLoading, notFound, isPrivate, isOwner, error, data } = usePublicProfile(username);
+  const currentUser = useSyncStore((state) => state.user);
+  const { friendships, sendFriendRequest, acceptFriendRequest } = useFriendships();
+  const [isFriendshipActionPending, setIsFriendshipActionPending] = useState(false);
   const totalXp = useGamificationStore((state) => state.totalXp);
   const equippedFrameId = useGamificationStore((state) => state.equippedFrameId);
   const equippedTitleId = useGamificationStore((state) => state.equippedTitleId);
@@ -68,6 +78,37 @@ export function PublicProfilePage() {
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [detailTarget, setDetailTarget] = useState<SocialItemDetailTarget | null>(null);
+
+  const canShowFriendshipAction = Boolean(
+    currentUser &&
+      data?.profile &&
+      !isOwner &&
+      currentUser.id !== data.profile.id
+  );
+  const relationship =
+    canShowFriendshipAction && currentUser && data?.profile
+      ? getRelationshipStatus(friendships, currentUser.id, data.profile.id)
+      : null;
+
+  const handleSendFriendRequest = async () => {
+    if (!data?.profile || isFriendshipActionPending) return;
+    setIsFriendshipActionPending(true);
+    try {
+      await sendFriendRequest(data.profile.id);
+    } finally {
+      setIsFriendshipActionPending(false);
+    }
+  };
+
+  const handleAcceptFriendRequest = async () => {
+    if (!relationship?.friendshipId || isFriendshipActionPending) return;
+    setIsFriendshipActionPending(true);
+    try {
+      await acceptFriendRequest(relationship.friendshipId);
+    } finally {
+      setIsFriendshipActionPending(false);
+    }
+  };
 
   // Colecciones públicas (garantiza que ninguna colección con isPublic === false sea expuesta)
   const publicCollections = (data?.collections ?? []).filter(
@@ -246,7 +287,7 @@ export function PublicProfilePage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-center sm:justify-end gap-2 pt-1 sm:pt-0">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 pt-1 sm:pt-0">
                       {isOwner && (
                         <Button
                           variant="outline"
@@ -257,6 +298,53 @@ export function PublicProfilePage() {
                           <UserCog className="h-4 w-4" />
                           <span>Editar perfil</span>
                         </Button>
+                      )}
+
+                      {relationship?.status === 'none' && (
+                        <Button
+                          size="sm"
+                          onClick={() => void handleSendFriendRequest()}
+                          disabled={isFriendshipActionPending}
+                          className="gap-1.5 font-medium"
+                        >
+                          <UserPlus className="h-4 w-4" />
+                          <span>Añadir amigo</span>
+                        </Button>
+                      )}
+
+                      {relationship?.status === 'pending_sent' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          className="gap-1.5 font-medium opacity-80"
+                        >
+                          <Clock className="h-4 w-4" />
+                          <span>Solicitud enviada</span>
+                        </Button>
+                      )}
+
+                      {relationship?.status === 'pending_received' && (
+                        <Button
+                          size="sm"
+                          onClick={() => void handleAcceptFriendRequest()}
+                          disabled={isFriendshipActionPending}
+                          className="gap-1.5 font-medium bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
+                          <Check className="h-4 w-4" />
+                          <span>Aceptar solicitud</span>
+                        </Button>
+                      )}
+
+                      {relationship?.status === 'accepted' && (
+                        <Badge
+                          variant="secondary"
+                          data-testid="friendship-accepted-badge"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Amigos</span>
+                        </Badge>
                       )}
 
                       <Button
