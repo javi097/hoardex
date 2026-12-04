@@ -124,7 +124,7 @@ describe('AccountMenu', () => {
     ).toBeDefined();
     expect(
       screen.getByTestId('account-menu-version-badge').textContent
-    ).toBe('BETA · v0.9.2.3');
+    ).toBe('BETA · v0.9.2.4');
 
     // Opciones técnicas de sincronización retiradas de la UI
     expect(

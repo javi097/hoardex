@@ -18,6 +18,8 @@ import { useAuth } from '@/features/sync/hooks/useAuth';
 import { useSyncEngine } from '@/features/sync/hooks/useSyncEngine';
 import { useProfile } from '@/features/users/hooks/useProfile';
 import { useFriendships } from '@/features/social/hooks/useFriendships';
+import { useSyncStore } from '@/features/sync/store/sync.store';
+import { EmailVerificationModal } from '@/features/sync/components/EmailVerificationModal';
 import { useTheme } from '@/hooks/useTheme';
 import { WhatsNewModal } from '@/components/custom/WhatsNewModal';
 import {
@@ -54,6 +56,12 @@ function App() {
   useProfile();
   useFriendships();
   const { theme } = useTheme();
+  const pendingVerificationEmail = useSyncStore(
+    (state) => state.pendingVerificationEmail
+  );
+  const setPendingVerificationEmail = useSyncStore(
+    (state) => state.setPendingVerificationEmail
+  );
 
   const [unseenEntries] = useState<ChangelogEntry[]>(() =>
     getUnseenChangelogEntries(readLastSeenVersion(), APP_VERSION)
@@ -139,6 +147,15 @@ function App() {
           }}
         />
       </div>
+      <EmailVerificationModal
+        open={pendingVerificationEmail !== null}
+        email={pendingVerificationEmail}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setPendingVerificationEmail(null);
+          }
+        }}
+      />
       <WhatsNewModal
         open={isWhatsNewOpen}
         onOpenChange={setIsWhatsNewOpen}

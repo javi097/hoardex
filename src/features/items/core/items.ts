@@ -54,6 +54,11 @@ export function createItemManual(params: CreateItemManualParams): Item {
   };
 }
 
+export function normalizeRatingHalfStep(raw: number): number {
+  const clamped = Math.min(5, Math.max(1, raw));
+  return Math.round(clamped * 2) / 2;
+}
+
 export function changeItemStatus(
   item: Item,
   newStatusId: string,

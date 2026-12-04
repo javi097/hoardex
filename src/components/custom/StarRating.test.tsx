@@ -157,4 +157,32 @@ describe('StarRating', () => {
     expect(halfStar).not.toBeNull();
     expect(halfStar?.querySelector('clipPath rect')?.getAttribute('width')).toBe('12');
   });
+
+  it('keeps whole star value when activated without pointer coordinates (keyboard) and clears hover preview on click', () => {
+    const handleChange = vi.fn();
+    render(<StarRating value={undefined} onChange={handleChange} />);
+
+    const star5 = screen.getByRole('button', {
+      name: 'Calificar con 5 estrellas',
+    });
+    vi.spyOn(star5, 'getBoundingClientRect').mockReturnValue({
+      left: 120,
+      top: 0,
+      right: 144,
+      bottom: 24,
+      width: 24,
+      height: 24,
+      x: 120,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Activación por teclado (clientX = 0, clientY = 0) NO debe restar 0.5 aunque left=120
+    fireEvent.click(star5, { clientX: 0, clientY: 0 });
+    expect(handleChange).toHaveBeenCalledWith(5);
+
+    // Clic en mitad izquierda de estrella 5 (clientX = 126) -> exacto 4.5
+    fireEvent.click(star5, { clientX: 126, clientY: 12 });
+    expect(handleChange).toHaveBeenLastCalledWith(4.5);
+  });
 });

@@ -11,6 +11,7 @@ import type {
 import { buildFallbackAuthorProfile } from './interactions';
 
 export const DEFAULT_SOCIAL_NOTIFICATIONS_LIMIT = 25;
+export const MAX_VISIBLE_READ_NOTIFICATIONS = 3;
 
 function parseTimestamp(iso: string | null): number {
   if (!iso) return Number.NaN;
@@ -18,13 +19,19 @@ function parseTimestamp(iso: string | null): number {
 }
 
 /**
- * Determina de forma pura si una notificación está sin leer comparando su fecha
- * contra el último instante visto (`lastSeenAt`).
+ * Determina de forma pura si una notificación está sin leer comparando primero
+ * si su ID ya fue persistido como leído y después su fecha contra `lastSeenAt`.
  */
 export function isNotificationUnread(
   createdAt: string,
-  lastSeenAt: string | null
+  lastSeenAt: string | null,
+  notificationId?: string,
+  readNotificationIds?: ReadonlySet<string>
 ): boolean {
+  if (notificationId && readNotificationIds?.has(notificationId)) {
+    return false;
+  }
+
   if (lastSeenAt === null) {
     return true;
   }
@@ -92,6 +99,7 @@ export interface BuildSocialNotificationsParams {
   collections?: Collection[];
   achievementCatalog: Achievement[];
   lastSeenAt: string | null;
+  readNotificationIds?: ReadonlySet<string> | readonly string[];
   limit?: number;
 }
 
@@ -109,11 +117,19 @@ export function buildSocialNotifications({
   collections = [],
   achievementCatalog,
   lastSeenAt,
+  readNotificationIds,
   limit = DEFAULT_SOCIAL_NOTIFICATIONS_LIMIT,
 }: BuildSocialNotificationsParams): SocialNotification[] {
   if (!currentUserId || limit <= 0) {
     return [];
   }
+
+  const readIdsSet: ReadonlySet<string> | undefined =
+    readNotificationIds instanceof Set
+      ? readNotificationIds
+      : Array.isArray(readNotificationIds)
+        ? new Set(readNotificationIds)
+        : undefined;
 
   const notifications: SocialNotification[] = [];
 
@@ -129,12 +145,18 @@ export function buildSocialNotifications({
       profilesById[friendship.requesterId] ??
       buildFallbackAuthorProfile(friendship.requesterId);
 
+    const notificationId = `friend_request:${friendship.id}`;
     notifications.push({
-      id: `friend_request:${friendship.id}`,
+      id: notificationId,
       type: 'friend_request',
       actor,
       createdAt: friendship.createdAt,
-      isUnread: isNotificationUnread(friendship.createdAt, lastSeenAt),
+      isUnread: isNotificationUnread(
+        friendship.createdAt,
+        lastSeenAt,
+        notificationId,
+        readIdsSet
+      ),
     });
   }
 
@@ -155,14 +177,20 @@ export function buildSocialNotifications({
       achievementCatalog
     );
 
+    const notificationId = `feed_like:${like.id}`;
     notifications.push({
-      id: `feed_like:${like.id}`,
+      id: notificationId,
       type: 'feed_like',
       actor,
       targetEventId: like.targetEventId,
       ...(targetLabel ? { targetLabel } : {}),
       createdAt: like.createdAt,
-      isUnread: isNotificationUnread(like.createdAt, lastSeenAt),
+      isUnread: isNotificationUnread(
+        like.createdAt,
+        lastSeenAt,
+        notificationId,
+        readIdsSet
+      ),
     });
   }
 
@@ -185,15 +213,21 @@ export function buildSocialNotifications({
       achievementCatalog
     );
 
+    const notificationId = `feed_comment:${comment.id}`;
     notifications.push({
-      id: `feed_comment:${comment.id}`,
+      id: notificationId,
       type: 'feed_comment',
       actor,
       targetEventId: comment.targetEventId,
       ...(targetLabel ? { targetLabel } : {}),
       commentPreview: comment.content,
       createdAt: comment.createdAt,
-      isUnread: isNotificationUnread(comment.createdAt, lastSeenAt),
+      isUnread: isNotificationUnread(
+        comment.createdAt,
+        lastSeenAt,
+        notificationId,
+        readIdsSet
+      ),
     });
   }
 
@@ -204,4 +238,35 @@ export function buildSocialNotifications({
   });
 
   return notifications.slice(0, limit);
+}
+
+export interface VisibleNotificationEntry {
+  notification: SocialNotification;
+  isHighlightedUnread: boolean;
+}
+
+/**
+ * Selecciona para el desplegable todas las notificaciones nuevas sin leer (en rojo)
+ * más un máximo de `maxRead` (3 por defecto) notificaciones pasadas ya leídas.
+ */
+export function selectMenuNotifications(
+  notifications: readonly SocialNotification[],
+  newlyOpenedIds?: ReadonlySet<string>,
+  maxRead: number = MAX_VISIBLE_READ_NOTIFICATIONS
+): VisibleNotificationEntry[] {
+  const result: VisibleNotificationEntry[] = [];
+  let readShownCount = 0;
+
+  for (const notification of notifications) {
+    const isHighlightedUnread =
+      notification.isUnread || Boolean(newlyOpenedIds?.has(notification.id));
+    if (isHighlightedUnread) {
+      result.push({ notification, isHighlightedUnread: true });
+    } else if (readShownCount < maxRead) {
+      readShownCount += 1;
+      result.push({ notification, isHighlightedUnread: false });
+    }
+  }
+
+  return result;
 }

@@ -43,6 +43,7 @@ import {
   isMoviesOrSeriesCollection,
   resolveEffectiveProvider,
 } from '@/features/collections/core/templates';
+import { isItemInCompletedStatus } from '@/features/collections/core/collectionStatuses';
 import { fetchCoverForProvider } from '@/providers';
 import { cn } from '@/lib/utils';
 
@@ -243,10 +244,9 @@ export function CollectionPage() {
     }
   };
 
-  const completedCount = items.filter((item) => {
-    const status = collection.statuses.find((s) => s.id === item.statusId);
-    return item.xpAwarded || status?.isCompleted;
-  }).length;
+  const completedCount = items.filter((item) =>
+    isItemInCompletedStatus(item, collection.statuses)
+  ).length;
 
   const totalCount = items.length;
   const progressPercent =

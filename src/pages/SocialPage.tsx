@@ -84,17 +84,13 @@ export function SocialPage() {
   const hasMoreEvents = effectiveVisibleCount < activityFeedEvents.length;
 
   const canUseSocial = Boolean(user && isSupabaseConfigured);
-  const friendVisibleEvents = useMemo(
-    () => visibleEvents.filter((event) => event.audience !== 'community'),
-    [visibleEvents]
-  );
   const {
     interactionsByEvent,
     pendingLikeIds,
     toggleLike,
     addComment,
     deleteComment,
-  } = useFeedInteractions(canUseSocial ? friendVisibleEvents : []);
+  } = useFeedInteractions(canUseSocial ? visibleEvents : []);
 
   useEffect(() => {
     if (

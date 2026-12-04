@@ -729,4 +729,74 @@ describe('SocialFeedCard', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+
+  it('enables interactive Me gusta and Comentar buttons on community discovery cards alongside profile link', async () => {
+    const onToggleLike = vi.fn();
+    const onAddComment = vi.fn().mockResolvedValue(true);
+
+    const communityEvent: SocialFeedEvent = {
+      id: 'item_completed:comm-game-1',
+      type: 'item_completed',
+      timestamp: '2026-06-15T12:00:00Z',
+      audience: 'community',
+      author: {
+        id: 'comm-user-99',
+        username: 'marta_games',
+        displayName: 'Marta',
+        avatarUrl: null,
+        bio: null,
+      },
+      collection: {
+        id: 'col-comm-games',
+        name: 'Videojuegos',
+        icon: 'Gamepad2',
+        accentColor: '#6366f1',
+        provider: 'rawg',
+      },
+      item: {
+        id: 'comm-game-1',
+        title: 'Balatro',
+        rating: 4.5,
+      },
+    };
+
+    renderWithRouter(
+      <SocialFeedCard
+        event={communityEvent}
+        interactions={{ likeCount: 1, likedByMe: false, comments: [] }}
+        currentUserId="usr-me"
+        onToggleLike={onToggleLike}
+        onAddComment={onAddComment}
+      />
+    );
+
+    const profileLink = screen.getByRole('link', {
+      name: /Ver perfil completo/i,
+    });
+    expect(profileLink.getAttribute('href')).toBe('/u/marta_games');
+
+    const likeBtn = screen.getByRole('button', { name: /Me gusta \(1\)/i });
+    fireEvent.click(likeBtn);
+    expect(onToggleLike).toHaveBeenCalledWith(
+      'item_completed:comm-game-1',
+      'comm-user-99'
+    );
+
+    const commentBtn = screen.getByRole('button', { name: /Comentar/i });
+    fireEvent.click(commentBtn);
+
+    const commentInput = screen.getByLabelText('Escribe un comentario');
+    fireEvent.change(commentInput, {
+      target: { value: '¡Vicio puro Balatro!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    await waitFor(() => {
+      expect(onAddComment).toHaveBeenCalledWith(
+        'item_completed:comm-game-1',
+        'comm-user-99',
+        '¡Vicio puro Balatro!'
+      );
+    });
+  });
 });

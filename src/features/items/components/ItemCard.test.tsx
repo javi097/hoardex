@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ItemCard } from './ItemCard';
+import { useItemsStore } from '@/features/items/store/items.store';
 import type { CollectionStatus } from '@/interfaces/collection.interface';
 import type { Item } from '@/interfaces/item.interface';
 
@@ -129,5 +130,61 @@ describe('ItemCard', () => {
     expect(
       container.querySelector('img[src="https://image.tmdb.org/t/p/w500/dune2.jpg"]')
     ).not.toBeNull();
+  });
+
+  it('switches cleanly from Completado al 100% back to Pendiente without keeping the completed badge', () => {
+    const customStatuses: CollectionStatus[] = [
+      { id: 'pending', label: 'Pendiente', isCompleted: false, order: 0 },
+      {
+        id: 'completed-100',
+        label: 'Completado al 100%',
+        isCompleted: true,
+        order: 1,
+      },
+    ];
+
+    const customCompletedItem: Item = {
+      ...SAMPLE_ITEM,
+      id: 'it-custom-100',
+      statusId: 'completed-100',
+      xpAwarded: true,
+    };
+
+    useItemsStore.setState({ items: [customCompletedItem] });
+
+    const { rerender } = render(
+      <ItemCard
+        item={customCompletedItem}
+        statuses={customStatuses}
+        accentColor="#6366f1"
+        provider="rawg"
+      />
+    );
+
+    expect(screen.getAllByText('Completado al 100%').length).toBeGreaterThan(0);
+
+    // Cambiar de "Completado al 100%" a "Pendiente"
+    fireEvent.click(
+      screen.getByRole('combobox', { name: 'Estado actual de Elden Ring' })
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Pendiente' }));
+
+    const updated = useItemsStore
+      .getState()
+      .items.find((it) => it.id === 'it-custom-100');
+    expect(updated?.statusId).toBe('pending');
+    expect(updated?.xpAwarded).toBe(true);
+
+    rerender(
+      <ItemCard
+        item={updated!}
+        statuses={customStatuses}
+        accentColor="#6366f1"
+        provider="rawg"
+      />
+    );
+
+    expect(screen.queryByText('Completado al 100%')).toBeNull();
+    expect(screen.queryByText('Completado')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import type { User } from '@supabase/supabase-js';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -236,6 +237,31 @@ function extractSyncErrorMessage(err: unknown): string {
   return 'Error inesperado durante la sincronización.';
 }
 
+function isPermissionDeniedError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  if (code === '42501') {
+    return true;
+  }
+  const message = extractSyncErrorMessage(err);
+  return /permission denied|insufficient_privilege|row-level security/i.test(
+    message
+  );
+}
+
+function isEmailUnconfirmedUser(user: User): boolean {
+  if (user.email_confirmed_at === null) {
+    return true;
+  }
+  const provider =
+    typeof user.app_metadata?.provider === 'string'
+      ? user.app_metadata.provider
+      : undefined;
+  return provider === 'email' && !user.email_confirmed_at;
+}
+
 /**
  * Ejecuta un ciclo completo de sincronización bidireccional con Supabase.
  */
@@ -244,6 +270,14 @@ async function executeSyncNow(): Promise<void> {
   const currentUser = store.user;
 
   if (!isSupabaseConfigured || !supabase || !currentUser) {
+    return;
+  }
+
+  // Si el usuario aún no ha confirmado su email tras el registro manual,
+  // guardar en local silenciosamente sin provocar errores RLS ni toasts de permiso denegado.
+  if (isEmailUnconfirmedUser(currentUser)) {
+    store.setSyncError(null);
+    store.setSyncStatus('local');
     return;
   }
 
@@ -335,7 +369,18 @@ async function executeSyncNow(): Promise<void> {
 
     if (colRes.error) throw colRes.error;
     if (itemRes.error) throw itemRes.error;
-    if (gamRes.error) throw gamRes.error;
+    let gamificationPermissionBlocked = false;
+    if (gamRes.error) {
+      if (isPermissionDeniedError(gamRes.error)) {
+        gamificationPermissionBlocked = true;
+        console.warn(
+          'Permiso transitorio en gamification_state durante lectura inicial; usando estado local:',
+          gamRes.error
+        );
+      } else {
+        throw gamRes.error;
+      }
+    }
 
     const remoteProfileCosmetics =
       !profileCosmeticsRes.error &&
@@ -621,10 +666,21 @@ async function executeSyncNow(): Promise<void> {
       currentUser.id,
       now
     );
-    const { error: upsertGamError } = await supabase
-      .from('gamification_state')
-      .upsert(gamRow);
-    if (upsertGamError) throw upsertGamError;
+    if (!gamificationPermissionBlocked) {
+      const { error: upsertGamError } = await supabase
+        .from('gamification_state')
+        .upsert(gamRow);
+      if (upsertGamError) {
+        if (isPermissionDeniedError(upsertGamError)) {
+          console.warn(
+            'Permiso transitorio al guardar gamification_state en Supabase; progreso conservado en local:',
+            upsertGamError
+          );
+        } else {
+          throw upsertGamError;
+        }
+      }
+    }
 
     // 8. Actualizar estado de sincronización y registrar el último usuario sincronizado
     clearRetryTimer();
@@ -635,8 +691,22 @@ async function executeSyncNow(): Promise<void> {
     latestStore.setSyncError(null);
     latestStore.setSyncStatus('synced');
   } catch (err: unknown) {
-    hadError = true;
     const message = extractSyncErrorMessage(err);
+    const suppressPermissionError =
+      isPermissionDeniedError(err) && !currentUser.email_confirmed_at;
+
+    if (suppressPermissionError) {
+      console.warn(
+        'Sincronización en espera de confirmación de correo; cambios guardados en local:',
+        err
+      );
+      const latestStore = useSyncStore.getState();
+      latestStore.setSyncError(null);
+      latestStore.setSyncStatus('local');
+      return;
+    }
+
+    hadError = true;
     console.error('Error during synchronization:', err);
     const latestStore = useSyncStore.getState();
     latestStore.setSyncError(message);

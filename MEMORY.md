@@ -1,15 +1,16 @@
 # MEMORY.md — Hoardex
 
 ## Estado actual
-- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.3` (`package.json` en `"0.9.2"`). Badge interactivo en `Header` que abre `WhatsNewModal`.
-- **Seguridad y Storage (`0.9.2.0`):** Política de contraseñas (`passwordPolicy.ts`), sanitizador (`securitySanitizer.ts`), CSP estricta (`vercel.json` + `/theme-init.js`), APIs `/api/*` endurecidas, portadas en Supabase Storage `covers` (`coverUploadService.ts`, limpieza al borrar en `items.store.ts`), `supabase/security_hardening.sql` + `supabase/schema.sql`.
-- **Perfiles, Social y Novedades (`0.9.2.1` – `0.9.2.3`):** Sin banner permanente en perfil propio (`toast.info` al pasar a privado), botón dinámico de amistad (`Añadir amigo`, `Solicitud enviada`, `Aceptar solicitud`, `Amigos`) en `PublicProfilePage.tsx`, orden cronológico público, prioridad Amigos → Comunidad, lotes `letterboxd_batch` con enriquecimiento TMDB estable, scroll infinito de 15 en 15, logros excluidos del muro y `WhatsNewModal`.
-- **PWA instalable (`0.9.2.3`):** `public/manifest.webmanifest` (`standalone`, `#09090b`, `pwa-192x192.png`, `pwa-512x512.png`, `apple-touch-icon.png`), `public/sw.js` ligero sin cachear APIs ni Supabase (solo en `PROD`), y hook `usePwaInstall.ts` con «Instalar app» en `AccountMenu.tsx` y `Header.tsx`.
+- **Versión actual (`src/config/version.ts`):** `BETA · v0.9.2.4` (`package.json` en `"0.9.2"`). Badge interactivo en `Header` que abre `WhatsNewModal`.
+- **Seguridad y Sync (`0.9.2.0` – `0.9.2.4`):** Política de contraseñas, sanitizador, CSP estricta, `covers` en Storage, `EmailVerificationModal` tras registro manual (`useAuth.requiresEmailConfirmation`), sync silencioso si falta confirmar email o ante `42501` en `gamification_state`, y RLS/grants en `supabase/security_hardening.sql` (incluyendo `gamification_state`, `user_achievements` y comunidad en `feed_likes`/`feed_comments`).
+- **Social y Notificaciones (`0.9.2.1` – `0.9.2.4`):** IDs de notificaciones leídas persistidos en `hoardex_read_notifications_${userId}` (`selectMenuNotifications` muestra todas las no leídas + máx. 3 leídas), "Me gusta" y comentarios habilitados también en «Descubrir en la comunidad», y botón de amistad en perfil público.
+- **Catálogo y PWA (`0.9.2.3` – `0.9.2.4`):** `StarRating` sin sobrescritura de foco ni `-0.5` en teclado y pasos exactos `0.5` al guardar; resolución estricta de estados por ID en `collectionStatuses.ts` (evita confusión entre `"Completado al 100%"` y `"Pendiente"`); PWA instalable (`sw.js` + `manifest.webmanifest`).
 
 ## Decisiones de arquitectura (y su porqué)
-- **Estabilización de `targetKey` con deps primitivas en `SocialItemDetailModal.tsx`:** Evita cancelar fetches TMDB en vuelo ante re-renders del padre al abrir ítems desde un lote de Letterboxd.
-- **Service Worker sin caché de datos (`public/sw.js`):** Habilita la instalación nativa WebAPK en Android sin interferir con sesiones ni consultas en tiempo real de Supabase.
+- **`isItemInCompletedStatus` separado de `xpAwarded`:** `xpAwarded` garantiza XP idempotente sin impedir que un ítem vuelva visualmente a `"Pendiente"`.
+- **`hoardex_read_notifications_${userId}` por ID:** Independiente de `signOut` y reloj cliente/servidor para evitar reapariciones en rojo.
 
 ## Errores a evitar
 - **No bloquear `signIn`/OAuth con política de contraseña ni mutar stores Zustand directamente.**
+- **No usar `item.xpAwarded || status.isCompleted` ni coincidencia de texto parcial en estados personalizados.**
 - **No exportar constantes de UI desde `.tsx` (regla `react-refresh/only-export-components`) y usar `;` en PowerShell.**

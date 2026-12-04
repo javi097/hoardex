@@ -57,7 +57,7 @@ describe('Header', () => {
 
     expect(screen.getByText('Hoardex')).toBeDefined();
     expect(screen.getByTestId('header-version-badge').textContent).toBe(
-      'BETA · v0.9.2.3'
+      'BETA · v0.9.2.4'
     );
     expect(screen.getByRole('button', { name: /Iniciar sesión/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Ver Hoardex Wrapped/i })).toBeDefined();
@@ -198,7 +198,7 @@ describe('Header', () => {
     expect(screen.getByText(/Racha:/i)).toBeDefined();
     expect(screen.getByText(/Logros:/i)).toBeDefined();
     expect(screen.getByTestId('mobile-menu-version-badge').textContent).toBe(
-      'BETA · v0.9.2.3'
+      'BETA · v0.9.2.4'
     );
   });
 

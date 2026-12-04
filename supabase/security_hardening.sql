@@ -330,12 +330,16 @@ create policy "friendships_delete_policy" on public.friendships
   for delete to authenticated
   using ((select auth.uid()) = requester_id or (select auth.uid()) = addressee_id);
 
--- 2.7 public.feed_likes (solo authenticated propietarios o amigos aceptados)
+-- 2.7 public.feed_likes (propietarios, amigos aceptados o perfiles públicos de la comunidad)
 drop policy if exists "feed_likes_select_policy" on public.feed_likes;
 create policy "feed_likes_select_policy" on public.feed_likes
   for select to authenticated
   using (
     (select auth.uid()) = target_owner_id
+    or exists (
+      select 1 from public.profiles p
+      where p.id = feed_likes.target_owner_id and p.is_public = true
+    )
     or exists (
       select 1 from public.friendships f
       where f.status = 'accepted'
@@ -354,6 +358,10 @@ create policy "feed_likes_insert_policy" on public.feed_likes
     and (
       (select auth.uid()) = target_owner_id
       or exists (
+        select 1 from public.profiles p
+        where p.id = feed_likes.target_owner_id and p.is_public = true
+      )
+      or exists (
         select 1 from public.friendships f
         where f.status = 'accepted'
           and (
@@ -369,12 +377,16 @@ create policy "feed_likes_delete_policy" on public.feed_likes
   for delete to authenticated
   using ((select auth.uid()) = user_id);
 
--- 2.8 public.feed_comments (solo authenticated propietarios o amigos aceptados)
+-- 2.8 public.feed_comments (propietarios, amigos aceptados o perfiles públicos de la comunidad)
 drop policy if exists "feed_comments_select_policy" on public.feed_comments;
 create policy "feed_comments_select_policy" on public.feed_comments
   for select to authenticated
   using (
     (select auth.uid()) = target_owner_id
+    or exists (
+      select 1 from public.profiles p
+      where p.id = feed_comments.target_owner_id and p.is_public = true
+    )
     or exists (
       select 1 from public.friendships f
       where f.status = 'accepted'
@@ -392,6 +404,10 @@ create policy "feed_comments_insert_policy" on public.feed_comments
     (select auth.uid()) = user_id
     and (
       (select auth.uid()) = target_owner_id
+      or exists (
+        select 1 from public.profiles p
+        where p.id = feed_comments.target_owner_id and p.is_public = true
+      )
       or exists (
         select 1 from public.friendships f
         where f.status = 'accepted'
@@ -642,5 +658,51 @@ create policy "covers_authenticated_delete_policy" on storage.objects
     bucket_id = 'covers'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
+
+-- ==============================================================================
+-- 8. GRANTS Y POLÍTICAS RLS DE PROPIETARIO PARA gamification_state Y user_achievements
+-- Garantiza permisos explícitos para usuarios autenticados en el primer arranque.
+-- ==============================================================================
+
+grant select, insert, update, delete on table public.gamification_state to authenticated;
+
+alter table if exists public.gamification_state enable row level security;
+
+drop policy if exists "gamification_state_owner_select_policy" on public.gamification_state;
+create policy "gamification_state_owner_select_policy" on public.gamification_state
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "gamification_state_owner_insert_policy" on public.gamification_state;
+create policy "gamification_state_owner_insert_policy" on public.gamification_state
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "gamification_state_owner_update_policy" on public.gamification_state;
+create policy "gamification_state_owner_update_policy" on public.gamification_state
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "gamification_state_owner_delete_policy" on public.gamification_state;
+create policy "gamification_state_owner_delete_policy" on public.gamification_state
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+do $$
+begin
+  if to_regclass('public.user_achievements') is not null then
+    execute 'grant select, insert, update, delete on table public.user_achievements to authenticated';
+    execute 'alter table public.user_achievements enable row level security';
+    execute 'drop policy if exists "user_achievements_owner_select_policy" on public.user_achievements';
+    execute 'create policy "user_achievements_owner_select_policy" on public.user_achievements for select to authenticated using ((select auth.uid()) = user_id)';
+    execute 'drop policy if exists "user_achievements_owner_insert_policy" on public.user_achievements';
+    execute 'create policy "user_achievements_owner_insert_policy" on public.user_achievements for insert to authenticated with check ((select auth.uid()) = user_id)';
+    execute 'drop policy if exists "user_achievements_owner_update_policy" on public.user_achievements';
+    execute 'create policy "user_achievements_owner_update_policy" on public.user_achievements for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)';
+    execute 'drop policy if exists "user_achievements_owner_delete_policy" on public.user_achievements';
+    execute 'create policy "user_achievements_owner_delete_policy" on public.user_achievements for delete to authenticated using ((select auth.uid()) = user_id)';
+  end if;
+end $$;
 
 commit;

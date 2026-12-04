@@ -35,7 +35,13 @@ import { useGamificationStore } from '@/features/gamification/store/gamification
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
 import { CoverImage, type CoverAspectRatio, type CoverFitMode } from '@/components/custom/CoverImage';
 import { resolveEffectiveProvider } from '@/features/collections/core/templates';
+import {
+  isItemInCompletedStatus,
+  resolveItemStatus,
+  resolveStatusTransition,
+} from '@/features/collections/core/collectionStatuses';
 import { StarRating } from '@/components/custom/StarRating';
+import { normalizeRatingHalfStep } from '@/features/items/core/items';
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog';
 import {
   Sheet,
@@ -315,14 +321,14 @@ function ItemDetailContent({
   };
 
   const currentStatus =
-    collection.statuses.find((s) => s.id === liveItem.statusId) ??
+    resolveItemStatus(collection.statuses, liveItem.statusId) ??
     collection.statuses[0];
 
-  const isCompleted = liveItem.xpAwarded || currentStatus?.isCompleted;
+  const isCompleted = isItemInCompletedStatus(liveItem, collection.statuses);
 
   const handleStatusChange = (newStatusId: string) => {
-    const targetStatus = collection.statuses.find((s) => s.id === newStatusId);
-    const targetIsCompleted = Boolean(targetStatus?.isCompleted);
+    const { status: targetStatus, isCompleted: targetIsCompleted } =
+      resolveStatusTransition(collection.statuses, newStatusId);
     const shouldAwardXp = targetIsCompleted && !liveItem.xpAwarded;
     const now = new Date().toISOString();
 
@@ -360,14 +366,19 @@ function ItemDetailContent({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const now = new Date().toISOString();
+    const normalizedRating =
+      typeof rating === 'number' && Number.isFinite(rating) && rating > 0
+        ? normalizeRatingHalfStep(rating)
+        : undefined;
     const hasReviewContent =
-      (rating !== undefined && rating > 0) || notes.trim().length > 0;
+      (normalizedRating !== undefined && normalizedRating > 0) ||
+      notes.trim().length > 0;
     const shouldAwardReviewXp = !liveItem.reviewXpAwarded && hasReviewContent;
 
     updateItem(
       liveItem.id,
       {
-        rating,
+        rating: normalizedRating,
         notes: notes.trim() ? notes.trim() : undefined,
         coverUrl: coverUrl.trim() ? coverUrl.trim() : undefined,
         reviewXpAwarded: shouldAwardReviewXp ? true : liveItem.reviewXpAwarded,
@@ -450,7 +461,7 @@ function ItemDetailContent({
                 style={{ backgroundColor: collection.accentColor }}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Completado</span>
+                <span>{currentStatus?.label ?? 'Completado'}</span>
               </div>
             )}
           </div>

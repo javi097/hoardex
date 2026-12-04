@@ -154,4 +154,50 @@ describe('NotificationsMenu', () => {
       screen.queryByRole('region', { name: 'Notificaciones sociales' })
     ).toBeNull();
   });
+
+  it('shows all unread notifications with red dots and caps previously read notifications at 3 in muted state', () => {
+    mockUnreadCount = 2;
+    mockNotifications = [
+      {
+        id: 'feed_like:unread-1',
+        type: 'feed_like',
+        actor: ACTOR_JAVI,
+        targetEventId: 'item_completed:u1',
+        targetLabel: 'Unread Uno',
+        createdAt: '2026-12-04T12:00:00Z',
+        isUnread: true,
+      },
+      {
+        id: 'feed_like:unread-2',
+        type: 'feed_like',
+        actor: ACTOR_JAVI,
+        targetEventId: 'item_completed:u2',
+        targetLabel: 'Unread Dos',
+        createdAt: '2026-12-04T11:50:00Z',
+        isUnread: true,
+      },
+      ...Array.from({ length: 5 }, (_, idx) => ({
+        id: `feed_like:read-${idx + 1}`,
+        type: 'feed_like' as const,
+        actor: ACTOR_JAVI,
+        targetEventId: `item_completed:r${idx + 1}`,
+        targetLabel: `Leida ${idx + 1}`,
+        createdAt: `2026-12-03T1${idx}:00:00Z`,
+        isUnread: false,
+      })),
+    ];
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Notificaciones \(2 sin leer\)/i })
+    );
+
+    expect(screen.getAllByTestId('notification-unread-dot')).toHaveLength(2);
+    expect(screen.getByText(/Unread Uno/i)).toBeDefined();
+    expect(screen.getByText(/Unread Dos/i)).toBeDefined();
+    expect(screen.getByText(/Leida 1/i)).toBeDefined();
+    expect(screen.getByText(/Leida 3/i)).toBeDefined();
+    expect(screen.queryByText(/Leida 4/i)).toBeNull();
+    expect(screen.queryByText(/Leida 5/i)).toBeNull();
+  });
 });

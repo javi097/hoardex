@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SOCIAL_NOTIFICATIONS_LIMIT,
+  MAX_VISIBLE_READ_NOTIFICATIONS,
   buildSocialNotifications,
   isNotificationUnread,
   resolveNotificationTargetLabel,
+  selectMenuNotifications,
 } from './notifications';
 import { buildFallbackAuthorProfile } from './interactions';
 import type { Collection } from '@/interfaces/collection.interface';
@@ -298,6 +300,68 @@ describe('social notifications pure core', () => {
       expect(result).toHaveLength(DEFAULT_SOCIAL_NOTIFICATIONS_LIMIT);
       expect(result[0].id).toBe('feed_like:like-29');
       expect(result[24].id).toBe('feed_like:like-5');
+    });
+
+    it('marks notifications whose IDs are in readNotificationIds as read even when lastSeenAt is null', () => {
+      const likes: FeedLike[] = [
+        {
+          id: 'like-old-read',
+          targetEventId: 'item_completed:itm-cp',
+          targetOwnerId: CURRENT_USER_ID,
+          userId: 'user-javi',
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+        {
+          id: 'like-new',
+          targetEventId: 'item_completed:itm-cp',
+          targetOwnerId: CURRENT_USER_ID,
+          userId: 'user-javi',
+          createdAt: '2026-12-02T10:00:00Z',
+        },
+      ];
+
+      const result = buildSocialNotifications({
+        currentUserId: CURRENT_USER_ID,
+        friendships: [],
+        likes,
+        comments: [],
+        profilesById: { 'user-javi': JAVI },
+        items: SAMPLE_ITEMS,
+        achievementCatalog: SAMPLE_ACHIEVEMENTS,
+        lastSeenAt: null,
+        readNotificationIds: ['feed_like:like-old-read'],
+      });
+
+      expect(result[0]).toMatchObject({
+        id: 'feed_like:like-new',
+        isUnread: true,
+      });
+      expect(result[1]).toMatchObject({
+        id: 'feed_like:like-old-read',
+        isUnread: false,
+      });
+    });
+
+    it('selectMenuNotifications keeps all unread/newlyOpened and caps read notifications at 3', () => {
+      const list = Array.from({ length: 8 }, (_, idx) => ({
+        id: `n-${idx}`,
+        type: 'feed_like' as const,
+        actor: JAVI,
+        createdAt: `2026-12-01T1${idx}:00:00Z`,
+        isUnread: idx < 4,
+      }));
+
+      const visible = selectMenuNotifications(list);
+      const highlighted = visible.filter((entry) => entry.isHighlightedUnread);
+      const readShown = visible.filter((entry) => !entry.isHighlightedUnread);
+
+      expect(highlighted).toHaveLength(4);
+      expect(readShown).toHaveLength(MAX_VISIBLE_READ_NOTIFICATIONS);
+      expect(readShown.map((e) => e.notification.id)).toEqual([
+        'n-4',
+        'n-5',
+        'n-6',
+      ]);
     });
   });
 });

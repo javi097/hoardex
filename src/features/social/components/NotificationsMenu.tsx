@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
 import { useAuth } from '@/features/sync/hooks/useAuth';
 import { useSocialNotifications } from '../hooks/useSocialNotifications';
+import { selectMenuNotifications } from '../core/notifications';
 import { cn } from '@/lib/utils';
 import type { SocialNotification } from '@/interfaces/social.interface';
 
@@ -71,6 +72,9 @@ export function NotificationsMenu({ className }: Props) {
   } = useSocialNotifications();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [openedUnreadIds, setOpenedUnreadIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,12 +86,14 @@ export function NotificationsMenu({ className }: Props) {
         !containerRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
+        setOpenedUnreadIds(new Set());
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsOpen(false);
+        setOpenedUnreadIds(new Set());
       }
     };
 
@@ -105,11 +111,19 @@ export function NotificationsMenu({ className }: Props) {
 
   const handleToggleMenu = () => {
     const nextOpen = !isOpen;
-    setIsOpen(nextOpen);
     if (nextOpen) {
+      setOpenedUnreadIds(
+        new Set(notifications.filter((n) => n.isUnread).map((n) => n.id))
+      );
+      setIsOpen(true);
       markAllAsRead();
+    } else {
+      setIsOpen(false);
+      setOpenedUnreadIds(new Set());
     }
   };
+
+  const visibleEntries = selectMenuNotifications(notifications, openedUnreadIds);
 
   return (
     <div
@@ -164,7 +178,10 @@ export function NotificationsMenu({ className }: Props) {
               </button>
               <Link
                 to="/social"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  setIsOpen(false);
+                  setOpenedUnreadIds(new Set());
+                }}
                 className="rounded-lg px-2 py-1 text-2xs font-medium text-primary hover:bg-muted transition-colors"
               >
                 Ir a Social
@@ -172,13 +189,13 @@ export function NotificationsMenu({ className }: Props) {
             </div>
           </div>
 
-          {notifications.length === 0 ? (
+          {visibleEntries.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
               No tienes notificaciones todavía.
             </p>
           ) : (
             <ul className="mt-2 space-y-2">
-              {notifications.map((notification) => {
+              {visibleEntries.map(({ notification, isHighlightedUnread }) => {
                 const profileUrl = `/u/${notification.actor.username}`;
                 const relativeDate = formatRelativeDate(notification.createdAt);
                 const targetEventId = notification.targetEventId;
@@ -186,12 +203,23 @@ export function NotificationsMenu({ className }: Props) {
                 return (
                   <li
                     key={notification.id}
-                    className="rounded-xl border border-border/50 bg-muted/25 p-2.5"
+                    data-notification-state={
+                      isHighlightedUnread ? 'unread' : 'read'
+                    }
+                    className={cn(
+                      'rounded-xl border p-2.5 transition-colors',
+                      isHighlightedUnread
+                        ? 'border-rose-500/35 bg-rose-500/8 dark:bg-rose-500/10'
+                        : 'border-border/40 bg-muted/20 text-muted-foreground opacity-80'
+                    )}
                   >
                     <div className="flex items-start gap-2.5">
                       <Link
                         to={profileUrl}
-                        onClick={() => setIsOpen(false)}
+                        onClick={() => {
+                          setIsOpen(false);
+                          setOpenedUnreadIds(new Set());
+                        }}
                         aria-label={`Ver perfil de ${notification.actor.displayName}`}
                         className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
@@ -204,12 +232,22 @@ export function NotificationsMenu({ className }: Props) {
                       </Link>
 
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-xs leading-snug text-foreground/95 break-words">
+                        <p
+                          className={cn(
+                            'text-xs leading-snug break-words',
+                            isHighlightedUnread
+                              ? 'text-foreground font-medium'
+                              : 'text-muted-foreground'
+                          )}
+                        >
                           {notification.type === 'friend_request' && (
                             <>
                               <Link
                                 to={profileUrl}
-                                onClick={() => setIsOpen(false)}
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  setOpenedUnreadIds(new Set());
+                                }}
                                 className="font-semibold hover:underline"
                               >
                                 {notification.actor.displayName}
@@ -222,7 +260,10 @@ export function NotificationsMenu({ className }: Props) {
                               A{' '}
                               <Link
                                 to={profileUrl}
-                                onClick={() => setIsOpen(false)}
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  setOpenedUnreadIds(new Set());
+                                }}
                                 className="font-semibold hover:underline"
                               >
                                 {notification.actor.displayName}
@@ -237,7 +278,10 @@ export function NotificationsMenu({ className }: Props) {
                             <>
                               <Link
                                 to={profileUrl}
-                                onClick={() => setIsOpen(false)}
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  setOpenedUnreadIds(new Set());
+                                }}
                                 className="font-semibold hover:underline"
                               >
                                 {notification.actor.displayName}
@@ -259,7 +303,10 @@ export function NotificationsMenu({ className }: Props) {
                           {notification.type === 'friend_request' && (
                             <Link
                               to="/social"
-                              onClick={() => setIsOpen(false)}
+                              onClick={() => {
+                                setIsOpen(false);
+                                setOpenedUnreadIds(new Set());
+                              }}
                               className="text-2xs font-medium text-primary hover:underline"
                             >
                               Ver solicitudes
@@ -270,7 +317,10 @@ export function NotificationsMenu({ className }: Props) {
                             targetEventId && (
                               <Link
                                 to={`/social?event=${encodeURIComponent(targetEventId)}`}
-                                onClick={() => setIsOpen(false)}
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  setOpenedUnreadIds(new Set());
+                                }}
                                 className="text-2xs font-medium text-primary hover:underline"
                               >
                                 Ver hilo
@@ -279,7 +329,16 @@ export function NotificationsMenu({ className }: Props) {
                         </div>
                       </div>
 
-                      <NotificationTypeBadge type={notification.type} />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isHighlightedUnread && (
+                          <span
+                            data-testid="notification-unread-dot"
+                            aria-label="Sin leer"
+                            className="h-2 w-2 rounded-full bg-rose-500 shrink-0"
+                          />
+                        )}
+                        <NotificationTypeBadge type={notification.type} />
+                      </div>
                     </div>
                   </li>
                 );

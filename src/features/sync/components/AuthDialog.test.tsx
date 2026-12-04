@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { AuthDialog } from './AuthDialog';
+import { useSyncStore } from '@/features/sync/store/sync.store';
 
 const mockSignIn = vi.fn();
 const mockSignUp = vi.fn();
@@ -33,6 +34,7 @@ describe('AuthDialog', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useSyncStore.getState().resetSyncState();
     mockIsConfigured = true;
     mockSignInWithOAuth.mockResolvedValue({ success: true });
   });
@@ -111,9 +113,12 @@ describe('AuthDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  it('submits signUp and handles success in create account mode', async () => {
+  it('submits signUp and sets pendingVerificationEmail when email confirmation is required', async () => {
     const user = userEvent.setup();
-    mockSignUp.mockResolvedValue({ success: true });
+    mockSignUp.mockResolvedValue({
+      success: true,
+      requiresEmailConfirmation: true,
+    });
 
     render(
       <AuthDialog
@@ -135,9 +140,40 @@ describe('AuthDialog', () => {
     await user.click(submitBtn);
 
     expect(mockSignUp).toHaveBeenCalledWith('new@hoardex.app', 'StrongPass123!');
+    expect(useSyncStore.getState().pendingVerificationEmail).toBe(
+      'new@hoardex.app'
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('shows immediate session toast when signUp returns requiresEmailConfirmation: false', async () => {
+    const user = userEvent.setup();
+    mockSignUp.mockResolvedValue({
+      success: true,
+      requiresEmailConfirmation: false,
+    });
+
+    render(
+      <AuthDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        initialMode="signUp"
+      />
+    );
+
+    await user.type(screen.getByLabelText(/Correo electrónico/i), 'auto@hoardex.app');
+    await user.type(screen.getByLabelText(/^Contraseña$/i), 'StrongPass123!');
+    await user.type(
+      screen.getByLabelText(/^Confirmar contraseña$/i),
+      'StrongPass123!'
+    );
+
+    await user.click(screen.getByRole('button', { name: /Registrarme/i }));
+
     expect(toast.success).toHaveBeenCalledWith(
       'Cuenta creada con éxito. ¡Sesión iniciada!'
     );
+    expect(useSyncStore.getState().pendingVerificationEmail).toBeNull();
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

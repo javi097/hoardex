@@ -8,6 +8,11 @@ import type {
 } from '@/interfaces/collection.interface';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
+import {
+  isItemInCompletedStatus,
+  resolveItemStatus,
+  resolveStatusTransition,
+} from '@/features/collections/core/collectionStatuses';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
 import {
@@ -70,15 +75,15 @@ export function ItemCard({
   const updateItemStatus = useItemsStore((state) => state.updateItemStatus);
   const removeItem = useItemsStore((state) => state.removeItem);
 
-  // Estado actual del ítem
-  const currentStatus =
-    statuses.find((s) => s.id === item.statusId) ?? statuses[0];
+  // Estado actual del ítem (resolución estricta por ID de estado)
+  const matchedStatus = resolveItemStatus(statuses, item.statusId);
+  const currentStatus = matchedStatus ?? statuses[0];
 
-  const isCompleted = item.xpAwarded || currentStatus?.isCompleted;
+  const isCompleted = isItemInCompletedStatus(item, statuses);
 
   const handleStatusChange = (newStatusId: string) => {
-    const targetStatus = statuses.find((s) => s.id === newStatusId);
-    const targetIsCompleted = Boolean(targetStatus?.isCompleted);
+    const { status: targetStatus, isCompleted: targetIsCompleted } =
+      resolveStatusTransition(statuses, newStatusId);
     const shouldAwardXp = targetIsCompleted && !item.xpAwarded;
     const now = new Date().toISOString();
 
@@ -175,7 +180,7 @@ export function ItemCard({
                 style={{ backgroundColor: accentColor }}
               >
                 <CheckCircle2 className="h-3 w-3 stroke-[2.5]" />
-                <span>Completado</span>
+                <span>{currentStatus?.label ?? 'Completado'}</span>
               </div>
             )}
 
@@ -239,7 +244,7 @@ export function ItemCard({
           onKeyDown={(e) => e.stopPropagation()}
         >
           <Select
-            value={item.statusId}
+            value={matchedStatus?.id ?? item.statusId}
             onValueChange={handleStatusChange}
           >
             <SelectTrigger

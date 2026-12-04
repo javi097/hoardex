@@ -36,6 +36,7 @@ let mockProfileUpdateCalls: Array<Record<string, unknown>> = [];
 let mockProfileUpdateMissingColumnError = false;
 let mockCollectionUpsertMissingIsPublic = false;
 let mockThrowErrorOnQuery = false;
+let mockGamificationPermissionError = false;
 let mockItemsUpsertErrorMessage: string | null = null;
 let mockRealtimeThrow = false;
 const mockExistingChannels: Array<{ topic: string }> = [];
@@ -144,6 +145,15 @@ vi.mock('@/lib/supabase', () => ({
               error: new Error('Network error on gamification'),
             };
           }
+          if (table === 'gamification_state' && mockGamificationPermissionError) {
+            return {
+              data: null,
+              error: Object.assign(
+                new Error('permission denied for table gamification_state'),
+                { code: '42501' }
+              ),
+            };
+          }
           if (table === 'profiles') {
             return { data: mockDbProfileCosmetics, error: null };
           }
@@ -191,6 +201,14 @@ vi.mock('@/lib/supabase', () => ({
           } else if (table === 'items') {
             itemsUpserted.push(rows as ItemRow[]);
           } else if (table === 'gamification_state') {
+            if (mockGamificationPermissionError) {
+              return {
+                error: Object.assign(
+                  new Error('permission denied for table gamification_state'),
+                  { code: '42501' }
+                ),
+              };
+            }
             gamificationUpserted.push(rows as GamificationStateRow);
           }
           return { error: null };
@@ -268,6 +286,7 @@ describe('useSyncEngine', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockThrowErrorOnQuery = false;
+    mockGamificationPermissionError = false;
     mockDbCollections = [];
     mockDbItems = [];
     mockDbGamification = null;
@@ -1049,5 +1068,46 @@ describe('useSyncEngine', () => {
     expect(latestGam.equippedFrameId).toBe('frame_royal');
     expect(latestGam.equippedTitleId).toBe('title_hoardex_legend');
     expect(latestGam.equippedPresetAvatarId).toBe('avatar_vip_clapper');
+  });
+
+  it('skips cloud sync silently without error toast when user email is unconfirmed', async () => {
+    mockToastWarning.mockClear();
+    collectionsUpserted.length = 0;
+
+    const unconfirmedUser: User = {
+      ...sampleUser,
+      app_metadata: { provider: 'email' },
+      email_confirmed_at: undefined,
+    };
+
+    useSyncStore.getState().setUser(unconfirmedUser);
+    const { result } = renderHook(() => useSyncEngine());
+
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(result.current.syncStatus).toBe('local');
+    expect(result.current.syncError).toBeNull();
+    expect(mockToastWarning).not.toHaveBeenCalled();
+    expect(collectionsUpserted).toHaveLength(0);
+  });
+
+  it('suppresses permission denied warning toast on transient gamification_state startup permission error', async () => {
+    mockToastWarning.mockClear();
+    mockGamificationPermissionError = true;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    useSyncStore.getState().setUser(sampleUser);
+    const { result } = renderHook(() => useSyncEngine());
+
+    await act(async () => {
+      await result.current.syncNow();
+    });
+
+    expect(mockToastWarning).not.toHaveBeenCalled();
+    expect(result.current.syncStatus).toBe('synced');
+    mockGamificationPermissionError = false;
+    warnSpy.mockRestore();
   });
 });

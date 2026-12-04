@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ItemDetailSheet } from './ItemDetailSheet';
+import { useItemsStore } from '@/features/items/store/items.store';
 import { clearMediaDetailsCache } from '@/providers/mediaDetailsService';
 import type { Collection } from '@/interfaces/collection.interface';
 import type { Item } from '@/interfaces/item.interface';
@@ -228,5 +229,75 @@ describe('ItemDetailSheet', () => {
     expect(screen.getByText('Estudio')).toBeDefined();
     expect(screen.getByText('Team Cherry')).toBeDefined();
     expect(screen.getByText('Plataformas')).toBeDefined();
+  });
+
+  it('preserves exact 4.5 half-star rating on save and updates custom status accurately between Completado al 100% and Pendiente', async () => {
+    const customCollection: Collection = {
+      id: 'col-custom-games',
+      name: 'Videojuegos Retro',
+      icon: 'Gamepad2',
+      accentColor: '#6366f1',
+      provider: 'manual',
+      statuses: [
+        { id: 'vg-pending', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'vg-completed', label: 'Completado', isCompleted: true, order: 1 },
+        {
+          id: 'vg-100',
+          label: 'Completado al 100%',
+          isCompleted: false,
+          order: 2,
+        },
+      ],
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+
+    const targetItem: Item = {
+      id: 'itm-custom-1',
+      collectionId: 'col-custom-games',
+      title: 'Chrono Trigger',
+      statusId: 'vg-pending',
+      xpAwarded: false,
+      meta: {},
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    useItemsStore.setState({ items: [targetItem] });
+
+    render(
+      <ItemDetailSheet
+        item={targetItem}
+        collection={customCollection}
+        open={true}
+        onOpenChange={vi.fn()}
+      />
+    );
+
+    const star5 = screen.getByRole('button', {
+      name: 'Calificar con 5 estrellas',
+    });
+    vi.spyOn(star5, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 24,
+      bottom: 24,
+      width: 24,
+      height: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.click(star5, { clientX: 6, clientY: 12 });
+    expect(screen.getByText('4,5 / 5')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
+
+    await waitFor(() => {
+      const saved = useItemsStore
+        .getState()
+        .items.find((it) => it.id === 'itm-custom-1');
+      expect(saved?.rating).toBe(4.5);
+    });
   });
 });

@@ -88,7 +88,7 @@ export function CollectorStatsPanel({ stats, className }: Props) {
               </div>
               <div className="mt-2">
                 <StarRating
-                  value={Math.round(stats.averageRating)}
+                  value={Math.round(stats.averageRating * 2) / 2}
                   readonly
                   size="sm"
                 />

@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { normalizeRatingHalfStep } from '@/features/items/core/items';
 import { cn } from '@/lib/utils';
 
 export interface Props {
@@ -24,11 +25,6 @@ const GAPS = {
 
 const STAR_PATH =
   'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z';
-
-function normalizeHalfStep(raw: number): number {
-  const clamped = Math.min(5, Math.max(1, raw));
-  return Math.round(clamped * 2) / 2;
-}
 
 function formatRatingValue(val: number): string {
   return Number.isInteger(val) ? String(val) : val.toFixed(1).replace('.', ',');
@@ -57,7 +53,10 @@ function StarGlyph({
       strokeLinejoin="round"
       aria-hidden="true"
       data-half-star={isHalf ? 'true' : undefined}
-      className={cn(sizeClass, 'shrink-0 block transition-colors')}
+      className={cn(
+        sizeClass,
+        'shrink-0 block transition-[color,transform] group-hover/star:scale-110 group-active/star:scale-95'
+      )}
     >
       {isHalf && (
         <defs>
@@ -134,6 +133,10 @@ export function StarRating({
     if (star <= 1) {
       return 1;
     }
+    // En activaciones por teclado (Enter/Space) sin coordenadas de puntero, devolver estrella entera
+    if (e.clientX === 0 && e.clientY === 0) {
+      return star;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width > 0 && e.clientX - rect.left < rect.width / 2) {
       return star - 0.5;
@@ -146,6 +149,7 @@ export function StarRating({
     star: number
   ) => {
     const targetValue = resolvePointerStarValue(e, star);
+    setHoverValue(null);
     if (value === targetValue) {
       onChange?.(undefined);
     } else {
@@ -160,11 +164,11 @@ export function StarRating({
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       e.preventDefault();
       const base = value ?? star - 1;
-      onChange?.(normalizeHalfStep(base + 0.5));
+      onChange?.(normalizeRatingHalfStep(base + 0.5));
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
       e.preventDefault();
       const base = value ?? star;
-      onChange?.(normalizeHalfStep(base - 0.5));
+      onChange?.(normalizeRatingHalfStep(base - 0.5));
     }
   };
 
@@ -188,10 +192,9 @@ export function StarRating({
             onClick={(e) => handleStarClick(e, star)}
             onMouseMove={(e) => setHoverValue(resolvePointerStarValue(e, star))}
             onMouseEnter={(e) => setHoverValue(resolvePointerStarValue(e, star))}
-            onFocus={() => setHoverValue(star)}
             onBlur={() => setHoverValue(null)}
             onKeyDown={(e) => handleKeyDown(e, star)}
-            className="inline-flex items-center justify-center rounded-xs p-0.5 leading-none text-muted-foreground transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
+            className="group/star inline-flex items-center justify-center rounded-xs p-0.5 leading-none text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
           >
             <StarGlyph
               star={star}

@@ -9,6 +9,7 @@ import { validateStrongPassword } from '@/features/sync/core/passwordPolicy';
 export interface AuthActionResult {
   success: boolean;
   error?: string;
+  requiresEmailConfirmation?: boolean;
 }
 
 export interface UseAuthReturn {
@@ -121,11 +122,18 @@ export function useAuth(): UseAuthReturn {
 
         if (data.session?.user) {
           setUser(data.session.user);
-        } else if (data.user) {
-          setUser(data.user);
+          return {
+            success: true,
+            requiresEmailConfirmation: !data.session.user.email_confirmed_at,
+          };
         }
 
-        return { success: true };
+        // Si Supabase requiere confirmar email antes de emitir sesión,
+        // mantenemos modo local silencioso hasta que el usuario confirme el enlace.
+        return {
+          success: true,
+          requiresEmailConfirmation: true,
+        };
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : 'Error al registrar usuario.';

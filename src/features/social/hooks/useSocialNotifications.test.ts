@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 import {
   getNotificationsLastSeenKey,
+  getReadNotificationsStorageKey,
   useSocialNotifications,
 } from './useSocialNotifications';
 import { useSyncStore } from '@/features/sync/store/sync.store';
@@ -204,6 +205,27 @@ describe('useSocialNotifications hook', () => {
     expect(
       localStorage.getItem(getNotificationsLastSeenKey('user-me'))
     ).not.toBeNull();
+
+    const storedReadIds = JSON.parse(
+      localStorage.getItem(getReadNotificationsStorageKey('user-me')) ?? '[]'
+    ) as string[];
+    expect(storedReadIds).toContain('feed_comment:com-1');
+    expect(storedReadIds).toContain('feed_like:like-1');
+    expect(storedReadIds).toContain('friend_request:fr-1');
+
+    // Simular cierre de sesión y vuelta al día siguiente: las notificaciones vistas siguen leídas
+    localStorage.removeItem(getNotificationsLastSeenKey('user-me'));
+    useSyncStore.getState().setUser(null);
+    useSyncStore.getState().setUser(CURRENT_USER);
+
+    const { result: nextDayResult } = renderHook(() => useSocialNotifications());
+    await waitFor(() => {
+      expect(nextDayResult.current.notifications).toHaveLength(3);
+    });
+    expect(nextDayResult.current.unreadCount).toBe(0);
+    expect(
+      nextDayResult.current.notifications.every((n) => n.isUnread === false)
+    ).toBe(true);
   });
 
   it('loads event comments and submits quick reply on own publication', async () => {

@@ -20,6 +20,37 @@ export const LAST_SEEN_VERSION_STORAGE_KEY = 'hoardex_last_seen_version' as cons
  */
 export const APP_CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.2.4',
+    title: 'Más fluidez en comunidad, notificaciones y puntuaciones',
+    date: '4 dic 2026',
+    highlights: [
+      {
+        emoji: '✉️',
+        title: 'Aviso de confirmación al registrarte',
+        description:
+          'Al crear tu cuenta con correo y contraseña verás un aviso claro con la dirección a la que hemos enviado el enlace de verificación y un recordatorio para revisar también la carpeta de spam.',
+      },
+      {
+        emoji: '🔔',
+        title: 'Notificaciones que recuerdan lo que ya leíste',
+        description:
+          'Las notificaciones que ya has visto no vuelven a saltar en rojo al volver otro día o al iniciar sesión de nuevo, y podrás consultar hasta 3 avisos anteriores ya leídos.',
+      },
+      {
+        emoji: '❤️',
+        title: 'Me gusta y comentarios en toda la comunidad',
+        description:
+          'Ahora puedes dar «Me gusta» y comentar también en las publicaciones de «Descubrir en la comunidad», no solo en las de tus amigos.',
+      },
+      {
+        emoji: '⭐',
+        title: 'Medias estrellas exactas y estados sin confusiones',
+        description:
+          'Tus puntuaciones como 4,5 estrellas se conservan tal cual las eliges al guardar, y cambiar un ítem de «Completado al 100%» a «Pendiente» actualiza su estado con total precisión.',
+      },
+    ],
+  },
+  {
     version: '0.9.2.3',
     title: 'Instala Hoardex en Android y fichas completas en Letterboxd',
     date: '4 dic 2026',

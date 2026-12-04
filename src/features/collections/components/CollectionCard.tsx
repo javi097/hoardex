@@ -4,6 +4,7 @@ import type { Collection } from '@/interfaces/collection.interface';
 import type { Item } from '@/interfaces/item.interface';
 import { CollectionIcon } from '@/lib/icons';
 import { CoverImage } from '@/components/custom/CoverImage';
+import { isItemInCompletedStatus } from '@/features/collections/core/collectionStatuses';
 import { cn } from '@/lib/utils';
 
 export interface Props {
@@ -25,12 +26,10 @@ export function CollectionCard({
   progressPercentOverride,
   className,
 }: Props) {
-  // Ítems completados de la colección
-  const completedCount = items.filter((item) => {
-    // Es completado si xpAwarded es true o coincide con el status completado
-    const status = collection.statuses.find((s) => s.id === item.statusId);
-    return item.xpAwarded || status?.isCompleted;
-  }).length;
+  // Ítems completados de la colección según su estado actual
+  const completedCount = items.filter((item) =>
+    isItemInCompletedStatus(item, collection.statuses)
+  ).length;
 
   const totalCount = items.length;
   const progressPercent =

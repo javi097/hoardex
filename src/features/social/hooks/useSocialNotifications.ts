@@ -26,9 +26,43 @@ import type {
 import type { ProfileRow } from '@/interfaces/user.interface';
 
 export const NOTIFICATIONS_LAST_SEEN_PREFIX = 'hoardex-notifications-last-seen';
+export const READ_NOTIFICATIONS_STORAGE_PREFIX = 'hoardex_read_notifications_';
+const MAX_STORED_READ_IDS = 250;
 
 export function getNotificationsLastSeenKey(userId: string): string {
   return `${NOTIFICATIONS_LAST_SEEN_PREFIX}:${userId}`;
+}
+
+export function getReadNotificationsStorageKey(userId: string): string {
+  return `${READ_NOTIFICATIONS_STORAGE_PREFIX}${userId}`;
+}
+
+function readStoredNotificationIds(userId: string): string[] {
+  try {
+    const raw = localStorage.getItem(getReadNotificationsStorageKey(userId));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredNotificationIds(
+  userId: string,
+  ids: readonly string[]
+): string[] {
+  const deduped = Array.from(new Set(ids)).slice(-MAX_STORED_READ_IDS);
+  try {
+    localStorage.setItem(
+      getReadNotificationsStorageKey(userId),
+      JSON.stringify(deduped)
+    );
+  } catch {
+    // Ignorar errores de acceso a localStorage en entornos restringidos
+  }
+  return deduped;
 }
 
 function readLastSeenAt(userId: string): string | null {
@@ -111,7 +145,23 @@ export function useSocialNotifications(): UseSocialNotificationsReturn {
   const [lastSeenAt, setLastSeenAt] = useState<string | null>(() =>
     userId ? readLastSeenAt(userId) : null
   );
+  const [readIdsByUser, setReadIdsByUser] = useState<{
+    userId: string;
+    ids: string[];
+  } | null>(() =>
+    userId ? { userId, ids: readStoredNotificationIds(userId) } : null
+  );
   const [isLoading, setIsLoading] = useState(false);
+
+  const readNotificationIds = useMemo(() => {
+    if (!userId) {
+      return new Set<string>();
+    }
+    if (readIdsByUser && readIdsByUser.userId === userId) {
+      return new Set(readIdsByUser.ids);
+    }
+    return new Set(readStoredNotificationIds(userId));
+  }, [userId, readIdsByUser]);
 
   const resolveMissingProfiles = useCallback(async (userIds: string[]) => {
     if (!isSupabaseConfigured || !supabase || userIds.length === 0) {
@@ -149,6 +199,10 @@ export function useSocialNotifications(): UseSocialNotificationsReturn {
       }
 
       setLastSeenAt(readLastSeenAt(currentUserId));
+      setReadIdsByUser({
+        userId: currentUserId,
+        ids: readStoredNotificationIds(currentUserId),
+      });
       setIsLoading(true);
 
       try {
@@ -245,6 +299,7 @@ export function useSocialNotifications(): UseSocialNotificationsReturn {
       collections,
       achievementCatalog: ACHIEVEMENTS,
       lastSeenAt,
+      readNotificationIds,
     });
   }, [
     userId,
@@ -255,6 +310,7 @@ export function useSocialNotifications(): UseSocialNotificationsReturn {
     items,
     collections,
     lastSeenAt,
+    readNotificationIds,
   ]);
 
   const unreadCount = useMemo(
@@ -265,9 +321,14 @@ export function useSocialNotifications(): UseSocialNotificationsReturn {
   const markAllAsRead = useCallback(() => {
     if (!userId) return;
     const now = new Date().toISOString();
+    const persisted = writeStoredNotificationIds(userId, [
+      ...readStoredNotificationIds(userId),
+      ...notifications.map((n) => n.id),
+    ]);
+    setReadIdsByUser({ userId, ids: persisted });
     writeLastSeenAt(userId, now);
     setLastSeenAt(now);
-  }, [userId]);
+  }, [userId, notifications]);
 
   const loadEventComments = useCallback(
     async (targetEventId: string): Promise<FeedComment[]> => {

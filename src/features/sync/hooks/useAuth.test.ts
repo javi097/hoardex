@@ -168,8 +168,38 @@ describe('useAuth', () => {
       res = await result.current.signUp('new@hoardex.app', 'SecurePass123!');
     });
 
-    expect(res).toEqual({ success: true });
+    expect(res).toEqual({
+      success: true,
+      requiresEmailConfirmation: true,
+    });
     expect(useSyncStore.getState().user).toEqual(sampleUser);
+  });
+
+  it('returns requiresEmailConfirmation: true without setting unconfirmed user when signUp returns session: null', async () => {
+    const unconfirmedUser: User = {
+      ...sampleUser,
+      id: 'user-pending',
+      email_confirmed_at: undefined,
+    };
+    mockSignUp.mockResolvedValue({
+      data: { user: unconfirmedUser, session: null },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useAuth());
+
+    let res:
+      | { success: boolean; error?: string; requiresEmailConfirmation?: boolean }
+      | undefined;
+    await act(async () => {
+      res = await result.current.signUp('pending@hoardex.app', 'SecurePass123!');
+    });
+
+    expect(res).toEqual({
+      success: true,
+      requiresEmailConfirmation: true,
+    });
+    expect(useSyncStore.getState().user).toBeNull();
   });
 
   it('rejects weak passwords in signUp before calling Supabase', async () => {

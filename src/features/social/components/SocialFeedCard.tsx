@@ -695,19 +695,8 @@ export function SocialFeedCard({
         </div>
       )}
 
-      {/* Barra inferior de reacciones y comentarios */}
-      {isCommunityEvent ? (
-        <footer className="border-t border-border/50 pt-3 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>Descubrir en Hoardex</span>
-          <Link
-            to={profileUrl}
-            className="font-medium text-primary hover:underline"
-          >
-            Ver perfil completo →
-          </Link>
-        </footer>
-      ) : (
-        <footer className="border-t border-border/50 pt-3 mt-3 flex items-center gap-2">
+      {/* Barra inferior de reacciones y comentarios (disponible también en Descubrir en la comunidad) */}
+      <footer className="border-t border-border/50 pt-3 mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           aria-pressed={likedByMe}
@@ -756,18 +745,26 @@ export function SocialFeedCard({
           )}
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Comentar</span>
-              {comments.length > 0 && (
-                <span className="tabular-nums font-semibold">
-                  {comments.length}
-                </span>
-              )}
-            </button>
-        </footer>
-      )}
+          <span>Comentar</span>
+          {comments.length > 0 && (
+            <span className="tabular-nums font-semibold">
+              {comments.length}
+            </span>
+          )}
+        </button>
+
+        {isCommunityEvent && (
+          <Link
+            to={profileUrl}
+            className="ml-auto text-xs font-medium text-primary hover:underline whitespace-nowrap"
+          >
+            Ver perfil completo →
+          </Link>
+        )}
+      </footer>
 
       {/* Hilo colapsable de comentarios */}
-      {!isCommunityEvent && isCommentsOpen && (
+      {isCommentsOpen && (
         <section
           id={commentsRegionId}
           aria-label="Comentarios"

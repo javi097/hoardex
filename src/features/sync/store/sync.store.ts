@@ -14,11 +14,13 @@ export interface SyncState {
   syncError: string | null;
   lastSyncedAt: string | null;
   pendingDeletionIds: PendingDeletions;
+  pendingVerificationEmail: string | null;
 
   setUser: (user: User | null) => void;
   setSyncStatus: (status: SyncStatus) => void;
   setSyncError: (error: string | null) => void;
   setLastSyncedAt: (timestamp: string | null) => void;
+  setPendingVerificationEmail: (email: string | null) => void;
   trackDeletedCollection: (id: string) => void;
   trackDeletedItem: (id: string) => void;
   trackDeletedItems: (ids: string[]) => void;
@@ -40,6 +42,7 @@ export const useSyncStore = create<SyncState>()(
       syncError: null,
       lastSyncedAt: null,
       pendingDeletionIds: INITIAL_DELETIONS,
+      pendingVerificationEmail: null,
 
       setUser: (user) => set({ user }),
 
@@ -48,6 +51,9 @@ export const useSyncStore = create<SyncState>()(
       setSyncError: (syncError) => set({ syncError }),
 
       setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+
+      setPendingVerificationEmail: (pendingVerificationEmail) =>
+        set({ pendingVerificationEmail }),
 
       trackDeletedCollection: (id) =>
         set((state) => ({
@@ -118,6 +124,7 @@ export const useSyncStore = create<SyncState>()(
           syncError: null,
           lastSyncedAt: null,
           pendingDeletionIds: INITIAL_DELETIONS,
+          pendingVerificationEmail: null,
         }),
     }),
     {

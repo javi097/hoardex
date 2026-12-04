@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import { useSyncStore } from '@/features/sync/store/sync.store';
 import { validateStrongPassword } from '@/features/sync/core/passwordPolicy';
 import { cn } from '@/lib/utils';
 
@@ -169,9 +170,14 @@ export function AuthDialog({
           );
         }
       } else {
-        const result = await signUp(email.trim(), password);
+        const trimmedEmail = email.trim();
+        const result = await signUp(trimmedEmail, password);
         if (result.success) {
-          toast.success('Cuenta creada con éxito. ¡Sesión iniciada!');
+          if (result.requiresEmailConfirmation === false) {
+            toast.success('Cuenta creada con éxito. ¡Sesión iniciada!');
+          } else {
+            useSyncStore.getState().setPendingVerificationEmail(trimmedEmail);
+          }
           handleOpenChange(false);
         } else {
           setErrorMessage(

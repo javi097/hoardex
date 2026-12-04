@@ -539,6 +539,10 @@ create policy "feed_likes_select_policy" on public.feed_likes
   using (
     (select auth.uid()) = target_owner_id
     or exists (
+      select 1 from public.profiles p
+      where p.id = feed_likes.target_owner_id and p.is_public = true
+    )
+    or exists (
       select 1 from public.friendships
       where status = 'accepted'
         and (
@@ -555,6 +559,10 @@ create policy "feed_likes_insert_policy" on public.feed_likes
     (select auth.uid()) = user_id
     and (
       (select auth.uid()) = target_owner_id
+      or exists (
+        select 1 from public.profiles p
+        where p.id = feed_likes.target_owner_id and p.is_public = true
+      )
       or exists (
         select 1 from public.friendships
         where status = 'accepted'
@@ -580,6 +588,10 @@ create policy "feed_comments_select_policy" on public.feed_comments
   using (
     (select auth.uid()) = target_owner_id
     or exists (
+      select 1 from public.profiles p
+      where p.id = feed_comments.target_owner_id and p.is_public = true
+    )
+    or exists (
       select 1 from public.friendships
       where status = 'accepted'
         and (
@@ -596,6 +608,10 @@ create policy "feed_comments_insert_policy" on public.feed_comments
     (select auth.uid()) = user_id
     and (
       (select auth.uid()) = target_owner_id
+      or exists (
+        select 1 from public.profiles p
+        where p.id = feed_comments.target_owner_id and p.is_public = true
+      )
       or exists (
         select 1 from public.friendships
         where status = 'accepted'
