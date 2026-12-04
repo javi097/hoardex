@@ -8,6 +8,45 @@
 begin;
 
 -- ==============================================================================
+-- 0. SINCRONIZACIÓN IDEMPOTENTE DE COLUMNAS DE public.saved_items
+-- Garantiza que todas las columnas enviadas por mapSavedItemToRow existan.
+-- ==============================================================================
+
+create table if not exists public.saved_items (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  external_id text,
+  title text not null,
+  subtitle text,
+  release_year integer,
+  cover_url text,
+  fallback_cover_url text,
+  provider text not null default 'manual',
+  subcollection text not null default 'Otros',
+  source_collection_name text,
+  source_owner_username text,
+  source_owner_name text,
+  meta jsonb not null default '{}'::jsonb,
+  saved_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.saved_items
+  add column if not exists external_id text,
+  add column if not exists subtitle text,
+  add column if not exists release_year integer,
+  add column if not exists cover_url text,
+  add column if not exists fallback_cover_url text,
+  add column if not exists provider text not null default 'manual',
+  add column if not exists subcollection text not null default 'Otros',
+  add column if not exists source_collection_name text,
+  add column if not exists source_owner_username text,
+  add column if not exists source_owner_name text,
+  add column if not exists meta jsonb not null default '{}'::jsonb,
+  add column if not exists saved_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+
+-- ==============================================================================
 -- 1. ACTIVACIÓN OBLIGATORIA DE ROW LEVEL SECURITY (RLS) EN TODAS LAS TABLAS
 -- ==============================================================================
 

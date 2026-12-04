@@ -636,6 +636,21 @@ create table if not exists public.saved_items (
   updated_at timestamptz not null default now()
 );
 
+alter table public.saved_items
+  add column if not exists external_id text,
+  add column if not exists subtitle text,
+  add column if not exists release_year integer,
+  add column if not exists cover_url text,
+  add column if not exists fallback_cover_url text,
+  add column if not exists provider text not null default 'manual',
+  add column if not exists subcollection text not null default 'Otros',
+  add column if not exists source_collection_name text,
+  add column if not exists source_owner_username text,
+  add column if not exists source_owner_name text,
+  add column if not exists meta jsonb not null default '{}'::jsonb,
+  add column if not exists saved_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+
 create index if not exists idx_saved_items_user_subcollection
   on public.saved_items (user_id, subcollection);
 
