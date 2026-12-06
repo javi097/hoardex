@@ -33,6 +33,7 @@ import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
+import { triggerPublicItemSyncNow } from '@/features/sync/hooks/useSyncEngine';
 import { CoverImage, type CoverAspectRatio, type CoverFitMode } from '@/components/custom/CoverImage';
 import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 import {
@@ -75,6 +76,9 @@ const HIDDEN_META_KEYS = new Set([
   'tvmazeid',
   'steamappid',
   'openlibrarykey',
+  'googlebooksid',
+  'goodreadsbookid',
+  'importbatchid',
   'musicbrainzid',
   'bggid',
   'coverorientation',
@@ -113,6 +117,9 @@ const META_LABEL_ES: Record<string, string> = {
   developers: 'Estudio',
   publisher: 'Editorial',
   pages: 'Páginas',
+  isbn: 'ISBN',
+  isbn13: 'ISBN-13',
+  dateread: 'Fecha de lectura',
   runtime: 'Duración',
   watcheddate: 'Fecha de visionado',
   rewatch: 'Revisionado',
@@ -120,6 +127,8 @@ const META_LABEL_ES: Record<string, string> = {
 
 const SOURCE_VALUES_ES: Record<string, string> = {
   letterboxd: 'Letterboxd',
+  goodreads: 'Goodreads',
+  googlebooks: 'Google Books',
   wikidata: 'Wikidata / BGG',
   bgg: 'BoardGameGeek',
   tmdb: 'TMDB',
@@ -361,6 +370,8 @@ function ItemDetailContent({
       });
       notifyGamificationResult(gamificationResult);
     }
+
+    triggerPublicItemSyncNow(collection.id);
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -403,6 +414,8 @@ function ItemDetailContent({
       });
       notifyGamificationResult(gamificationResult);
     }
+
+    triggerPublicItemSyncNow(collection.id);
   };
 
   const handleDelete = () => {

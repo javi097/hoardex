@@ -15,6 +15,7 @@ import {
 } from '@/features/collections/core/collectionStatuses';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
+import { triggerPublicItemSyncNow } from '@/features/sync/hooks/useSyncEngine';
 import {
   CoverImage,
   type CoverAspectRatio,
@@ -116,6 +117,8 @@ export function ItemCard({
       });
       notifyGamificationResult(gamificationResult);
     }
+
+    triggerPublicItemSyncNow(item.collectionId);
   };
 
   const handleDelete = () => {

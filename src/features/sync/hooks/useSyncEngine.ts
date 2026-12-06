@@ -135,6 +135,7 @@ const syncRuntime = {
   isSyncing: false,
   isHydrating: false,
   hasPendingChanges: false,
+  hasUrgentPendingChanges: false,
   retryCount: 0,
   debounceTimer: null as ReturnType<typeof setTimeout> | null,
   realtimeTimer: null as ReturnType<typeof setTimeout> | null,
@@ -209,6 +210,7 @@ function resetRuntimeFlags() {
   syncRuntime.isSyncing = false;
   syncRuntime.isHydrating = false;
   syncRuntime.hasPendingChanges = false;
+  syncRuntime.hasUrgentPendingChanges = false;
   syncRuntime.retryCount = 0;
   syncRuntime.lastAutoSyncedUserId = null;
   syncRuntime.recentDeletedCols.clear();
@@ -737,11 +739,17 @@ async function executeSyncNow(): Promise<void> {
       useSyncStore.getState().user
     ) {
       // Reprogramar solo si llegaron mutaciones locales mientras sincronizaba
+      const isUrgent = syncRuntime.hasUrgentPendingChanges;
       syncRuntime.hasPendingChanges = false;
+      syncRuntime.hasUrgentPendingChanges = false;
       clearDebounceTimer();
-      syncRuntime.debounceTimer = setTimeout(() => {
+      if (isUrgent) {
         void executeSyncNow();
-      }, 1500);
+      } else {
+        syncRuntime.debounceTimer = setTimeout(() => {
+          void executeSyncNow();
+        }, 1500);
+      }
     }
   }
 }
@@ -750,6 +758,41 @@ export async function triggerManualSyncNow(): Promise<void> {
   syncRuntime.retryCount = 0;
   clearRetryTimer();
   await executeSyncNow();
+}
+
+/**
+ * Dispara sincronización inmediata sin esperar al debounce de 1500 ms cuando
+ * el usuario muta ítems dentro de una colección pública para reflejarlos rápido en Social.
+ */
+export function triggerPublicItemSyncNow(collectionId?: string): void {
+  if (!isSupabaseConfigured || !supabase || syncRuntime.isHydrating) {
+    return;
+  }
+
+  const user = useSyncStore.getState().user;
+  if (!user) {
+    return;
+  }
+
+  if (collectionId) {
+    const targetCollection = useCollectionsStore
+      .getState()
+      .collections.find((c) => c.id === collectionId);
+    if (targetCollection && targetCollection.isPublic === false) {
+      return;
+    }
+  }
+
+  if (syncRuntime.isSyncing) {
+    syncRuntime.hasPendingChanges = true;
+    syncRuntime.hasUrgentPendingChanges = true;
+    return;
+  }
+
+  clearDebounceTimer();
+  clearRetryTimer();
+  syncRuntime.retryCount = 0;
+  void executeSyncNow();
 }
 export function useSyncEngine(): UseSyncEngineReturn {
   const user = useSyncStore((state) => state.user);

@@ -12,12 +12,48 @@ export interface OpenLibraryDoc {
   cover_i?: number;
   publisher?: string[];
   number_of_pages_median?: number;
+  isbn?: string[];
 }
 
 export interface OpenLibraryResponse {
   numFound: number;
   start: number;
   docs: OpenLibraryDoc[];
+}
+
+/**
+ * Normaliza URLs de portadas de libros: fuerza HTTPS y elimina `&edge=curl` de Google Books.
+ */
+export function normalizeBookCoverUrl(
+  rawUrl?: string | null
+): string | undefined {
+  if (!rawUrl) return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+
+  const upgraded = trimmed.replace(/^http:\/\//i, 'https://');
+
+  try {
+    const parsed = new URL(upgraded);
+    if (parsed.protocol !== 'https:') {
+      return undefined;
+    }
+    if (parsed.searchParams.get('edge') === 'curl') {
+      parsed.searchParams.delete('edge');
+    }
+    return parsed.toString();
+  } catch {
+    if (!upgraded.startsWith('https://')) {
+      return undefined;
+    }
+    return upgraded
+      .replace(
+        /([?&])edge=curl(&|$)/i,
+        (_match, prefix: string, suffix: string) =>
+          prefix === '?' && suffix === '&' ? '?' : suffix === '&' ? '&' : ''
+      )
+      .replace(/[?&]$/, '');
+  }
 }
 
 export function normalizeOpenLibraryDoc(doc: OpenLibraryDoc): SearchResult {
@@ -31,7 +67,9 @@ export function normalizeOpenLibraryDoc(doc: OpenLibraryDoc): SearchResult {
 
   const coverUrl =
     typeof doc.cover_i === 'number' && doc.cover_i > 0
-      ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
+      ? normalizeBookCoverUrl(
+          `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
+        )
       : undefined;
 
   const meta: Record<string, string | number | boolean> = {
@@ -46,6 +84,18 @@ export function normalizeOpenLibraryDoc(doc: OpenLibraryDoc): SearchResult {
   }
   if (typeof doc.number_of_pages_median === 'number') {
     meta.pages = doc.number_of_pages_median;
+  }
+
+  const rawIsbns = (doc.isbn ?? [])
+    .map((entry) => entry.replace(/[^0-9Xx]/g, '').toUpperCase())
+    .filter((entry) => entry.length === 10 || entry.length === 13);
+  const isbn13 = rawIsbns.find((entry) => entry.length === 13);
+  const primaryIsbn = isbn13 ?? rawIsbns[0];
+  if (isbn13) {
+    meta.isbn13 = isbn13;
+  }
+  if (primaryIsbn) {
+    meta.isbn = primaryIsbn;
   }
 
   return {
@@ -66,6 +116,7 @@ const OPEN_LIBRARY_FIELDS = [
   'cover_i',
   'publisher',
   'number_of_pages_median',
+  'isbn',
 ].join(',');
 
 export const openLibraryProvider: SearchProvider = {

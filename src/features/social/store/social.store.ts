@@ -14,7 +14,9 @@ export interface SocialState {
   interactionsByEvent: Record<string, FeedEventInteractions>;
   isLoadingFriendships: boolean;
   isLoadingFeed: boolean;
+  isRefreshingFeed: boolean;
   isLoadingInteractions: boolean;
+  lastFeedFetchedAt: number | null;
 
   setFriendships: (friendships: Friendship[]) => void;
   upsertFriendship: (friendship: Friendship) => void;
@@ -32,7 +34,9 @@ export interface SocialState {
   ) => void;
   setIsLoadingFriendships: (loading: boolean) => void;
   setIsLoadingFeed: (loading: boolean) => void;
+  setIsRefreshingFeed: (refreshing: boolean) => void;
   setIsLoadingInteractions: (loading: boolean) => void;
+  setLastFeedFetchedAt: (timestamp: number | null) => void;
   clearSocialState: () => void;
 }
 
@@ -44,7 +48,9 @@ export const useSocialStore = create<SocialState>()((set) => ({
   interactionsByEvent: {},
   isLoadingFriendships: false,
   isLoadingFeed: false,
+  isRefreshingFeed: false,
   isLoadingInteractions: false,
+  lastFeedFetchedAt: null,
 
   setFriendships: (friendships) => set({ friendships: [...friendships] }),
 
@@ -105,8 +111,12 @@ export const useSocialStore = create<SocialState>()((set) => ({
 
   setIsLoadingFeed: (isLoadingFeed) => set({ isLoadingFeed }),
 
+  setIsRefreshingFeed: (isRefreshingFeed) => set({ isRefreshingFeed }),
+
   setIsLoadingInteractions: (isLoadingInteractions) =>
     set({ isLoadingInteractions }),
+
+  setLastFeedFetchedAt: (lastFeedFetchedAt) => set({ lastFeedFetchedAt }),
 
   clearSocialState: () =>
     set({
@@ -117,6 +127,8 @@ export const useSocialStore = create<SocialState>()((set) => ({
       interactionsByEvent: {},
       isLoadingFriendships: false,
       isLoadingFeed: false,
+      isRefreshingFeed: false,
       isLoadingInteractions: false,
+      lastFeedFetchedAt: null,
     }),
 }));

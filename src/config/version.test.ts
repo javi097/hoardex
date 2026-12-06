@@ -6,9 +6,9 @@ import {
 } from './version';
 
 describe('version config', () => {
-  it('exports centralized BETA v0.9.2.4 metadata', () => {
+  it('exports centralized BETA v0.9.2.5 metadata', () => {
     expect(APP_STAGE).toBe('BETA');
-    expect(APP_VERSION).toBe('0.9.2.4');
-    expect(APP_VERSION_BADGE_LABEL).toBe('BETA · v0.9.2.4');
+    expect(APP_VERSION).toBe('0.9.2.5');
+    expect(APP_VERSION_BADGE_LABEL).toBe('BETA · v0.9.2.5');
   });
 });

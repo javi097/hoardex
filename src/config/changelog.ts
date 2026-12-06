@@ -20,6 +20,37 @@ export const LAST_SEEN_VERSION_STORAGE_KEY = 'hoardex_last_seen_version' as cons
  */
 export const APP_CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.2.5',
+    title: 'Importador de Goodreads, mejor buscador de libros y Social al instante',
+    date: '6 dic 2026',
+    highlights: [
+      {
+        emoji: '📚',
+        title: 'Importa toda tu biblioteca desde Goodreads',
+        description:
+          'En tus colecciones de libros ahora puedes subir tu archivo CSV de Goodreads, elegir qué títulos quieres traer, conservar tus estrellas, reseñas y estantes, y conseguir portadas y fichas automáticamente. Cuando importes varios libros a la vez, se agruparán en una tarjeta apilada en Social.',
+      },
+      {
+        emoji: '🔍',
+        title: 'Buscador de libros mucho más completo',
+        description:
+          'Ahora buscamos primero en Google Books y usamos Open Library como respaldo automático, encontrando con facilidad novedades recientes y ediciones en español e inglés sin duplicados.',
+      },
+      {
+        emoji: '🖼️',
+        title: 'Portadas de libros corregidas',
+        description:
+          'Solucionamos el bloqueo que impedía ver algunas portadas de libros y limpiamos las imágenes para que carguen nítidas y sin bordes curvados.',
+      },
+      {
+        emoji: '⚡',
+        title: 'Muro Social más rápido y vivo',
+        description:
+          'Tus nuevos libros, juegos o reseñas en colecciones públicas llegan al instante al muro de tus amigos, y la pestaña Social se actualiza sola en segundo plano cada 30 segundos y al volver a la ventana.',
+      },
+    ],
+  },
+  {
     version: '0.9.2.4',
     title: 'Más fluidez en comunidad, notificaciones y puntuaciones',
     date: '4 dic 2026',

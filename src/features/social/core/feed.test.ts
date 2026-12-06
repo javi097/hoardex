@@ -351,4 +351,84 @@ describe('buildSocialFeed pure constructor', () => {
       true
     );
   });
+
+  it('groups >= 2 Goodreads imported books into a single goodreads_batch card using importBatchId timestamp and leaves 1 book standalone', () => {
+    const booksCollection: Collection = {
+      ...publicCollection,
+      id: 'col-books',
+      name: 'Libros',
+      icon: 'BookOpen',
+      accentColor: '#10b981',
+      provider: 'openLibrary',
+      isPublic: true,
+    };
+
+    const batchTimestamp = '2026-12-06T18:30:00.000Z';
+    const goodreadsPair: Item[] = [
+      makeItem({
+        id: 'gr-1',
+        collectionId: 'col-books',
+        title: 'El Imperio Final',
+        meta: {
+          source: 'goodreads',
+          importSource: 'goodreads',
+          importBatchId: batchTimestamp,
+        },
+        xpAwarded: true,
+        createdAt: '2023-05-10T12:00:00Z',
+        updatedAt: '2023-05-10T12:00:00Z',
+      }),
+      makeItem({
+        id: 'gr-2',
+        collectionId: 'col-books',
+        title: 'Alchemised',
+        meta: {
+          source: 'goodreads',
+          importSource: 'goodreads',
+          importBatchId: batchTimestamp,
+        },
+        xpAwarded: false,
+        createdAt: '2025-10-01T12:00:00Z',
+        updatedAt: '2025-10-01T12:00:00Z',
+      }),
+    ];
+
+    const singleGoodreadsItem = makeItem({
+      id: 'gr-single',
+      collectionId: 'col-books',
+      title: 'Dune',
+      meta: {
+        source: 'goodreads',
+        importSource: 'goodreads',
+        importBatchId: '2026-12-01T10:00:00.000Z',
+      },
+      xpAwarded: true,
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+    });
+
+    const events = buildSocialFeed({
+      friendsActivity: [
+        {
+          profile: friendAlex,
+          collections: [booksCollection],
+          items: [...goodreadsPair, singleGoodreadsItem],
+          unlockedAchievements: [],
+        },
+      ],
+      achievementCatalog: ACHIEVEMENTS,
+    });
+
+    const batchEvent = events.find((e) => e.type === 'goodreads_batch');
+    expect(batchEvent).toBeDefined();
+    expect(batchEvent?.timestamp).toBe(batchTimestamp);
+    expect(batchEvent?.batch?.totalCount).toBe(2);
+    expect(batchEvent?.batch?.items.map((i) => i.title)).toEqual([
+      'Alchemised',
+      'El Imperio Final',
+    ]);
+    expect(events.some((e) => e.type === 'item_completed' && e.item?.title === 'Dune')).toBe(
+      true
+    );
+  });
 });

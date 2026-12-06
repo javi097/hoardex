@@ -45,6 +45,7 @@ export function SocialPage() {
   const {
     feedEvents,
     isLoading: isLoadingFeed,
+    isRefreshing: isRefreshingFeed = false,
     error: feedError,
     refreshFeed,
   } = useSocialFeed();
@@ -90,7 +91,12 @@ export function SocialPage() {
     toggleLike,
     addComment,
     deleteComment,
+    refreshInteractions,
   } = useFeedInteractions(canUseSocial ? visibleEvents : []);
+
+  const handleManualRefreshFeed = () => {
+    void Promise.all([refreshFeed(), refreshInteractions()]);
+  };
 
   useEffect(() => {
     if (
@@ -323,14 +329,14 @@ export function SocialPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void refreshFeed()}
-                    disabled={isLoadingFeed}
+                    onClick={handleManualRefreshFeed}
+                    disabled={isLoadingFeed || isRefreshingFeed}
                     className="gap-1.5"
                   >
                     <RefreshCw
                       className={cn(
                         'h-3.5 w-3.5',
-                        isLoadingFeed && 'animate-spin'
+                        (isLoadingFeed || isRefreshingFeed) && 'animate-spin'
                       )}
                     />
                     <span>Actualizar</span>

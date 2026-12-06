@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useSocialStore } from '../store/social.store';
@@ -27,10 +27,13 @@ import type { UnlockedAchievement } from '@/interfaces/gamification.interface';
 const SOCIAL_FEED_FETCH_LIMIT = 500;
 const COMMUNITY_COLLECTIONS_LIMIT = 80;
 const COMMUNITY_ITEMS_LIMIT = 250;
+export const SOCIAL_FEED_POLL_INTERVAL_MS = 30_000;
+export const SOCIAL_FEED_FOCUS_THROTTLE_MS = 5_000;
 
 export interface UseSocialFeedReturn {
   feedEvents: SocialFeedEvent[];
   isLoading: boolean;
+  isRefreshing: boolean;
   error: string | null;
   refreshFeed: () => Promise<void>;
 }
@@ -229,6 +232,10 @@ export function useSocialFeed(): UseSocialFeedReturn {
   const feedEvents = useSocialStore((state) => state.feedEvents);
   const error = useSocialStore((state) => state.feedError);
   const isLoading = useSocialStore((state) => state.isLoadingFeed);
+  const isRefreshing = useSocialStore((state) => state.isRefreshingFeed);
+
+  const isFetchingRef = useRef(false);
+  const lastFocusRefreshRef = useRef(0);
 
   const acceptedFriendIds = getAcceptedFriendIds(friendships, user?.id ?? '');
   const participantIdsKey = user
@@ -238,7 +245,11 @@ export function useSocialFeed(): UseSocialFeedReturn {
     : '';
 
   const loadFeed = useCallback(
-    async (friendIds: string[], currentUserId: string) => {
+    async (
+      friendIds: string[],
+      currentUserId: string,
+      options?: { silent?: boolean }
+    ) => {
       const store = useSocialStore.getState();
 
       if (!isSupabaseConfigured || !supabase || friendIds.length === 0) {
@@ -247,7 +258,17 @@ export function useSocialFeed(): UseSocialFeedReturn {
         return;
       }
 
-      store.setIsLoadingFeed(true);
+      if (isFetchingRef.current) {
+        return;
+      }
+
+      isFetchingRef.current = true;
+      const silent = Boolean(options?.silent);
+      if (silent) {
+        store.setIsRefreshingFeed(true);
+      } else {
+        store.setIsLoadingFeed(true);
+      }
       store.setFeedError(null);
 
       try {
@@ -372,7 +393,9 @@ export function useSocialFeed(): UseSocialFeedReturn {
           limit: SOCIAL_FEED_FETCH_LIMIT,
         });
 
-        useSocialStore.getState().setFeedEvents(events);
+        const latestStore = useSocialStore.getState();
+        latestStore.setFeedEvents(events);
+        latestStore.setLastFeedFetchedAt(Date.now());
       } catch (err: unknown) {
         console.error('Error al cargar el feed social:', err);
         const message =
@@ -386,7 +409,10 @@ export function useSocialFeed(): UseSocialFeedReturn {
               : 'No se pudo cargar la actividad reciente de tus amigos.';
         useSocialStore.getState().setFeedError(message);
       } finally {
-        useSocialStore.getState().setIsLoadingFeed(false);
+        isFetchingRef.current = false;
+        const latestStore = useSocialStore.getState();
+        latestStore.setIsLoadingFeed(false);
+        latestStore.setIsRefreshingFeed(false);
       }
     },
     []
@@ -399,7 +425,44 @@ export function useSocialFeed(): UseSocialFeedReturn {
     }
 
     const ids = participantIdsKey.split(',').filter(Boolean);
-    void loadFeed(ids, user.id);
+    const hasExistingEvents = useSocialStore.getState().feedEvents.length > 0;
+    void loadFeed(ids, user.id, { silent: hasExistingEvents });
+
+    const triggerThrottledSilentRefresh = () => {
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
+      const now = Date.now();
+      const lastFetched = useSocialStore.getState().lastFeedFetchedAt ?? 0;
+      const elapsed =
+        now - Math.max(lastFocusRefreshRef.current, lastFetched);
+      if (elapsed < SOCIAL_FEED_FOCUS_THROTTLE_MS) {
+        return;
+      }
+      lastFocusRefreshRef.current = now;
+      void loadFeed(ids, user.id, { silent: true });
+    };
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadFeed(ids, user.id, { silent: true });
+      }
+    }, SOCIAL_FEED_POLL_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerThrottledSilentRefresh();
+      }
+    };
+
+    window.addEventListener('focus', triggerThrottledSilentRefresh);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', triggerThrottledSilentRefresh);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [user, participantIdsKey, loadFeed]);
 
   const refreshFeed = useCallback(async () => {
@@ -416,12 +479,14 @@ export function useSocialFeed(): UseSocialFeedReturn {
     const participantIds = Array.from(
       new Set([currentUser.id, ...friendIds])
     );
-    await loadFeed(participantIds, currentUser.id);
+    const hasExistingEvents = useSocialStore.getState().feedEvents.length > 0;
+    await loadFeed(participantIds, currentUser.id, { silent: hasExistingEvents });
   }, [loadFeed]);
 
   return {
     feedEvents,
     isLoading,
+    isRefreshing,
     error,
     refreshFeed,
   };

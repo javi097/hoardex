@@ -26,6 +26,7 @@ import { useCollectionsStore } from '@/features/collections/store/collections.st
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
+import { triggerPublicItemSyncNow } from '@/features/sync/hooks/useSyncEngine';
 import { fetchMoviePoster } from '@/providers/tmdb';
 import {
   buildItemsFromLetterboxdEntries,
@@ -234,6 +235,7 @@ export function LetterboxdImportDialog({
       `${newItems.length} ${newItems.length === 1 ? 'película importada' : 'películas importadas'} desde Letterboxd.`
     );
     notifyGamificationResult(gamificationResult);
+    triggerPublicItemSyncNow(collection.id);
     handleClose(false);
   };
 

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { User } from '@supabase/supabase-js';
-import { useSocialFeed } from './useSocialFeed';
+import {
+  SOCIAL_FEED_FOCUS_THROTTLE_MS,
+  SOCIAL_FEED_POLL_INTERVAL_MS,
+  useSocialFeed,
+} from './useSocialFeed';
 import { useSyncStore } from '@/features/sync/store/sync.store';
 import { useSocialStore } from '../store/social.store';
 
@@ -722,5 +726,110 @@ describe('useSocialFeed hook', () => {
     expect(result.current.feedEvents[0].audience).toBe('friend');
     expect(result.current.feedEvents[1].item?.title).toBe('Persona');
     expect(result.current.feedEvents[1].audience).toBe('community');
+  });
+
+  it('polls silently every 30s only when visible and refreshes on focus after throttle', async () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+
+      useSyncStore.getState().setUser(sampleUser);
+
+      let profileCallCount = 0;
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') {
+          profileCallCount += 1;
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    id: 'user-me',
+                    username: 'javi',
+                    display_name: 'Javi',
+                    avatar_url: null,
+                    bio: null,
+                  },
+                ],
+                error: null,
+              }),
+            })),
+          };
+        }
+        if (table === 'collections') {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn(() => ({
+                eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+              })),
+              eq: vi.fn(() => ({
+                order: vi.fn(() => ({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                })),
+              })),
+            })),
+          };
+        }
+        if (table === 'gamification_state') {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn().mockResolvedValue({ data: [], error: null }),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+          })),
+        };
+      });
+
+      renderHook(() => useSocialFeed());
+
+      // Carga inicial en montaje
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(profileCallCount).toBe(1);
+
+      // Polling automático a los 30s con pestaña visible
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SOCIAL_FEED_POLL_INTERVAL_MS);
+      });
+      expect(profileCallCount).toBe(2);
+
+      // Si la pestaña está oculta, el intervalo de 30s no realiza peticiones
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'hidden',
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SOCIAL_FEED_POLL_INTERVAL_MS);
+      });
+      expect(profileCallCount).toBe(2);
+
+      // Al volver visible y disparar focus tras pasar el throttle, refresca de inmediato
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SOCIAL_FEED_FOCUS_THROTTLE_MS + 100);
+        window.dispatchEvent(new Event('focus'));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(profileCallCount).toBe(3);
+    } finally {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,10 +1,14 @@
 import type { ProviderType } from '@/interfaces/collection.interface';
 import type { SearchProvider } from '@/interfaces/provider.interface';
+import {
+  booksProvider,
+  fetchBookMetadata,
+  normalizeBookCoverUrl,
+} from '@/services/booksProvider';
 import { bggProvider } from './bgg';
 import { manualProvider } from './manual';
 import { mockProvider } from './mock';
 import { musicbrainzProvider } from './musicbrainz';
-import { openLibraryProvider } from './openLibrary';
 import { rawgProvider } from './rawg';
 import { fetchMoviePoster, tmdbProvider } from './tmdb';
 
@@ -15,6 +19,7 @@ export { musicbrainzProvider } from './musicbrainz';
 export { openLibraryProvider } from './openLibrary';
 export { rawgProvider } from './rawg';
 export { fetchMoviePoster, tmdbProvider } from './tmdb';
+export { booksProvider, fetchBookMetadata, normalizeBookCoverUrl };
 export {
   buildFallbackDetails,
   clearMediaDetailsCache,
@@ -31,7 +36,7 @@ export function getSearchProvider(type: ProviderType): SearchProvider {
     case 'rawg':
       return rawgProvider;
     case 'openLibrary':
-      return openLibraryProvider;
+      return booksProvider;
     case 'tmdb':
       return tmdbProvider;
     case 'musicbrainz':
@@ -61,6 +66,15 @@ export async function fetchCoverForProvider(
 
   if (provider === 'tmdb') {
     return fetchMoviePoster(cleanTitle, year, signal);
+  }
+
+  if (provider === 'openLibrary') {
+    const book = await fetchBookMetadata({
+      title: cleanTitle,
+      releaseYear: year,
+      signal,
+    });
+    return book?.coverUrl;
   }
 
   const searchProvider = getSearchProvider(provider);

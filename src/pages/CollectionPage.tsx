@@ -35,11 +35,13 @@ import { AddItemSheet } from '@/features/items/components/AddItemSheet';
 import { ItemDetailSheet } from '@/features/items/components/ItemDetailSheet';
 import { EditCollectionSheet } from '@/features/collections/components/EditCollectionSheet';
 import { LetterboxdImportDialog } from '@/features/collections/components/LetterboxdImportDialog';
+import { GoodreadsImportDialog } from '@/features/collections/components/GoodreadsImportDialog';
 import {
   ITEM_SORT_OPTIONS,
   filterAndSortItems,
 } from '@/features/items/core/sorting';
 import {
+  isBooksCollection,
   isMoviesOrSeriesCollection,
   resolveEffectiveProvider,
 } from '@/features/collections/core/templates';
@@ -56,6 +58,7 @@ export function CollectionPage() {
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
   const [isLetterboxdOpen, setIsLetterboxdOpen] = useState(false);
+  const [isGoodreadsOpen, setIsGoodreadsOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isCompletingCovers, setIsCompletingCovers] = useState(false);
@@ -136,6 +139,7 @@ export function CollectionPage() {
   }
 
   const isMoviesCollection = isMoviesOrSeriesCollection(collection);
+  const isBooksCol = isBooksCollection(collection);
   const effectiveProvider = resolveEffectiveProvider(collection);
   const itemsWithoutCover = items.filter((item) => {
     if (!item.coverUrl?.trim()) return true;
@@ -381,6 +385,18 @@ export function CollectionPage() {
                     >
                       <Upload className="h-4 w-4" />
                       <span>Importar Letterboxd</span>
+                    </Button>
+                  )}
+
+                  {isBooksCol && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsGoodreadsOpen(true)}
+                      className="gap-2 bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-100 dark:bg-zinc-900/90 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800 shadow-xs"
+                    >
+                      <Upload className="h-4 w-4" />
+                      <span>Importar de Goodreads</span>
                     </Button>
                   )}
 
@@ -675,6 +691,16 @@ export function CollectionPage() {
         <LetterboxdImportDialog
           open={isLetterboxdOpen}
           onOpenChange={setIsLetterboxdOpen}
+          collection={collection}
+          existingItems={items}
+        />
+      )}
+
+      {/* Diálogo de importación desde Goodreads (solo Libros) */}
+      {isBooksCol && (
+        <GoodreadsImportDialog
+          open={isGoodreadsOpen}
+          onOpenChange={setIsGoodreadsOpen}
           collection={collection}
           existingItems={items}
         />

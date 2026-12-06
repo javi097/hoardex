@@ -799,4 +799,59 @@ describe('SocialFeedCard', () => {
       );
     });
   });
+
+  it('renders a stacked goodreads_batch card and opens the full imported books modal', async () => {
+    const goodreadsBatchEvent: SocialFeedEvent = {
+      id: 'goodreads_batch:usr-1:col-books',
+      type: 'goodreads_batch',
+      timestamp: '2026-12-06T18:00:00Z',
+      author,
+      collection: {
+        id: 'col-books',
+        name: 'Mis Lecturas',
+        icon: 'BookOpen',
+        accentColor: '#10b981',
+        provider: 'openLibrary',
+      },
+      batch: {
+        totalCount: 2,
+        items: [
+          {
+            id: 'book-1',
+            title: 'Alchemised',
+            releaseYear: 2025,
+            rating: 5,
+            notes: 'Imprescindible.',
+            meta: { source: 'goodreads', importSource: 'goodreads' },
+            statusLabel: 'Completado',
+            timestamp: '2026-12-06T18:00:00Z',
+          },
+          {
+            id: 'book-2',
+            title: 'El Imperio Final',
+            releaseYear: 2006,
+            meta: { source: 'goodreads', importSource: 'goodreads' },
+            statusLabel: 'Añadido',
+            timestamp: '2026-12-05T12:00:00Z',
+          },
+        ],
+      },
+    };
+
+    renderWithRouter(<SocialFeedCard event={goodreadsBatchEvent} />);
+
+    expect(
+      screen.getByText(/importó 2 libros desde Goodreads/i)
+    ).toBeDefined();
+    const trigger = screen.getByTestId('goodreads-batch-card-trigger');
+    expect(trigger).toBeDefined();
+    expect(screen.getByTestId('goodreads-batch-badge').textContent).toBe('+1');
+
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Importación de Goodreads (2)');
+    expect(dialog.textContent).toContain('Alchemised');
+    expect(dialog.textContent).toContain('El Imperio Final');
+  });
 });

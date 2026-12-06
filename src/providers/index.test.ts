@@ -5,7 +5,7 @@ import { getSearchProvider } from './index';
 import { manualProvider } from './manual';
 import { mockProvider } from './mock';
 import { musicbrainzProvider } from './musicbrainz';
-import { openLibraryProvider } from './openLibrary';
+import { booksProvider } from '@/services/booksProvider';
 import { rawgProvider } from './rawg';
 import { tmdbProvider } from './tmdb';
 
@@ -15,9 +15,9 @@ describe('getSearchProvider', () => {
     expect(provider).toBe(rawgProvider);
   });
 
-  it('resolves openLibraryProvider for type "openLibrary"', () => {
+  it('resolves unified booksProvider for type "openLibrary"', () => {
     const provider = getSearchProvider('openLibrary');
-    expect(provider).toBe(openLibraryProvider);
+    expect(provider).toBe(booksProvider);
   });
 
   it('resolves bggProvider for type "bgg"', () => {

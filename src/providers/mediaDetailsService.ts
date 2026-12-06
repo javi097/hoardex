@@ -18,6 +18,8 @@ import {
   type BoardgamesProxyResponse,
   type WikidataSparqlBindingValue,
 } from './bgg';
+import { normalizeBookCoverUrl } from './openLibrary';
+import { searchGoogleBooks } from '@/services/booksProvider';
 
 export interface MediaDetailsInput {
   title: string;
@@ -147,20 +149,6 @@ interface OpenLibraryWorkResponse {
   title?: string;
   description?: string | { value?: string };
   subjects?: string[];
-}
-
-interface GoogleBooksResponse {
-  items?: Array<{
-    volumeInfo?: {
-      title?: string;
-      authors?: string[];
-      publisher?: string;
-      publishedDate?: string;
-      description?: string;
-      pageCount?: number;
-      categories?: string[];
-    };
-  }>;
 }
 
 interface ItunesSearchResponse {
@@ -925,6 +913,76 @@ async function fetchOpenLibraryDetails(
   fallback: EnrichedMediaDetails,
   signal?: AbortSignal
 ): Promise<EnrichedMediaDetails> {
+  const isbn =
+    typeof input.meta?.isbn13 === 'string'
+      ? input.meta.isbn13
+      : typeof input.meta?.isbn === 'string'
+        ? input.meta.isbn
+        : undefined;
+  const authorHint =
+    typeof input.meta?.authors === 'string'
+      ? input.meta.authors
+      : input.subtitle;
+
+  let synopsis = fallback.synopsis;
+  let genres = [...fallback.genres];
+  let durationOrLength = fallback.durationOrLength;
+  let creatorOrStudio = fallback.creatorOrStudio ?? authorHint;
+  let publisher = fallback.publisher;
+  let releaseYear = fallback.releaseYear;
+  let posterUrl = normalizeBookCoverUrl(fallback.posterUrl) ?? fallback.posterUrl;
+  let hasGoogleData = false;
+
+  // 1. Google Books como fuente principal de ficha y portada
+  try {
+    const gbQuery = isbn
+      ? `isbn:${isbn.replace(/[^0-9Xx]/g, '')}`
+      : [input.title.trim(), authorHint?.split(',')[0]?.trim()]
+          .filter(Boolean)
+          .join(' ');
+    const gbResults = gbQuery
+      ? await searchGoogleBooks(gbQuery, signal, { maxResults: 3 })
+      : [];
+    const gbMatch =
+      gbResults.find(
+        (candidate) =>
+          Boolean(candidate.coverUrl) &&
+          typeof candidate.meta?.synopsis === 'string'
+      ) ??
+      gbResults.find((candidate) => Boolean(candidate.coverUrl)) ??
+      gbResults[0];
+
+    if (gbMatch) {
+      hasGoogleData = true;
+      if (!synopsis && typeof gbMatch.meta?.synopsis === 'string') {
+        synopsis = stripHtmlTags(gbMatch.meta.synopsis) ?? gbMatch.meta.synopsis;
+      }
+      if (!creatorOrStudio && gbMatch.subtitle) {
+        creatorOrStudio = gbMatch.subtitle;
+      }
+      if (!publisher && typeof gbMatch.meta?.publisher === 'string') {
+        publisher = gbMatch.meta.publisher;
+      }
+      if (
+        !durationOrLength &&
+        typeof gbMatch.meta?.pages === 'number' &&
+        gbMatch.meta.pages > 0
+      ) {
+        durationOrLength = `${gbMatch.meta.pages} páginas`;
+      }
+      if (genres.length === 0 && typeof gbMatch.meta?.genres === 'string') {
+        genres = uniqueStrings(splitMetaList(gbMatch.meta.genres).slice(0, 4));
+      }
+      releaseYear = releaseYear ?? gbMatch.releaseYear;
+      posterUrl = posterUrl ?? normalizeBookCoverUrl(gbMatch.coverUrl);
+    }
+  } catch (err: unknown) {
+    if (isAbortError(err)) {
+      throw err;
+    }
+  }
+
+  // 2. Complementar con Open Library si aún faltan sinopsis, géneros o portada
   let workKey =
     typeof input.meta?.openLibraryKey === 'string'
       ? input.meta.openLibraryKey
@@ -933,96 +991,80 @@ async function fetchOpenLibraryDetails(
         : undefined;
 
   let docMatch: OpenLibrarySearchDoc | undefined;
-
-  if (!workKey) {
-    const searchUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(
-      input.title.trim()
-    )}&limit=3&fields=key,title,author_name,first_publish_year,cover_i,publisher,number_of_pages_median,subject`;
-    const searchRes = await fetch(searchUrl, { signal });
-    if (searchRes.ok) {
-      const data = (await searchRes.json()) as OpenLibrarySearchResponse;
-      const docs = data.docs ?? [];
-      docMatch =
-        (input.releaseYear
-          ? docs.find((d) => d.first_publish_year === input.releaseYear)
-          : undefined) ?? docs[0];
-      workKey = docMatch?.key;
-    }
-  }
-
   let workData: OpenLibraryWorkResponse | undefined;
-  if (workKey) {
-    const normalizedKey = workKey.startsWith('/') ? workKey : `/${workKey}`;
-    const workRes = await fetch(`https://openlibrary.org${normalizedKey}.json`, {
-      signal,
-    }).catch(() => null);
-    if (workRes && workRes.ok) {
-      workData = (await workRes.json()) as OpenLibraryWorkResponse;
-    }
-  }
 
-  const rawWorkDesc =
-    typeof workData?.description === 'string'
-      ? workData.description
-      : workData?.description?.value;
-  let synopsis = stripHtmlTags(rawWorkDesc) ?? fallback.synopsis;
-  let genres = uniqueStrings(
-    (workData?.subjects ?? docMatch?.subject ?? []).slice(0, 5)
-  );
-  let durationOrLength =
-    fallback.durationOrLength ??
-    (typeof docMatch?.number_of_pages_median === 'number' &&
-    docMatch.number_of_pages_median > 0
-      ? `${docMatch.number_of_pages_median} páginas`
-      : undefined);
-  let creatorOrStudio =
-    fallback.creatorOrStudio ??
-    (docMatch?.author_name && docMatch.author_name.length > 0
-      ? docMatch.author_name.join(', ')
-      : undefined);
-  let publisher = fallback.publisher ?? docMatch?.publisher?.[0];
+  const needsOpenLibrary =
+    Boolean(workKey) || !synopsis || genres.length === 0 || !posterUrl;
 
-  // Si Open Library no trae sinopsis, complementar con Google Books API pública
-  if (!synopsis) {
-    const gbRes = await fetch(
-      `https://www.googleapis.com/books/v1/volumes?q=intitle:${encodeURIComponent(
+  if (needsOpenLibrary) {
+    if (!workKey) {
+      const searchUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(
         input.title.trim()
-      )}&maxResults=1`,
-      { signal }
-    ).catch(() => null);
-    if (gbRes && gbRes.ok) {
-      const gbData = (await gbRes.json()) as GoogleBooksResponse;
-      const vol = gbData.items?.[0]?.volumeInfo;
-      if (vol) {
-        synopsis = stripHtmlTags(vol.description) ?? synopsis;
-        if (!creatorOrStudio && vol.authors?.length) {
-          creatorOrStudio = vol.authors.join(', ');
-        }
-        if (!publisher && vol.publisher) {
-          publisher = vol.publisher;
-        }
-        if (!durationOrLength && typeof vol.pageCount === 'number' && vol.pageCount > 0) {
-          durationOrLength = `${vol.pageCount} páginas`;
-        }
-        if (genres.length === 0 && vol.categories?.length) {
-          genres = uniqueStrings(vol.categories.slice(0, 4));
-        }
+      )}&limit=3&fields=key,title,author_name,first_publish_year,cover_i,publisher,number_of_pages_median,subject`;
+      const searchRes = await fetch(searchUrl, { signal }).catch(() => null);
+      if (searchRes && searchRes.ok) {
+        const data = (await searchRes.json()) as OpenLibrarySearchResponse;
+        const docs = data.docs ?? [];
+        docMatch =
+          (input.releaseYear
+            ? docs.find((d) => d.first_publish_year === input.releaseYear)
+            : undefined) ?? docs[0];
+        workKey = docMatch?.key;
       }
     }
-  }
 
-  const posterUrl =
-    fallback.posterUrl ??
-    (typeof docMatch?.cover_i === 'number' && docMatch.cover_i > 0
-      ? `https://covers.openlibrary.org/b/id/${docMatch.cover_i}-L.jpg`
-      : undefined);
+    if (workKey) {
+      const normalizedKey = workKey.startsWith('/') ? workKey : `/${workKey}`;
+      const workRes = await fetch(`https://openlibrary.org${normalizedKey}.json`, {
+        signal,
+      }).catch(() => null);
+      if (workRes && workRes.ok) {
+        workData = (await workRes.json()) as OpenLibraryWorkResponse;
+      }
+    }
+
+    const rawWorkDesc =
+      typeof workData?.description === 'string'
+        ? workData.description
+        : workData?.description?.value;
+    synopsis = synopsis ?? stripHtmlTags(rawWorkDesc);
+    if (genres.length === 0) {
+      genres = uniqueStrings(
+        (workData?.subjects ?? docMatch?.subject ?? []).slice(0, 5)
+      );
+    }
+    durationOrLength =
+      durationOrLength ??
+      (typeof docMatch?.number_of_pages_median === 'number' &&
+      docMatch.number_of_pages_median > 0
+        ? `${docMatch.number_of_pages_median} páginas`
+        : undefined);
+    creatorOrStudio =
+      creatorOrStudio ??
+      (docMatch?.author_name && docMatch.author_name.length > 0
+        ? docMatch.author_name.join(', ')
+        : undefined);
+    publisher = publisher ?? docMatch?.publisher?.[0];
+    releaseYear = releaseYear ?? parseYear(docMatch?.first_publish_year);
+    posterUrl =
+      posterUrl ??
+      (typeof docMatch?.cover_i === 'number' && docMatch.cover_i > 0
+        ? normalizeBookCoverUrl(
+            `https://covers.openlibrary.org/b/id/${docMatch.cover_i}-L.jpg`
+          )
+        : undefined);
+  }
 
   const translatedBookSynopsis = await translateToSpanishIfNeeded(synopsis, {
     signal,
   });
 
   const hasApiData = Boolean(
-    workData || docMatch || translatedBookSynopsis || genres.length > 0
+    hasGoogleData ||
+      workData ||
+      docMatch ||
+      translatedBookSynopsis ||
+      genres.length > 0
   );
 
   return {
@@ -1030,8 +1072,7 @@ async function fetchOpenLibraryDetails(
     source: hasApiData ? 'api' : 'fallback',
     provider: 'openLibrary',
     posterUrl,
-    releaseYear:
-      fallback.releaseYear ?? parseYear(docMatch?.first_publish_year),
+    releaseYear,
     synopsis: translatedBookSynopsis ?? fallback.synopsis,
     genres: genres.length > 0 ? genres : fallback.genres,
     creatorOrStudio,

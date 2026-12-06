@@ -69,7 +69,8 @@ export type SocialFeedEventType =
   | 'item_added'
   | 'item_completed'
   | 'achievement_unlocked'
-  | 'letterboxd_batch';
+  | 'letterboxd_batch'
+  | 'goodreads_batch';
 
 /**
  * Origen de visibilidad del evento dentro del feed (bloque prioritario vs comunidad).

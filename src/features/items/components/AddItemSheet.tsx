@@ -25,6 +25,7 @@ import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
+import { triggerPublicItemSyncNow } from '@/features/sync/hooks/useSyncEngine';
 import { cn } from '@/lib/utils';
 
 export interface Props {
@@ -223,6 +224,7 @@ export function AddItemSheet({
       notifyGamificationResult(completeResult);
     }
 
+    triggerPublicItemSyncNow(collection.id);
     onAdded?.();
   };
 
@@ -281,6 +283,7 @@ export function AddItemSheet({
       notifyGamificationResult(completeResult);
     }
 
+    triggerPublicItemSyncNow(collection.id);
     onOpenChange(false);
     onAdded?.();
   };
@@ -290,7 +293,7 @@ export function AddItemSheet({
       case 'rawg':
         return 'Busca videojuegos por título en la base de datos de RAWG.';
       case 'openLibrary':
-        return 'Busca libros por título o autor en Open Library.';
+        return 'Busca libros por título, autor o ISBN en Google Books y Open Library.';
       case 'tmdb':
         return 'Busca películas y series por título en TMDB o TVMaze.';
       case 'musicbrainz':

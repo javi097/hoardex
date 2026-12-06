@@ -29,26 +29,70 @@ export interface BuildSocialFeedParams {
 
 export const DEFAULT_SOCIAL_FEED_LIMIT = 30;
 export const LETTERBOXD_BATCH_MIN_SIZE = 3;
+export const GOODREADS_BATCH_MIN_SIZE = 2;
+
+type BatchSourceKind = 'letterboxd' | 'goodreads';
+
+interface BatchDescriptor {
+  kind: BatchSourceKind;
+  bucketKey: string;
+  rawBatchId?: string;
+}
 
 function parseTimestamp(iso: string): number {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-function resolveLetterboxdGroupKey(
+function resolveBatchDescriptor(
   item: Item,
   collectionId: string
-): string | null {
-  if (item.meta?.source !== 'letterboxd') {
+): BatchDescriptor | null {
+  const isLetterboxd = item.meta?.source === 'letterboxd';
+  const isGoodreads =
+    item.meta?.importSource === 'goodreads' ||
+    item.meta?.source === 'goodreads';
+
+  if (!isLetterboxd && !isGoodreads) {
     return null;
   }
 
-  const batchId = item.meta.importBatchId;
-  if (typeof batchId === 'string' && batchId.trim().length > 0) {
-    return `${collectionId}::batch::${batchId.trim()}`;
+  const kind: BatchSourceKind = isGoodreads ? 'goodreads' : 'letterboxd';
+  const rawBatchId =
+    typeof item.meta?.importBatchId === 'string' &&
+    item.meta.importBatchId.trim().length > 0
+      ? item.meta.importBatchId.trim()
+      : undefined;
+
+  if (rawBatchId) {
+    return {
+      kind,
+      bucketKey: `${kind}::${collectionId}::batch::${rawBatchId}`,
+      rawBatchId,
+    };
   }
 
-  return `${collectionId}::letterboxd`;
+  return {
+    kind,
+    bucketKey: `${kind}::${collectionId}`,
+  };
+}
+
+function resolveBatchEventTimestamp(
+  rawBatchId: string | undefined,
+  fallbackIso: string
+): string {
+  if (!rawBatchId) {
+    return fallbackIso;
+  }
+  const isoCandidate = rawBatchId.startsWith('goodreads-')
+    ? Number(rawBatchId.slice('goodreads-'.length))
+    : Date.parse(rawBatchId);
+
+  if (Number.isFinite(isoCandidate) && isoCandidate > 0) {
+    return new Date(isoCandidate).toISOString();
+  }
+  return fallbackIso;
 }
 
 function buildEventsForParticipant(
@@ -64,12 +108,16 @@ function buildEventsForParticipant(
   }
 
   const standaloneEvents: SocialFeedEvent[] = [];
-  const letterboxdBuckets = new Map<
+  const batchBuckets = new Map<
     string,
-    Array<{
-      event: SocialFeedEvent;
-      statusLabel: SocialFeedBatchItem['statusLabel'];
-    }>
+    {
+      kind: BatchSourceKind;
+      rawBatchId?: string;
+      entries: Array<{
+        event: SocialFeedEvent;
+        statusLabel: SocialFeedBatchItem['statusLabel'];
+      }>;
+    }
   >();
 
   for (const item of participant.items) {
@@ -110,38 +158,53 @@ function buildEventsForParticipant(
       },
     };
 
-    const batchKey = resolveLetterboxdGroupKey(item, collection.id);
-    if (!batchKey) {
+    const descriptor = resolveBatchDescriptor(item, collection.id);
+    if (!descriptor) {
       standaloneEvents.push(itemEvent);
       continue;
     }
 
-    const bucket = letterboxdBuckets.get(batchKey) ?? [];
-    bucket.push({
+    const bucket = batchBuckets.get(descriptor.bucketKey) ?? {
+      kind: descriptor.kind,
+      rawBatchId: descriptor.rawBatchId,
+      entries: [],
+    };
+    bucket.entries.push({
       event: itemEvent,
       statusLabel: isCompleted ? 'Completado' : 'Añadido',
     });
-    letterboxdBuckets.set(batchKey, bucket);
+    batchBuckets.set(descriptor.bucketKey, bucket);
   }
 
-  for (const [batchKey, entries] of letterboxdBuckets.entries()) {
-    if (entries.length < LETTERBOXD_BATCH_MIN_SIZE) {
-      for (const entry of entries) {
+  for (const [batchKey, bucket] of batchBuckets.entries()) {
+    const minSize =
+      bucket.kind === 'goodreads'
+        ? GOODREADS_BATCH_MIN_SIZE
+        : LETTERBOXD_BATCH_MIN_SIZE;
+
+    if (bucket.entries.length < minSize) {
+      for (const entry of bucket.entries) {
         standaloneEvents.push(entry.event);
       }
       continue;
     }
 
-    const sortedEntries = [...entries].sort(
+    const sortedEntries = [...bucket.entries].sort(
       (a, b) =>
         parseTimestamp(b.event.timestamp) - parseTimestamp(a.event.timestamp)
     );
     const newest = sortedEntries[0].event;
+    const eventType =
+      bucket.kind === 'goodreads' ? 'goodreads_batch' : 'letterboxd_batch';
+    const eventTimestamp =
+      bucket.kind === 'goodreads'
+        ? resolveBatchEventTimestamp(bucket.rawBatchId, newest.timestamp)
+        : newest.timestamp;
 
     standaloneEvents.push({
-      id: `letterboxd_batch:${participant.profile.id}:${batchKey}`,
-      type: 'letterboxd_batch',
-      timestamp: newest.timestamp,
+      id: `${eventType}:${participant.profile.id}:${batchKey}`,
+      type: eventType,
+      timestamp: eventTimestamp,
       author: participant.profile,
       audience,
       collection: newest.collection,

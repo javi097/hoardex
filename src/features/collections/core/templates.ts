@@ -10,6 +10,9 @@ export type { CreateCollectionParams };
 
 const MOVIE_SERIES_ICONS = new Set(['Film', 'Clapperboard', 'Tv', 'Video']);
 const MOVIE_SERIES_KEYWORDS = ['pelicula', 'serie', 'cine', 'movie'];
+const BOOKS_ICONS = new Set(['BookOpen', 'Book']);
+const BOOKS_KEYWORDS_REGEX =
+  /\b(libros?|books?|lecturas?|novelas?|goodreads|biblioteca)\b/i;
 
 function normalizeSearchText(text: string): string {
   return text
@@ -39,8 +42,26 @@ export function isMoviesOrSeriesCollection(
 }
 
 /**
+ * Detecta de forma robusta si una colección corresponde a Libros.
+ */
+export function isBooksCollection(
+  collection: Pick<Collection, 'icon' | 'name'> & { provider?: string }
+): boolean {
+  const rawProvider = String(collection.provider ?? '').toLowerCase();
+  if (rawProvider === 'openlibrary') {
+    return true;
+  }
+  if (BOOKS_ICONS.has(collection.icon)) {
+    return true;
+  }
+  const normalizedName = normalizeSearchText(collection.name);
+  return BOOKS_KEYWORDS_REGEX.test(normalizedName);
+}
+
+/**
  * Devuelve el proveedor efectivo de la colección, recuperando 'tmdb' para
- * colecciones de Películas y Series cuyo provider se hubiera degradado a 'manual'.
+ * colecciones de Películas y Series o 'openLibrary' para Libros cuyo provider
+ * se hubiera degradado a 'manual'.
  */
 export function resolveEffectiveProvider(
   collection: Pick<Collection, 'provider' | 'icon' | 'name'>
@@ -50,6 +71,9 @@ export function resolveEffectiveProvider(
   }
   if (isMoviesOrSeriesCollection(collection)) {
     return 'tmdb';
+  }
+  if (isBooksCollection(collection)) {
+    return 'openLibrary';
   }
   return collection.provider ?? 'manual';
 }

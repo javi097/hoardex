@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COLLECTION_TEMPLATES,
   createCollection,
+  isBooksCollection,
   isMoviesOrSeriesCollection,
   resolveEffectiveProvider,
   validateStatuses,
@@ -252,6 +253,46 @@ describe('templates core logic', () => {
           provider: 'rawg',
         })
       ).toBe('rawg');
+      expect(
+        resolveEffectiveProvider({
+          name: 'Mis Lecturas',
+          icon: 'BookOpen',
+          provider: 'manual',
+        })
+      ).toBe('openLibrary');
+    });
+  });
+
+  describe('isBooksCollection', () => {
+    it('detects book collections by openLibrary provider, BookOpen icon or Spanish/English book title keywords', () => {
+      expect(
+        isBooksCollection({
+          name: 'Cualquier cosa',
+          icon: 'LayoutGrid',
+          provider: 'openLibrary',
+        })
+      ).toBe(true);
+      expect(
+        isBooksCollection({
+          name: 'Pendientes',
+          icon: 'BookOpen',
+          provider: 'manual',
+        })
+      ).toBe(true);
+      expect(
+        isBooksCollection({
+          name: 'Biblioteca de Goodreads',
+          icon: 'LayoutGrid',
+          provider: 'manual',
+        })
+      ).toBe(true);
+      expect(
+        isBooksCollection({
+          name: 'Películas y Series',
+          icon: 'Film',
+          provider: 'tmdb',
+        })
+      ).toBe(false);
     });
   });
 });

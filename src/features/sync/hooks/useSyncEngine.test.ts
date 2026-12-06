@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import type { User } from '@supabase/supabase-js';
 import {
   LAST_SYNCED_USER_STORAGE_KEY,
+  triggerPublicItemSyncNow,
   useSyncEngine,
 } from './useSyncEngine';
 import { useSyncStore } from '@/features/sync/store/sync.store';
@@ -1109,5 +1110,61 @@ describe('useSyncEngine', () => {
     expect(result.current.syncStatus).toBe('synced');
     mockGamificationPermissionError = false;
     warnSpy.mockRestore();
+  });
+
+  it('flushes sync immediately for public collections via triggerPublicItemSyncNow and skips private ones', async () => {
+    vi.useFakeTimers();
+    try {
+      useCollectionsStore.setState({
+        collections: [
+          {
+            id: 'col-pub-fast',
+            name: 'Libros Públicos',
+            icon: 'BookOpen',
+            accentColor: '#10b981',
+            provider: 'openLibrary',
+            statuses: [{ id: 'st-1', label: 'Leído', isCompleted: true, order: 0 }],
+            isPublic: true,
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+          {
+            id: 'col-priv-slow',
+            name: 'Notas Privadas',
+            icon: 'LayoutGrid',
+            accentColor: '#6366f1',
+            provider: 'manual',
+            statuses: [{ id: 'st-p', label: 'Hecho', isCompleted: true, order: 0 }],
+            isPublic: false,
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+        ],
+      });
+
+      useSyncStore.getState().setUser(sampleUser);
+      renderHook(() => useSyncEngine());
+
+      // Esperar a que termine la reconciliación inicial y el timeout de hidratación (100 ms)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      collectionsUpserted.length = 0;
+
+      // Colección privada: no dispara sync inmediato
+      await act(async () => {
+        triggerPublicItemSyncNow('col-priv-slow');
+        await Promise.resolve();
+      });
+      expect(collectionsUpserted).toHaveLength(0);
+
+      // Colección pública: dispara upsert inmediato sin esperar al debounce de 1500 ms
+      await act(async () => {
+        triggerPublicItemSyncNow('col-pub-fast');
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(collectionsUpserted.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
