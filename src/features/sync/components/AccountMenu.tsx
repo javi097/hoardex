@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { Download, ExternalLink, LogOut, UserCog } from 'lucide-react';
+import { BellRing, Download, ExternalLink, LogOut, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/features/sync/hooks/useAuth';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { useSystemNotifications } from '@/hooks/useSystemNotifications';
 import {
   clearLastSyncedUserId,
   clearLocalUserData,
@@ -38,6 +39,11 @@ export function AccountMenu({ className }: Props) {
     closeIosGuide,
     promptInstall,
   } = usePwaInstall();
+  const {
+    canPromptEnable: canPromptNotifications,
+    requiresIosInstall: notificationsRequireIosInstall,
+    requestPermission: requestNotificationPermission,
+  } = useSystemNotifications();
   const showInstallOption = canInstall || isIosInstallable;
 
   const [isOpen, setIsOpen] = useState(false);
@@ -203,6 +209,25 @@ export function AccountMenu({ className }: Props) {
               >
                 <Download className="h-4 w-4 text-primary" />
                 <span>Instalar app</span>
+              </button>
+            )}
+
+            {canPromptNotifications && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  if (notificationsRequireIosInstall) {
+                    openIosGuide();
+                  } else {
+                    void requestNotificationPermission();
+                  }
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <BellRing className="h-4 w-4 text-primary" />
+                <span>Activar notificaciones en el móvil</span>
               </button>
             )}
           </div>

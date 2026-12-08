@@ -23,6 +23,7 @@ import {
 } from '@/features/items/core/items';
 import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
+import { isStatusCompleted } from '@/features/collections/core/collectionStatuses';
 import { useGamificationStore } from '@/features/gamification/store/gamification.store';
 import { notifyGamificationResult } from '@/features/gamification/core/notifications';
 import { triggerPublicItemSyncNow } from '@/features/sync/hooks/useSyncEngine';
@@ -178,7 +179,7 @@ export function AddItemSheet({
 
   const handleAddSearchResult = (result: SearchResult) => {
     const now = new Date().toISOString();
-    const isCompleted = Boolean(initialStatus?.isCompleted);
+    const isCompleted = isStatusCompleted(initialStatus, collection.statuses);
     const baseItem = createItemFromSearchResult({
       collectionId: collection.id,
       result,
@@ -235,7 +236,7 @@ export function AddItemSheet({
     coverUrl?: string;
   }) => {
     const now = new Date().toISOString();
-    const isCompleted = Boolean(initialStatus?.isCompleted);
+    const isCompleted = isStatusCompleted(initialStatus, collection.statuses);
     const baseItem = createItemManual({
       collectionId: collection.id,
       title: data.title,

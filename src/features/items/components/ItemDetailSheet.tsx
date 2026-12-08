@@ -38,6 +38,7 @@ import { CoverImage, type CoverAspectRatio, type CoverFitMode } from '@/componen
 import { resolveEffectiveProvider } from '@/features/collections/core/templates';
 import {
   isItemInCompletedStatus,
+  isStatusCompleted,
   resolveItemStatus,
   resolveStatusTransition,
 } from '@/features/collections/core/collectionStatuses';
@@ -496,10 +497,17 @@ function ItemDetailContent({
                 {collection.statuses.map((status) => (
                   <SelectItem key={status.id} value={status.id}>
                     <div className="flex items-center gap-2">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: collection.accentColor }}
-                      />
+                      {isStatusCompleted(status, collection.statuses) ? (
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 shrink-0 text-emerald-500"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: collection.accentColor }}
+                        />
+                      )}
                       <span>{status.label}</span>
                       {status.isCompleted && (
                         <span className="text-[11px] text-muted-foreground">

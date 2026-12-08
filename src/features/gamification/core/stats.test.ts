@@ -113,4 +113,34 @@ describe('calculateCollectorStats', () => {
       completedCount: 2,
     });
   });
+
+  it('recognizes custom "Completado 100%" statuses and ignores Pendiente even if xpAwarded is true', () => {
+    const collections = [
+      {
+        id: 'c-custom',
+        name: 'Juegos',
+        statuses: [
+          { id: 'st-p', label: 'Pendiente', isCompleted: false, order: 0 },
+          { id: 'st-c', label: 'Completado', isCompleted: true, order: 1 },
+          {
+            id: 'st-100',
+            label: 'Completado 100%',
+            isCompleted: false,
+            order: 2,
+          },
+        ],
+      },
+    ];
+
+    const items = [
+      { collectionId: 'c-custom', statusId: 'st-100', xpAwarded: false },
+      { collectionId: 'c-custom', statusId: 'st-c', xpAwarded: true },
+      { collectionId: 'c-custom', statusId: 'st-p', xpAwarded: true },
+    ];
+
+    const stats = calculateCollectorStats(collections, items);
+    expect(stats.totalItems).toBe(3);
+    expect(stats.completedItems).toBe(2);
+    expect(stats.completionRate).toBe(67);
+  });
 });

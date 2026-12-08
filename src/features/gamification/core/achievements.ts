@@ -2,6 +2,30 @@ import type {
   Achievement,
   GamificationEvaluationState,
 } from '@/interfaces/gamification.interface';
+import { isCompletedStatus } from '@/features/collections/core/collectionStatuses';
+
+/**
+ * Determina de forma pura si un ítem cuenta como completado según los estados
+ * de su colección (incluyendo variantes como "Completado 100%") o su marca `xpAwarded`.
+ */
+export function isEvaluatedItemCompleted(
+  item: GamificationEvaluationState['items'][number],
+  collections: GamificationEvaluationState['collections']
+): boolean {
+  const col = collections.find((c) => c.id === item.collectionId);
+  if (col && col.statuses.length > 0) {
+    const matched = col.statuses.find((s) => s.id === item.statusId);
+    if (matched) {
+      if (matched.isCompleted) return true;
+      if (typeof matched.label === 'string') {
+        const completedRef = col.statuses.find((s) => s.isCompleted)?.label;
+        return isCompletedStatus(matched.label, completedRef);
+      }
+      return false;
+    }
+  }
+  return Boolean(item.xpAwarded);
+}
 
 export const ACHIEVEMENTS: Achievement[] = [
   {
@@ -42,7 +66,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     category: 'completion',
     tier: 'bronze',
     xpReward: 30,
-    condition: (state) => state.items.some((it) => it.xpAwarded),
+    condition: (state) =>
+      state.items.some((it) => isEvaluatedItemCompleted(it, state.collections)),
   },
   {
     id: 'five_completed',
@@ -53,7 +78,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     tier: 'silver',
     xpReward: 70,
     condition: (state) =>
-      state.items.filter((it) => it.xpAwarded).length >= 5,
+      state.items.filter((it) => isEvaluatedItemCompleted(it, state.collections))
+        .length >= 5,
   },
   {
     id: 'first_review',
@@ -115,7 +141,9 @@ export const ACHIEVEMENTS: Achievement[] = [
       return state.collections.some((col) => {
         const colItems = state.items.filter((it) => it.collectionId === col.id);
         if (colItems.length < 3) return false;
-        return colItems.every((it) => it.xpAwarded);
+        return colItems.every((it) =>
+          isEvaluatedItemCompleted(it, state.collections)
+        );
       });
     },
   },

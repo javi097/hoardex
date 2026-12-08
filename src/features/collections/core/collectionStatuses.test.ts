@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { CollectionStatus } from '@/interfaces/collection.interface';
 import type { Item } from '@/interfaces/item.interface';
 import {
+  isCompletedStatus,
   isItemInCompletedStatus,
+  isStatusCompleted,
   resolveItemStatus,
   resolveStatusTransition,
 } from './collectionStatuses';
@@ -29,7 +31,25 @@ function makeItem(overrides: Partial<Item> = {}): Item {
 }
 
 describe('collectionStatuses pure helpers', () => {
-  it('resolves status strictly by ID without substring label confusion', () => {
+  it('recognizes completion variants case-insensitively without false positives on pending or negated labels', () => {
+    expect(isCompletedStatus('Completado 100%', 'Completado')).toBe(true);
+    expect(isCompletedStatus('Completado al 100%', 'Completado')).toBe(true);
+    expect(isCompletedStatus('completada', 'Completado')).toBe(true);
+    expect(isCompletedStatus('Vista 2 veces', 'Vista')).toBe(true);
+    expect(isCompletedStatus('Leído (relectura)', 'Leído')).toBe(true);
+    expect(isCompletedStatus('Completado 100%')).toBe(true);
+    expect(isCompletedStatus('Platinado')).toBe(true);
+
+    expect(isCompletedStatus('Pendiente', 'Completado')).toBe(false);
+    expect(isCompletedStatus('En curso', 'Completado')).toBe(false);
+    expect(isCompletedStatus('No completado', 'Completado')).toBe(false);
+    expect(isCompletedStatus('Sin completar', 'Completado')).toBe(false);
+    expect(isCompletedStatus('Incompleto', 'Completado')).toBe(false);
+    expect(isCompletedStatus(undefined, 'Completado')).toBe(false);
+    expect(isCompletedStatus('', 'Completado')).toBe(false);
+  });
+
+  it('resolves status strictly by ID preserving exact label and statusId', () => {
     expect(resolveItemStatus(CUSTOM_GAME_STATUSES, 'st-100')?.label).toBe(
       'Completado al 100%'
     );
@@ -40,9 +60,15 @@ describe('collectionStatuses pure helpers', () => {
       'Pendiente'
     );
     expect(resolveItemStatus(CUSTOM_GAME_STATUSES, 'unknown')).toBeUndefined();
+    expect(
+      isStatusCompleted(CUSTOM_GAME_STATUSES[3], CUSTOM_GAME_STATUSES)
+    ).toBe(true);
+    expect(
+      isStatusCompleted(CUSTOM_GAME_STATUSES[0], CUSTOM_GAME_STATUSES)
+    ).toBe(false);
   });
 
-  it('marks item as not completed when switched back to Pendiente even if xpAwarded is already true', () => {
+  it('counts custom 100% completion status as completed while keeping Pendiente not completed even if xpAwarded is true', () => {
     const previouslyCompletedNowPending = makeItem({
       statusId: 'st-pending',
       xpAwarded: true,
@@ -51,12 +77,12 @@ describe('collectionStatuses pure helpers', () => {
       isItemInCompletedStatus(previouslyCompletedNowPending, CUSTOM_GAME_STATUSES)
     ).toBe(false);
 
-    const custom100Unflagged = makeItem({
+    const custom100Item = makeItem({
       statusId: 'st-100',
-      xpAwarded: true,
+      xpAwarded: false,
     });
-    expect(isItemInCompletedStatus(custom100Unflagged, CUSTOM_GAME_STATUSES)).toBe(
-      false
+    expect(isItemInCompletedStatus(custom100Item, CUSTOM_GAME_STATUSES)).toBe(
+      true
     );
 
     const completed = makeItem({
@@ -66,13 +92,13 @@ describe('collectionStatuses pure helpers', () => {
     expect(isItemInCompletedStatus(completed, CUSTOM_GAME_STATUSES)).toBe(true);
   });
 
-  it('resolves status transitions deterministically by ID for Pendiente and Completado al 100%', () => {
+  it('resolves status transitions deterministically by ID for Pendiente and Completado 100%', () => {
     const customCompletedStatuses: CollectionStatus[] = [
       { id: 'st-pending', label: 'Pendiente', isCompleted: false, order: 0 },
       {
         id: 'st-100',
-        label: 'Completado al 100%',
-        isCompleted: true,
+        label: 'Completado 100%',
+        isCompleted: false,
         order: 1,
       },
     ];

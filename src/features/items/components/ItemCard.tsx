@@ -10,6 +10,7 @@ import { useItemsStore } from '@/features/items/store/items.store';
 import { useCollectionsStore } from '@/features/collections/store/collections.store';
 import {
   isItemInCompletedStatus,
+  isStatusCompleted,
   resolveItemStatus,
   resolveStatusTransition,
 } from '@/features/collections/core/collectionStatuses';
@@ -260,7 +261,7 @@ export function ItemCard({
               {statuses.map((st) => (
                 <SelectItem key={st.id} value={st.id} className="text-xs">
                   <span className="flex items-center gap-1.5">
-                    {st.isCompleted && (
+                    {isStatusCompleted(st, statuses) && (
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
                     )}
                     <span>{st.label}</span>

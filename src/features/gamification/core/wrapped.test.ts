@@ -343,6 +343,50 @@ describe('calculateWrappedStats', () => {
     // El de rating 1 ('Juego 6') queda fuera del top 5
     expect(stats.topRatedItems.some((it) => it.id === 'it-6')).toBe(false);
   });
+
+  it('cuenta estados personalizados como "Completado 100%" en Wrapped y excluye "Pendiente"', () => {
+    const customCollection: Collection = {
+      id: 'col-custom-games',
+      name: 'Videojuegos',
+      icon: 'Gamepad2',
+      accentColor: '#6366f1',
+      provider: 'rawg',
+      createdAt: '2026-01-01T00:00:00Z',
+      statuses: [
+        { id: 'st-p', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'st-c', label: 'Completado', isCompleted: true, order: 1 },
+        { id: 'st-100', label: 'Completado 100%', isCompleted: false, order: 2 },
+      ],
+    };
+
+    const items: Item[] = [
+      {
+        id: 'w-1',
+        collectionId: 'col-custom-games',
+        title: 'Game 100%',
+        statusId: 'st-100',
+        xpAwarded: false,
+        meta: {},
+        createdAt: '2026-05-01T10:00:00Z',
+        updatedAt: '2026-06-01T10:00:00Z',
+      },
+      {
+        id: 'w-2',
+        collectionId: 'col-custom-games',
+        title: 'Game Pending',
+        statusId: 'st-p',
+        xpAwarded: true,
+        meta: {},
+        createdAt: '2026-05-02T10:00:00Z',
+        updatedAt: '2026-06-02T10:00:00Z',
+      },
+    ];
+
+    const stats = calculateWrappedStats([customCollection], items, mockGamification, 2026);
+    expect(stats.totalAdded).toBe(2);
+    expect(stats.totalCompleted).toBe(1);
+    expect(stats.completionRate).toBe(50);
+  });
 });
 
 describe('isWrappedAvailable', () => {

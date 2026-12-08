@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  BellRing,
   Cloud,
   CloudAlert,
   Download,
@@ -22,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import { useTheme } from '@/hooks/useTheme';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { useSystemNotifications } from '@/hooks/useSystemNotifications';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -77,6 +79,11 @@ export function Header({ className }: Props) {
     closeIosGuide,
     promptInstall,
   } = usePwaInstall();
+  const {
+    canPromptEnable: canPromptNotifications,
+    requiresIosInstall: notificationsRequireIosInstall,
+    requestPermission: requestNotificationPermission,
+  } = useSystemNotifications();
   const showInstallOption = canInstall || isIosInstallable;
   const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
@@ -515,6 +522,24 @@ export function Header({ className }: Props) {
                     </button>
                   )}
 
+                  {canPromptNotifications && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        if (notificationsRequireIosInstall) {
+                          openIosGuide();
+                        } else {
+                          void requestNotificationPermission();
+                        }
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      <BellRing className="h-4 w-4 text-primary" />
+                      <span>Activar notificaciones en el móvil</span>
+                    </button>
+                  )}
+
                   {isSupabaseConfigured && (
                     <button
                       type="button"
@@ -568,6 +593,24 @@ export function Header({ className }: Props) {
                     >
                       <Download className="h-4 w-4 text-primary" />
                       <span>Instalar app</span>
+                    </button>
+                  )}
+
+                  {canPromptNotifications && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        if (notificationsRequireIosInstall) {
+                          openIosGuide();
+                        } else {
+                          void requestNotificationPermission();
+                        }
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      <BellRing className="h-4 w-4 text-primary" />
+                      <span>Activar notificaciones en el móvil</span>
                     </button>
                   )}
                   {isSupabaseConfigured && (

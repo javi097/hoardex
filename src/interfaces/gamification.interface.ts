@@ -53,7 +53,7 @@ export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum';
 export interface GamificationEvaluationState {
   collections: {
     id: string;
-    statuses: { id: string; isCompleted: boolean }[];
+    statuses: { id: string; label?: string; isCompleted: boolean }[];
   }[];
   items: {
     id: string;

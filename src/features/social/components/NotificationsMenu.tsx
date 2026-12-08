@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Bell, Heart, MessageCircle, RefreshCw, UserPlus } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  Heart,
+  MessageCircle,
+  RefreshCw,
+  UserPlus,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
+import { IosInstallGuideModal } from '@/components/custom/IosInstallGuideModal';
 import { useAuth } from '@/features/sync/hooks/useAuth';
+import { useSystemNotifications } from '@/hooks/useSystemNotifications';
 import { useSocialNotifications } from '../hooks/useSocialNotifications';
 import { selectMenuNotifications } from '../core/notifications';
 import { cn } from '@/lib/utils';
@@ -70,8 +79,14 @@ export function NotificationsMenu({ className }: Props) {
     markAllAsRead,
     refreshNotifications,
   } = useSocialNotifications();
+  const { canPromptEnable, requiresIosInstall, requestPermission } =
+    useSystemNotifications({
+      userId: user?.id ?? null,
+      notifications,
+    });
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isIosGuideOpen, setIsIosGuideOpen] = useState(false);
   const [openedUnreadIds, setOpenedUnreadIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -188,6 +203,38 @@ export function NotificationsMenu({ className }: Props) {
               </Link>
             </div>
           </div>
+
+          {canPromptEnable && (
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/8 px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground leading-snug">
+                  Avisos en tiempo real
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-snug">
+                  {requiresIosInstall
+                    ? 'Instala Hoardex en tu pantalla de inicio para recibir avisos.'
+                    : 'Recibe avisos de tus amigos aunque no estés mirando la app.'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                onClick={() => {
+                  if (requiresIosInstall) {
+                    setIsOpen(false);
+                    setIsIosGuideOpen(true);
+                  } else {
+                    void requestPermission();
+                  }
+                }}
+                className="shrink-0 h-8 gap-1.5 px-2.5 text-[11px] font-semibold"
+              >
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Activar notificaciones en el móvil</span>
+              </Button>
+            </div>
+          )}
 
           {visibleEntries.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
@@ -347,6 +394,10 @@ export function NotificationsMenu({ className }: Props) {
           )}
         </section>
       )}
+      <IosInstallGuideModal
+        open={isIosGuideOpen}
+        onOpenChange={setIsIosGuideOpen}
+      />
     </div>
   );
 }

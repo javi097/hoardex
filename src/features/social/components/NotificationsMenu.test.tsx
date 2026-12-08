@@ -200,4 +200,37 @@ describe('NotificationsMenu', () => {
     expect(screen.queryByText(/Leida 4/i)).toBeNull();
     expect(screen.queryByText(/Leida 5/i)).toBeNull();
   });
+
+  it('shows Activar notificaciones en el móvil banner when permission is default and requests permission on click', () => {
+    const originalNotification = globalThis.Notification;
+    const requestPermissionSpy = vi.fn().mockResolvedValue('granted');
+
+    class MockNotification {
+      static permission: NotificationPermission = 'default';
+      static requestPermission = requestPermissionSpy;
+    }
+
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: MockNotification,
+    });
+
+    try {
+      renderMenu();
+      fireEvent.click(screen.getByRole('button', { name: 'Notificaciones' }));
+
+      const enableBtn = screen.getByRole('button', {
+        name: /Activar notificaciones en el móvil/i,
+      });
+      expect(enableBtn).toBeDefined();
+
+      fireEvent.click(enableBtn);
+      expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+    }
+  });
 });

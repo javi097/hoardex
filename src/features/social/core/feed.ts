@@ -11,6 +11,7 @@ import type {
   UserSearchResult,
 } from '@/interfaces/social.interface';
 import { resolveEffectiveProvider } from '@/features/collections/core/templates';
+import { isItemInCompletedStatus } from '@/features/collections/core/collectionStatuses';
 
 export interface FriendPublicActivityInput {
   profile: UserSearchResult;
@@ -126,7 +127,7 @@ function buildEventsForParticipant(
       continue;
     }
 
-    const isCompleted = item.xpAwarded === true;
+    const isCompleted = isItemInCompletedStatus(item, collection.statuses);
     const type = isCompleted ? 'item_completed' : 'item_added';
     const timestamp = isCompleted
       ? item.updatedAt || item.createdAt

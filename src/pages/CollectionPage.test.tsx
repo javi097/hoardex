@@ -262,4 +262,55 @@ describe('CollectionPage', () => {
 
     coverSpy.mockRestore();
   });
+
+  it('counts custom "Completado 100%" items in global completed counter and progress while keeping "Pendiente" uncounted', () => {
+    useCollectionsStore.setState({
+      collections: [
+        {
+          ...MOCK_COLLECTION,
+          statuses: [
+            { id: 'pending', label: 'Pendiente', isCompleted: false, order: 0 },
+            { id: 'done', label: 'Completado', isCompleted: true, order: 1 },
+            {
+              id: 'done-100',
+              label: 'Completado 100%',
+              isCompleted: false,
+              order: 2,
+            },
+          ],
+        },
+      ],
+    });
+
+    useItemsStore.setState({
+      items: [
+        {
+          ...MOCK_ITEMS[0],
+          id: 'item-pendiente',
+          title: 'Silksong',
+          statusId: 'pending',
+          xpAwarded: true,
+        },
+        {
+          ...MOCK_ITEMS[1],
+          id: 'item-done',
+          title: 'Celeste',
+          statusId: 'done',
+          xpAwarded: true,
+        },
+        {
+          ...MOCK_ITEMS[1],
+          id: 'item-100',
+          title: 'Hollow Knight',
+          statusId: 'done-100',
+          xpAwarded: false,
+        },
+      ],
+    });
+
+    renderPage();
+
+    expect(screen.getByText('3 ítems')).toBeDefined();
+    expect(screen.getByText('2 completados (67%)')).toBeDefined();
+  });
 });

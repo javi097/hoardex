@@ -80,6 +80,7 @@ describe('buildSocialFeed pure constructor', () => {
     const completedItem = makeItem({
       id: 'itm-done',
       title: 'Elden Ring',
+      statusId: 'st-1',
       xpAwarded: true,
       rating: 5,
       notes: 'Obra maestra.',
@@ -397,6 +398,7 @@ describe('buildSocialFeed pure constructor', () => {
       id: 'gr-single',
       collectionId: 'col-books',
       title: 'Dune',
+      statusId: 'st-1',
       meta: {
         source: 'goodreads',
         importSource: 'goodreads',
@@ -430,5 +432,54 @@ describe('buildSocialFeed pure constructor', () => {
     expect(events.some((e) => e.type === 'item_completed' && e.item?.title === 'Dune')).toBe(
       true
     );
+  });
+
+  it('emits item_completed for custom "Completado 100%" status and item_added for "Pendiente"', () => {
+    const customCollection: Collection = {
+      ...publicCollection,
+      id: 'col-custom-feed',
+      statuses: [
+        { id: 'st-p', label: 'Pendiente', isCompleted: false, order: 0 },
+        { id: 'st-c', label: 'Completado', isCompleted: true, order: 1 },
+        { id: 'st-100', label: 'Completado 100%', isCompleted: false, order: 2 },
+      ],
+    };
+
+    const events = buildSocialFeed({
+      friendsActivity: [
+        {
+          profile: friendAlex,
+          collections: [customCollection],
+          items: [
+            makeItem({
+              id: 'cf-1',
+              collectionId: 'col-custom-feed',
+              title: 'Juego Platino',
+              statusId: 'st-100',
+              xpAwarded: false,
+              createdAt: '2026-06-01T10:00:00Z',
+              updatedAt: '2026-06-05T10:00:00Z',
+            }),
+            makeItem({
+              id: 'cf-2',
+              collectionId: 'col-custom-feed',
+              title: 'Juego Pendiente',
+              statusId: 'st-p',
+              xpAwarded: true,
+              createdAt: '2026-06-04T10:00:00Z',
+              updatedAt: '2026-06-04T10:00:00Z',
+            }),
+          ],
+          unlockedAchievements: [],
+        },
+      ],
+      achievementCatalog: ACHIEVEMENTS,
+    });
+
+    expect(events).toHaveLength(2);
+    expect(events[0].type).toBe('item_completed');
+    expect(events[0].item?.title).toBe('Juego Platino');
+    expect(events[1].type).toBe('item_added');
+    expect(events[1].item?.title).toBe('Juego Pendiente');
   });
 });

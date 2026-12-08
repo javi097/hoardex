@@ -1,15 +1,37 @@
+import type { CollectionStatus } from '@/interfaces/collection.interface';
 import type { CollectorStats } from '@/interfaces/gamification.interface';
+import { isItemInCompletedStatus } from '@/features/collections/core/collectionStatuses';
 
 export interface StatCollectionInput {
   id: string;
   name: string;
+  statuses?: readonly CollectionStatus[];
 }
 
 export interface StatItemInput {
   collectionId: string;
+  statusId?: string;
   xpAwarded?: boolean;
   rating?: number;
   notes?: string;
+}
+
+function isStatItemCompleted(
+  item: StatItemInput,
+  collectionMap: ReadonlyMap<string, StatCollectionInput>
+): boolean {
+  const collection = collectionMap.get(item.collectionId);
+  if (
+    collection?.statuses &&
+    collection.statuses.length > 0 &&
+    typeof item.statusId === 'string'
+  ) {
+    return isItemInCompletedStatus(
+      { statusId: item.statusId, xpAwarded: Boolean(item.xpAwarded) },
+      collection.statuses
+    );
+  }
+  return Boolean(item.xpAwarded);
 }
 
 /**
@@ -20,8 +42,15 @@ export function calculateCollectorStats(
   collections: StatCollectionInput[],
   items: StatItemInput[]
 ): CollectorStats {
+  const collectionMap = new Map<string, StatCollectionInput>();
+  for (const col of collections) {
+    collectionMap.set(col.id, col);
+  }
+
   const totalItems = items.length;
-  const completedItems = items.filter((it) => Boolean(it.xpAwarded)).length;
+  const completedItems = items.filter((it) =>
+    isStatItemCompleted(it, collectionMap)
+  ).length;
   const completionRate =
     totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
 
@@ -51,7 +80,7 @@ export function calculateCollectorStats(
       if (colItems.length > maxItems) {
         maxItems = colItems.length;
         const completedCount = colItems.filter((it) =>
-          Boolean(it.xpAwarded)
+          isStatItemCompleted(it, collectionMap)
         ).length;
         mostActiveCollection = {
           name: col.name,

@@ -48,6 +48,12 @@ export const APP_CHANGELOG: readonly ChangelogEntry[] = [
         description:
           'Tus nuevos libros, juegos o reseñas en colecciones públicas llegan al instante al muro de tus amigos, y la pestaña Social se actualiza sola en segundo plano cada 30 segundos y al volver a la ventana.',
       },
+      {
+        emoji: '🔔',
+        title: 'Notificaciones en tu móvil',
+        description:
+          'Ya puedes activar los avisos del móvil en Android y en iPhone o iPad (con la app añadida a tu pantalla de inicio) para enterarte al momento de nuevos «Me gusta», comentarios y solicitudes de amistad.',
+      },
     ],
   },
   {

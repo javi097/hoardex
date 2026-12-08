@@ -11,7 +11,10 @@ import type {
 import type { PersistedGamificationData } from '@/interfaces/sync.interface';
 import { calculateLevelProgress, XP_RULES } from '../core/levels';
 import { calculateStreak } from '../core/streaks';
-import { evaluateAchievements } from '../core/achievements';
+import {
+  evaluateAchievements,
+  isEvaluatedItemCompleted,
+} from '../core/achievements';
 import {
   DEFAULT_EQUIPPED_REWARDS,
   getRewardById,
@@ -29,7 +32,7 @@ export interface UserActionParams {
   now: string; // ISO 8601
   collections: {
     id: string;
-    statuses: { id: string; isCompleted: boolean }[];
+    statuses: { id: string; label?: string; isCompleted: boolean }[];
   }[];
   items: {
     id: string;
@@ -62,7 +65,7 @@ export interface SyncAchievementsParams {
   now: string;
   collections: {
     id: string;
-    statuses: { id: string; isCompleted: boolean }[];
+    statuses: { id: string; label?: string; isCompleted: boolean }[];
   }[];
   items: {
     id: string;
@@ -190,7 +193,12 @@ export const useGamificationStore = create<GamificationState>()(
         for (const col of params.collections) {
           if (newRewardedCollectionIds.includes(col.id)) continue;
           const colItems = params.items.filter((it) => it.collectionId === col.id);
-          if (colItems.length >= 3 && colItems.every((it) => it.xpAwarded)) {
+          if (
+            colItems.length >= 3 &&
+            colItems.every((it) =>
+              isEvaluatedItemCompleted(it, params.collections)
+            )
+          ) {
             newRewardedCollectionIds.push(col.id);
             collectionBonusXp += XP_RULES.COMPLETE_COLLECTION;
             collectionEvents.push({
@@ -328,7 +336,12 @@ export const useGamificationStore = create<GamificationState>()(
         for (const col of params.collections) {
           if (newRewardedCollectionIds.includes(col.id)) continue;
           const colItems = params.items.filter((it) => it.collectionId === col.id);
-          if (colItems.length >= 3 && colItems.every((it) => it.xpAwarded)) {
+          if (
+            colItems.length >= 3 &&
+            colItems.every((it) =>
+              isEvaluatedItemCompleted(it, params.collections)
+            )
+          ) {
             newRewardedCollectionIds.push(col.id);
             collectionBonusXp += XP_RULES.COMPLETE_COLLECTION;
             collectionEvents.push({

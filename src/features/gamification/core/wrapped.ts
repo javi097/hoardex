@@ -6,6 +6,7 @@ import type {
   WrappedTopItem,
   StreakInfo,
 } from '@/interfaces/gamification.interface';
+import { isItemInCompletedStatus } from '@/features/collections/core/collectionStatuses';
 import { calculateLevelProgress } from './levels';
 
 export interface WrappedGamificationInput {
@@ -52,8 +53,7 @@ export function calculateWrappedStats(
   const isItemCompleted = (item: Item): boolean => {
     const col = collectionMap.get(item.collectionId);
     if (!col) return false;
-    const status = col.statuses.find((s) => s.id === item.statusId);
-    return status?.isCompleted === true;
+    return isItemInCompletedStatus(item, col.statuses);
   };
 
   // 1. Ítems añadidos en el año objetivo
