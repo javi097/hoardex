@@ -68,6 +68,8 @@ describe('Header', () => {
     );
 
     expect(screen.getByText('Hoardex')).toBeDefined();
+    const logoImg = screen.getByRole('img', { name: 'Hoardex' });
+    expect(logoImg.getAttribute('src')).toBe('/logo-mark.png');
     expect(screen.getByTestId('header-version-badge').textContent).toBe(
       'BETA · v0.9.2.5'
     );

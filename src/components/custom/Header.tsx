@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Flame,
   FolderKanban,
-  Layers,
   LogIn,
   LogOut,
   Menu,
@@ -160,9 +159,11 @@ export function Header({ className }: Props) {
             aria-label="Hoardex — Inicio"
             className="flex shrink-0 items-center gap-2 sm:gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
           >
-            <div className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs">
-              <Layers className="h-4 w-4" />
-            </div>
+            <img
+              src="/logo-mark.png"
+              alt="Hoardex"
+              className="h-9 w-9 md:h-8 md:w-8 rounded-xl object-cover shadow-xs shrink-0"
+            />
             <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-foreground">
               Hoardex
             </span>
@@ -378,9 +379,11 @@ export function Header({ className }: Props) {
                     size="md"
                   />
                 ) : (
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-primary dark:text-primary-foreground">
-                    <Layers className="h-5 w-5" />
-                  </div>
+                  <img
+                    src="/logo-mark.png"
+                    alt="Hoardex"
+                    className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-xs"
+                  />
                 )}
                 <div className="min-w-0 flex-1">
                   <SheetTitle className="text-base font-bold truncate">

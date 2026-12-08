@@ -261,7 +261,7 @@ describe('useSystemNotifications', () => {
     expect(constructorSpy).toHaveBeenCalledWith(
       'Nuevo «Me gusta» en Hoardex',
       expect.objectContaining({
-        icon: '/icon-192.png',
+        icon: '/icons/icon-192.png',
         tag: 'feed_like:fallback-1',
       })
     );

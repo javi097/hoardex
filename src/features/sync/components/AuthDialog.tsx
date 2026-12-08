@@ -230,14 +230,23 @@ export function AuthDialog({
         aria-modal="true"
       >
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl font-bold tracking-tight">
-            {mode === 'signIn' ? 'Iniciar sesión' : 'Crear cuenta'}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
-            {mode === 'signIn'
-              ? 'Accede con tu cuenta para sincronizar tus colecciones en la nube.'
-              : 'Regístrate para guardar y sincronizar tu catálogo en todos tus dispositivos.'}
-          </DialogDescription>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo-mark.png"
+              alt="Hoardex"
+              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-xs"
+            />
+            <div className="min-w-0">
+              <DialogTitle className="font-heading text-xl font-bold tracking-tight">
+                {mode === 'signIn' ? 'Iniciar sesión' : 'Crear cuenta'}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">
+                {mode === 'signIn'
+                  ? 'Accede con tu cuenta para sincronizar tus colecciones en la nube.'
+                  : 'Regístrate para guardar y sincronizar tu catálogo en todos tus dispositivos.'}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {/* Selector de modo */}

@@ -6,7 +6,7 @@ export type SystemNotificationPermission = NotificationPermission | 'unsupported
 
 export const SYSTEM_NOTIFIED_IDS_STORAGE_PREFIX =
   'hoardex_system_notified_ids_' as const;
-export const SYSTEM_NOTIFICATION_ICON_PATH = '/icon-192.png' as const;
+export const SYSTEM_NOTIFICATION_ICON_PATH = '/icons/icon-192.png' as const;
 
 const PERMISSION_SYNC_EVENT = 'hoardex-notification-permission-change';
 const MAX_STORED_SYSTEM_NOTIFIED_IDS = 250;
