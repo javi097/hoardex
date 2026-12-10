@@ -32,11 +32,12 @@ export function AccountMenu({ className }: Props) {
   );
   const navigate = useNavigate();
   const {
-    canInstall,
-    isIosInstallable,
-    showIosGuide,
-    openIosGuide,
-    closeIosGuide,
+    platform,
+    canNativeInstall,
+    isStandalone,
+    showInstallGuide,
+    openInstallGuide,
+    closeInstallGuide,
     promptInstall,
   } = usePwaInstall();
   const {
@@ -44,7 +45,7 @@ export function AccountMenu({ className }: Props) {
     requiresIosInstall: notificationsRequireIosInstall,
     requestPermission: requestNotificationPermission,
   } = useSystemNotifications();
-  const showInstallOption = canInstall || isIosInstallable;
+  const showInstallOption = !isStandalone;
 
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
@@ -199,10 +200,10 @@ export function AccountMenu({ className }: Props) {
                 role="menuitem"
                 onClick={() => {
                   setIsOpen(false);
-                  if (canInstall) {
+                  if (canNativeInstall) {
                     void promptInstall();
-                  } else if (isIosInstallable) {
-                    openIosGuide();
+                  } else {
+                    openInstallGuide();
                   }
                 }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
@@ -219,7 +220,7 @@ export function AccountMenu({ className }: Props) {
                 onClick={() => {
                   setIsOpen(false);
                   if (notificationsRequireIosInstall) {
-                    openIosGuide();
+                    openInstallGuide();
                   } else {
                     void requestNotificationPermission();
                   }
@@ -264,10 +265,11 @@ export function AccountMenu({ className }: Props) {
         onOpenChange={setIsProfileSettingsOpen}
       />
       <IosInstallGuideModal
-        open={showIosGuide}
+        open={showInstallGuide}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen) closeIosGuide();
+          if (!nextOpen) closeInstallGuide();
         }}
+        platform={platform}
       />
     </div>
   );

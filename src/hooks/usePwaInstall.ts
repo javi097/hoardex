@@ -11,13 +11,17 @@ export interface BeforeInstallPromptEvent extends Event {
 
 export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
 
+export type PwaPlatform = 'ios' | 'android' | 'desktop';
+
 export interface UsePwaInstallReturn {
+  platform: PwaPlatform;
   canInstall: boolean;
+  canNativeInstall: boolean;
   isStandalone: boolean;
   isIosInstallable: boolean;
-  showIosGuide: boolean;
-  openIosGuide: () => void;
-  closeIosGuide: () => void;
+  showInstallGuide: boolean;
+  openInstallGuide: () => void;
+  closeInstallGuide: () => void;
   promptInstall: () => Promise<PwaInstallOutcome>;
 }
 
@@ -35,9 +39,9 @@ function detectStandaloneMode(): boolean {
   return Boolean(isDisplayStandalone || navigatorWithStandalone.standalone);
 }
 
-function detectIosDevice(): boolean {
+function detectPlatform(): PwaPlatform {
   if (typeof window === 'undefined' || typeof window.navigator === 'undefined') {
-    return false;
+    return 'desktop';
   }
 
   const ua = window.navigator.userAgent ?? '';
@@ -47,13 +51,21 @@ function detectIosDevice(): boolean {
     typeof window.navigator.maxTouchPoints === 'number' &&
     window.navigator.maxTouchPoints > 1;
 
-  return isStandardIos || isIpadOs;
+  if (isStandardIos || isIpadOs) {
+    return 'ios';
+  }
+
+  if (/Android/i.test(ua)) {
+    return 'android';
+  }
+
+  return 'desktop';
 }
 
 /**
- * Hook que captura `beforeinstallprompt` (Chrome/Edge en Android), detecta iOS
- * no instalado para mostrar la guía manual de pantalla de inicio y comprueba
- * si la app ya se ejecuta como PWA instalada (`standalone`).
+ * Hook que captura `beforeinstallprompt` (Chrome/Edge), detecta la plataforma
+ * (`ios`, `android`, `desktop`) para ofrecer la guía visual manual cuando no
+ * hay prompt nativo y comprueba si la app ya se ejecuta como PWA instalada (`standalone`).
  */
 export function usePwaInstall(): UsePwaInstallReturn {
   const [deferredPrompt, setDeferredPrompt] =
@@ -61,9 +73,9 @@ export function usePwaInstall(): UsePwaInstallReturn {
   const [isStandalone, setIsStandalone] = useState<boolean>(() =>
     detectStandaloneMode()
   );
-  const [showIosGuide, setShowIosGuide] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
-  const isIosDevice = detectIosDevice();
+  const platform = detectPlatform();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -76,7 +88,7 @@ export function usePwaInstall(): UsePwaInstallReturn {
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setIsStandalone(true);
-      setShowIosGuide(false);
+      setShowInstallGuide(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -91,7 +103,7 @@ export function usePwaInstall(): UsePwaInstallReturn {
       if (e.matches) {
         setIsStandalone(true);
         setDeferredPrompt(null);
-        setShowIosGuide(false);
+        setShowInstallGuide(false);
       }
     };
 
@@ -111,12 +123,12 @@ export function usePwaInstall(): UsePwaInstallReturn {
     };
   }, []);
 
-  const openIosGuide = useCallback(() => {
-    setShowIosGuide(true);
+  const openInstallGuide = useCallback(() => {
+    setShowInstallGuide(true);
   }, []);
 
-  const closeIosGuide = useCallback(() => {
-    setShowIosGuide(false);
+  const closeInstallGuide = useCallback(() => {
+    setShowInstallGuide(false);
   }, []);
 
   const promptInstall = useCallback(async (): Promise<PwaInstallOutcome> => {
@@ -129,17 +141,22 @@ export function usePwaInstall(): UsePwaInstallReturn {
     setDeferredPrompt(null);
     if (choice.outcome === 'accepted') {
       setIsStandalone(true);
+      setShowInstallGuide(false);
     }
     return choice.outcome;
   }, [deferredPrompt]);
 
+  const canNativeInstall = !isStandalone && deferredPrompt !== null;
+
   return {
-    canInstall: !isStandalone && deferredPrompt !== null,
+    platform,
+    canInstall: !isStandalone,
+    canNativeInstall,
     isStandalone,
-    isIosInstallable: !isStandalone && isIosDevice,
-    showIosGuide,
-    openIosGuide,
-    closeIosGuide,
+    isIosInstallable: !isStandalone && platform === 'ios',
+    showInstallGuide,
+    openInstallGuide,
+    closeInstallGuide,
     promptInstall,
   };
 }

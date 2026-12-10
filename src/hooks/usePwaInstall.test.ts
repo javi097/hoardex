@@ -35,11 +35,13 @@ describe('usePwaInstall', () => {
     vi.restoreAllMocks();
   });
 
-  it('starts with canInstall false and captures beforeinstallprompt to enable installation', async () => {
+  it('starts with canNativeInstall false, canInstall true and captures beforeinstallprompt to enable native installation', async () => {
     const { result } = renderHook(() => usePwaInstall());
 
     expect(result.current.isStandalone).toBe(false);
-    expect(result.current.canInstall).toBe(false);
+    expect(result.current.canInstall).toBe(true);
+    expect(result.current.canNativeInstall).toBe(false);
+    expect(result.current.platform).toBe('desktop');
 
     const promptMock = vi.fn().mockResolvedValue(undefined);
     const installEvent = new Event('beforeinstallprompt') as BeforeInstallPromptEvent;
@@ -58,6 +60,7 @@ describe('usePwaInstall', () => {
     });
 
     expect(installEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(result.current.canNativeInstall).toBe(true);
     expect(result.current.canInstall).toBe(true);
 
     let outcome: string | undefined;
@@ -68,6 +71,7 @@ describe('usePwaInstall', () => {
     expect(promptMock).toHaveBeenCalledTimes(1);
     expect(outcome).toBe('accepted');
     expect(result.current.isStandalone).toBe(true);
+    expect(result.current.canNativeInstall).toBe(false);
     expect(result.current.canInstall).toBe(false);
   });
 
@@ -85,6 +89,7 @@ describe('usePwaInstall', () => {
     const { result } = renderHook(() => usePwaInstall());
     expect(result.current.isStandalone).toBe(true);
     expect(result.current.canInstall).toBe(false);
+    expect(result.current.canNativeInstall).toBe(false);
   });
 
   it('handles appinstalled event cleanly', () => {
@@ -99,7 +104,7 @@ describe('usePwaInstall', () => {
     act(() => {
       window.dispatchEvent(installEvent);
     });
-    expect(result.current.canInstall).toBe(true);
+    expect(result.current.canNativeInstall).toBe(true);
 
     act(() => {
       window.dispatchEvent(new Event('appinstalled'));
@@ -107,9 +112,10 @@ describe('usePwaInstall', () => {
 
     expect(result.current.isStandalone).toBe(true);
     expect(result.current.canInstall).toBe(false);
+    expect(result.current.canNativeInstall).toBe(false);
   });
 
-  it('detects iPhone/iPad (including iPadOS Macintosh + maxTouchPoints > 1) when not standalone and toggles iOS guide modal', () => {
+  it('detects ios, android and desktop platforms (including iPadOS) and toggles install guide modal', () => {
     Object.defineProperty(window.navigator, 'userAgent', {
       configurable: true,
       value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
@@ -117,18 +123,30 @@ describe('usePwaInstall', () => {
 
     const { result, rerender } = renderHook(() => usePwaInstall());
     expect(result.current.isStandalone).toBe(false);
+    expect(result.current.platform).toBe('ios');
     expect(result.current.isIosInstallable).toBe(true);
-    expect(result.current.showIosGuide).toBe(false);
+    expect(result.current.canInstall).toBe(true);
+    expect(result.current.showInstallGuide).toBe(false);
 
     act(() => {
-      result.current.openIosGuide();
+      result.current.openInstallGuide();
     });
-    expect(result.current.showIosGuide).toBe(true);
+    expect(result.current.showInstallGuide).toBe(true);
 
     act(() => {
-      result.current.closeIosGuide();
+      result.current.closeInstallGuide();
     });
-    expect(result.current.showIosGuide).toBe(false);
+    expect(result.current.showInstallGuide).toBe(false);
+
+    // Android Chrome
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile',
+    });
+    rerender();
+    expect(result.current.platform).toBe('android');
+    expect(result.current.isIosInstallable).toBe(false);
+    expect(result.current.canInstall).toBe(true);
 
     // iPadOS Safari reports Macintosh with maxTouchPoints > 1
     Object.defineProperty(window.navigator, 'userAgent', {
@@ -140,18 +158,20 @@ describe('usePwaInstall', () => {
       value: 5,
     });
     rerender();
+    expect(result.current.platform).toBe('ios');
     expect(result.current.isIosInstallable).toBe(true);
 
-    // Desktop Mac (maxTouchPoints === 0) is not iOS installable
+    // Desktop Mac (maxTouchPoints === 0) is desktop
     Object.defineProperty(window.navigator, 'maxTouchPoints', {
       configurable: true,
       value: 0,
     });
     rerender();
+    expect(result.current.platform).toBe('desktop');
     expect(result.current.isIosInstallable).toBe(false);
   });
 
-  it('hides isIosInstallable when running in standalone mode on iOS', () => {
+  it('hides installability when running in standalone mode on iOS', () => {
     Object.defineProperty(window.navigator, 'userAgent', {
       configurable: true,
       value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
@@ -163,6 +183,7 @@ describe('usePwaInstall', () => {
 
     const { result } = renderHook(() => usePwaInstall());
     expect(result.current.isStandalone).toBe(true);
+    expect(result.current.canInstall).toBe(false);
     expect(result.current.isIosInstallable).toBe(false);
   });
 
@@ -177,6 +198,7 @@ describe('usePwaInstall', () => {
     });
 
     const { result, rerender } = renderHook(() => usePwaInstall());
+    expect(result.current.platform).toBe('desktop');
     expect(result.current.isIosInstallable).toBe(false);
 
     // Cambiar a iPhone y re-renderizar
@@ -185,13 +207,14 @@ describe('usePwaInstall', () => {
       value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
     });
     rerender();
+    expect(result.current.platform).toBe('ios');
     expect(result.current.isIosInstallable).toBe(true);
 
-    // Abrir y cerrar guía y cambiar a modo standalone
+    // Abrir guía y cambiar a modo standalone
     act(() => {
-      result.current.openIosGuide();
+      result.current.openInstallGuide();
     });
-    expect(result.current.showIosGuide).toBe(true);
+    expect(result.current.showInstallGuide).toBe(true);
 
     act(() => {
       window.dispatchEvent(new Event('appinstalled'));
@@ -199,8 +222,9 @@ describe('usePwaInstall', () => {
     rerender();
 
     expect(result.current.isStandalone).toBe(true);
+    expect(result.current.canInstall).toBe(false);
     expect(result.current.isIosInstallable).toBe(false);
-    expect(result.current.showIosGuide).toBe(false);
+    expect(result.current.showInstallGuide).toBe(false);
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 
     consoleErrorSpy.mockRestore();

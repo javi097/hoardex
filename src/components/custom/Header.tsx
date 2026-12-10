@@ -71,11 +71,12 @@ export function Header({ className }: Props) {
   const { user, isSupabaseConfigured, signOut } = useAuth();
   const { syncNow, syncStatus, syncError } = useSyncEngine();
   const {
-    canInstall,
-    isIosInstallable,
-    showIosGuide,
-    openIosGuide,
-    closeIosGuide,
+    platform,
+    canNativeInstall,
+    isStandalone,
+    showInstallGuide,
+    openInstallGuide,
+    closeInstallGuide,
     promptInstall,
   } = usePwaInstall();
   const {
@@ -83,7 +84,7 @@ export function Header({ className }: Props) {
     requiresIosInstall: notificationsRequireIosInstall,
     requestPermission: requestNotificationPermission,
   } = useSystemNotifications();
-  const showInstallOption = canInstall || isIosInstallable;
+  const showInstallOption = !isStandalone;
   const navigate = useNavigate();
   const friendships = useSocialStore((state) => state.friendships);
   const profile = useProfileStore((state) => state.profile);
@@ -139,10 +140,10 @@ export function Header({ className }: Props) {
 
   const handleMobileInstallClick = () => {
     setIsMobileMenuOpen(false);
-    if (canInstall) {
+    if (canNativeInstall) {
       void promptInstall();
-    } else if (isIosInstallable) {
-      openIosGuide();
+    } else {
+      openInstallGuide();
     }
   };
 
@@ -531,7 +532,7 @@ export function Header({ className }: Props) {
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         if (notificationsRequireIosInstall) {
-                          openIosGuide();
+                          openInstallGuide();
                         } else {
                           void requestNotificationPermission();
                         }
@@ -605,7 +606,7 @@ export function Header({ className }: Props) {
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         if (notificationsRequireIosInstall) {
-                          openIosGuide();
+                          openInstallGuide();
                         } else {
                           void requestNotificationPermission();
                         }
@@ -663,10 +664,11 @@ export function Header({ className }: Props) {
         currentVersion={APP_VERSION}
       />
       <IosInstallGuideModal
-        open={showIosGuide}
+        open={showInstallGuide}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen) closeIosGuide();
+          if (!nextOpen) closeInstallGuide();
         }}
+        platform={platform}
       />
       {user && (
         <ProfileSettingsDialog

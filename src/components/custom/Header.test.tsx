@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { Header } from './Header';
 import { useSocialStore } from '@/features/social/store/social.store';
 import { useProfileStore } from '@/features/users/store/profile.store';
+import type { BeforeInstallPromptEvent } from '@/hooks/usePwaInstall';
 import type { User } from '@supabase/supabase-js';
 
 let mockUser: User | null = null;
@@ -57,6 +58,15 @@ describe('Header', () => {
     Object.defineProperty(window.navigator, 'standalone', {
       configurable: true,
       value: false,
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
     });
   });
 
@@ -257,6 +267,15 @@ describe('Header', () => {
       configurable: true,
       value: false,
     });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
 
     const user = userEvent.setup();
     const { unmount } = render(
@@ -299,5 +318,99 @@ describe('Header', () => {
       screen.getByRole('button', { name: /Abrir menú de navegación/i })
     );
     expect(screen.queryByRole('button', { name: /Instalar app/i })).toBeNull();
+  });
+
+  it('shows Instalar app in guest mode on Android without beforeinstallprompt, opens Android guide, and hides when standalone', async () => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile',
+    });
+
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+
+    const installBtn = screen.getByRole('button', { name: /Instalar app/i });
+    expect(installBtn).toBeDefined();
+    await user.click(installBtn);
+
+    expect(
+      screen.getByRole('heading', {
+        name: /Instala Hoardex en tu Android/i,
+      })
+    ).toBeDefined();
+    expect(screen.getByText(/Instalar aplicación/i)).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Entendido' }));
+
+    unmount();
+
+    // En modo standalone ya instalado, no debe mostrarse el botón "Instalar app"
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(display-mode: standalone)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+    expect(screen.queryByRole('button', { name: /Instalar app/i })).toBeNull();
+  });
+
+  it('launches native prompt on Android in guest mode when beforeinstallprompt is available', async () => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile',
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+
+    const promptMock = vi.fn().mockResolvedValue(undefined);
+    const installEvent = new Event(
+      'beforeinstallprompt'
+    ) as BeforeInstallPromptEvent;
+    Object.defineProperty(installEvent, 'preventDefault', { value: vi.fn() });
+    Object.defineProperty(installEvent, 'prompt', { value: promptMock });
+    Object.defineProperty(installEvent, 'userChoice', {
+      value: Promise.resolve({ outcome: 'accepted', platform: 'android' }),
+    });
+
+    act(() => {
+      window.dispatchEvent(installEvent);
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: /Abrir menú de navegación/i })
+    );
+
+    const installBtn = screen.getByRole('button', { name: /Instalar app/i });
+    await user.click(installBtn);
+
+    expect(promptMock).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('heading', { name: /Instala Hoardex en tu Android/i })
+    ).toBeNull();
   });
 });
